@@ -1,0 +1,154 @@
+"""Bridge between the querytest R package and the querytest Python package.
+
+This module is transport only. R has already validated and typed every mock
+column; here we (1) zip columns into the row dicts querytest expects, (2) turn
+schema type names into ``SqlglotType`` members, and (3) catch every exception
+so it crosses back to R as plain data rather than a Python object.
+
+Every public function returns ``{"ok": True, "value": ...}`` or
+``{"ok": False, "error_class": ..., "message": ..., "traceback": ...}``.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import re as _re
+import traceback as _tb
+from importlib import metadata as _metadata
+from typing import Any
+
+import querytest as _qt
+from querytest import QuerytestError, SqlglotType
+from sqlglot import exp as _exp
+
+_ANSI = _re.compile(r"\x1b\[[0-9;]*m")
+
+_DECODERS = {
+    "date": _dt.date.fromisoformat,
+    "datetime": _dt.datetime.fromisoformat,
+}
+
+
+def _as_list(x: Any) -> list:
+    # reticulate turns a length-1 R vector into a scalar; R always sends lists,
+    # but be defensive so a stray scalar never becomes a one-row surprise.
+    return x if isinstance(x, list) else [x]
+
+
+def _rows(columns: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Zip R's column payload into querytest's list-of-row-dicts."""
+    names = [c["name"] for c in columns]
+    values = []
+    for c in columns:
+        col = _as_list(c["values"])
+        decode = _DECODERS.get(c["kind"])
+        if decode is not None:
+            col = [None if v is None else decode(v) for v in col]
+        values.append(col)
+    return [dict(zip(names, row)) for row in zip(*values)]
+
+
+def _mocks(payload: Any) -> dict[str, list[dict[str, Any]]]:
+    if not payload:  # an empty R list() arrives as [] rather than {}
+        return {}
+    return {name: _rows(_as_list(cols)) for name, cols in payload.items()}
+
+
+def _schemas(payload: Any) -> dict[str, dict[str, SqlglotType]] | None:
+    if not payload:
+        return None
+    return {
+        table: {col: SqlglotType[type_name] for col, type_name in cols.items()}
+        for table, cols in payload.items()
+    }
+
+
+def _call(fn, *args, **kwargs) -> dict[str, Any]:
+    try:
+        return {"ok": True, "value": fn(*args, **kwargs)}
+    except QuerytestError as e:
+        return {
+            "ok": False,
+            "error_class": type(e).__name__,
+            "message": str(e),
+            "traceback": "",
+        }
+    except Exception as e:  # sqlglot parse errors, and bugs in this bridge
+        return {
+            "ok": False,
+            "error_class": type(e).__name__,
+            "message": _ANSI.sub("", str(e)),
+            "traceback": _tb.format_exc(),
+        }
+
+
+def _analyze(sql, mocks, source_dialect, schemas):
+    plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
+    return {
+        "mocked": sorted(plan.mocked),
+        "passthrough": sorted(plan.passthrough),
+        "unused_mocks": sorted(plan.unused_mocks),
+        "cte_names": list(plan.cte_names),
+    }
+
+
+def analyze(sql, mocks, source_dialect, schemas=None):
+    return _call(_analyze, sql, mocks, source_dialect, schemas)
+
+
+def _render(sql, mocks, source_dialect, target_dialect, schemas, strict,
+            strict_translation, select_cte):
+    m, s = _mocks(mocks), _schemas(schemas)
+    rendered = _qt.render_mocked(
+        sql, m, source_dialect,
+        target_dialect=target_dialect, schemas=s, strict=strict,
+        strict_translation=strict_translation, select_cte=select_cte,
+    )
+    # run_mocked() needs passthrough to guard the default connection; the
+    # analysis is cheap next to rendering, so recompute rather than thread it.
+    plan = _qt.analyze(sql, m, source_dialect, schemas=s)
+    return {"sql": rendered, "passthrough": sorted(plan.passthrough)}
+
+
+def render(sql, mocks, source_dialect, target_dialect=None, schemas=None,
+           strict=False, strict_translation=False, select_cte=None):
+    return _call(_render, sql, mocks, source_dialect, target_dialect, schemas,
+                 strict, strict_translation, select_cte)
+
+
+def _gaps(sql, mocks, source_dialect, schemas, target_dialect):
+    plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
+    return sorted(plan.translation_gaps(target_dialect))
+
+
+def translation_gaps(sql, mocks, source_dialect, schemas=None, target_dialect=None):
+    return _call(_gaps, sql, mocks, source_dialect, schemas, target_dialect)
+
+
+def type_names() -> list[str]:
+    return [t.name for t in SqlglotType]
+
+
+def resolve_types(names, dialect):
+    """Map user-written type names to SqlglotType member names, using
+    sqlglot's own type parser so aliases (INTEGER, STRING, TIMESTAMP WITH TIME
+    ZONE) work. Each result is a member name, "" for a parameterized type
+    (whose parameters SqlglotType would drop), or None for an unknown name."""
+    out = {}
+    for name in _as_list(names):
+        try:
+            dt = _exp.DataType.build(name, dialect=dialect)
+        except Exception:
+            out[name] = None
+            continue
+        if dt.expressions:
+            out[name] = ""
+        elif dt.this.name in SqlglotType.__members__:
+            out[name] = dt.this.name
+        else:
+            out[name] = None
+    return out
+
+
+def version() -> str:
+    return _metadata.version("querytest")

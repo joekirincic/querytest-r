@@ -1,0 +1,288 @@
+# Mock marshalling (decided in querytest-r#6) and schema normalization
+# (querytest-r#7). Everything here is pure R: it turns the user's `mocks` and
+# `schemas` into plain lists that reticulate converts predictably, and raises
+# classed conditions for anything that would otherwise collapse or mistype
+# silently on the way across. No Python is touched, so all of it is testable
+# without a Python environment.
+#
+# Payload shape, per mock:
+#   list(list(name = "id", kind = "plain", values = list(1L, NULL, 3L)), ...)
+# `kind` is "plain" (sent as-is), "date" or "datetime" (sent as ISO strings and
+# decoded by inst/python/querytest_bridge.py). NA is sent as NULL -> None.
+
+encode_inputs <- function(mocks, schemas, call = NULL) {
+  validate_mocks(mocks, call)
+  schemas <- normalize_schemas(schemas, call)
+
+  payload <- vector("list", length(mocks))
+  names(payload) <- names(mocks)
+  for (table in names(mocks)) {
+    df <- mocks[[table]]
+    table_schema <- schemas[[table]]
+    if (nrow(df) == 0L && !is.null(table_schema)) {
+      schemas[[table]] <- check_zero_row_shape(df, table_schema, table, call)
+    }
+    payload[[table]] <- encode_mock(df, table, names(table_schema), call)
+  }
+
+  # `schemas` is returned normalized (uppercase types, zero-row mocks reordered)
+  # but not yet converted: type names are validated against Python first.
+  list(mocks = payload, schemas = schemas)
+}
+
+validate_mocks <- function(mocks, call = NULL) {
+  if (!is.list(mocks) || is.data.frame(mocks)) {
+    qt_abort(
+      "querytest_invalid_mocks_error",
+      paste0(
+        "`mocks` must be a named list of data frames, not ",
+        describe_obj(mocks), ".",
+        if (is.data.frame(mocks)) " Wrap it: `list(<table name> = df)`."
+      ),
+      call = call
+    )
+  }
+  keys <- names(mocks)
+  if (length(mocks) > 0L && (is.null(keys) || anyNA(keys) || any(keys == ""))) {
+    bad <- if (is.null(keys)) seq_along(mocks) else which(is.na(keys) | keys == "")
+    qt_abort(
+      "querytest_invalid_mocks_error",
+      paste0(
+        "Every element of `mocks` must be named with its table name; ",
+        "unnamed element(s) at position ", paste(bad, collapse = ", "), "."
+      ),
+      call = call
+    )
+  }
+  dups <- unique(keys[duplicated(keys)])
+  if (length(dups) > 0L) {
+    qt_abort(
+      "querytest_invalid_mocks_error",
+      paste0("`mocks` has duplicated table name(s): ", quoted(dups), "."),
+      call = call
+    )
+  }
+  for (table in keys) {
+    df <- mocks[[table]]
+    if (!is.data.frame(df)) {
+      qt_abort(
+        "querytest_invalid_mocks_error",
+        paste0(
+          "Mock ", quoted(table), " must be a data frame, not ",
+          describe_obj(df), "."
+        ),
+        call = call
+      )
+    }
+    cols <- names(df)
+    if (anyNA(cols) || any(cols == "") || anyDuplicated(cols)) {
+      qt_abort(
+        "querytest_mock_shape_error",
+        paste0(
+          "Mock ", quoted(table),
+          " must have non-empty, unique column names; it has ",
+          quoted(cols), "."
+        ),
+        call = call
+      )
+    }
+  }
+  invisible(mocks)
+}
+
+encode_mock <- function(df, table, schema_cols, call = NULL) {
+  cols <- lapply(names(df), function(col) {
+    encode_column(df[[col]], col, table, col %in% schema_cols, call)
+  })
+  unname(cols)
+}
+
+encode_column <- function(x, col, table, schemad, call = NULL) {
+  if (inherits(x, "POSIXlt")) {
+    x <- as.POSIXct(x)
+  }
+
+  if (is.factor(x)) {
+    kind <- "plain"
+    values <- as.character(x)
+  } else if (inherits(x, "Date") && is.null(dim(x))) {
+    kind <- "date"
+    values <- format(x, "%Y-%m-%d")
+  } else if (inherits(x, "POSIXct") && is.null(dim(x))) {
+    kind <- "datetime"
+    values <- format_posixct(x)
+  } else if (!is.object(x) && is.null(dim(x)) &&
+             typeof(x) %in% c("logical", "integer", "double", "character")) {
+    kind <- "plain"
+    values <- x
+    if (is.double(x) && !schemad && any(is.nan(x) | is.infinite(x))) {
+      qt_abort(
+        "querytest_ambiguous_type_error",
+        paste0(
+          "Mock ", quoted(table), " column ", quoted(col),
+          " contains NaN or Inf, which cannot render as a SQL literal ",
+          "without a schema. Add a schema entry for this column, e.g. ",
+          "`schemas = list(", table, " = c(", col, " = \"DOUBLE\"))`."
+        ),
+        call = call
+      )
+    }
+  } else {
+    qt_abort(
+      "querytest_unsupported_column_error",
+      paste0(
+        "Mock ", quoted(table), " column ", quoted(col), " has class ",
+        quoted(class(x)), ", which querytest cannot send to SQL. ",
+        "Supported: logical, integer, double, character, factor, Date, ",
+        "POSIXct and POSIXlt. Convert it first (e.g. `as.numeric()` or ",
+        "`as.character()`) and add a schema entry if the type matters."
+      ),
+      call = call,
+      column = col,
+      column_class = class(x)
+    )
+  }
+
+  # NA of every type becomes NULL -> None. NaN is not NA here: it is a value.
+  missing <- if (is.double(x)) is.na(x) & !is.nan(x) else is.na(x)
+  values <- as.list(unname(values))
+  values[missing] <- list(NULL)
+
+  list(name = col, kind = kind, values = values)
+}
+
+# "What R prints": the wall clock in the column's own tzone (or the session
+# zone when it has none), with its UTC offset. A TIMESTAMP mock gets the time
+# the user typed; a TIMESTAMPTZ mock gets the right instant. Microseconds is
+# Python datetime's precision limit.
+format_posixct <- function(x) {
+  tz <- attr(x, "tzone")
+  tz <- if (is.null(tz)) "" else tz[[1L]]
+  out <- format(x, "%Y-%m-%dT%H:%M:%OS6%z", tz = tz)
+  sub("([+-][0-9]{2})([0-9]{2})$", "\\1:\\2", out)
+}
+
+# For a zero-row mock, Python takes the columns from the schema alone, so the
+# data frame's own column names never reach it. Check them here, and order the
+# schema like the data frame so the CTE's column order always follows the df.
+check_zero_row_shape <- function(df, table_schema, table, call = NULL) {
+  df_cols <- names(df)
+  schema_cols <- names(table_schema)
+  missing <- setdiff(df_cols, schema_cols)
+  extra <- setdiff(schema_cols, df_cols)
+  if (length(missing) > 0L || length(extra) > 0L) {
+    qt_abort(
+      "querytest_mock_shape_error",
+      paste0(
+        "Mock ", quoted(table), " has zero rows, so its schema must name ",
+        "exactly its columns.",
+        if (length(missing)) paste0(" Missing from schema: ", quoted(missing), "."),
+        if (length(extra)) paste0(" In schema but not the data frame: ", quoted(extra), ".")
+      ),
+      call = call
+    )
+  }
+  table_schema[df_cols]
+}
+
+# `schemas` is a named list keyed by table name; each element is a named
+# character vector (or named list of strings) mapping column -> sqlglot type
+# name. Type names are case-insensitive and stored uppercase. Returns NULL or a
+# named list of named character vectors.
+normalize_schemas <- function(schemas, call = NULL) {
+  if (is.null(schemas)) {
+    return(NULL)
+  }
+  bad_container <- function(msg) {
+    qt_abort("querytest_invalid_schemas_error", msg, call = call)
+  }
+  if (!is.list(schemas) || is.data.frame(schemas)) {
+    bad_container(paste0(
+      "`schemas` must be a named list of named character vectors, e.g. ",
+      "`list(orders = c(id = \"INT\", placed = \"DATE\"))`, not ",
+      describe_obj(schemas), "."
+    ))
+  }
+  if (length(schemas) == 0L) {
+    return(NULL)
+  }
+  keys <- names(schemas)
+  if (is.null(keys) || anyNA(keys) || any(keys == "") || anyDuplicated(keys)) {
+    bad_container("Every element of `schemas` must have a unique table name.")
+  }
+  out <- lapply(keys, function(table) {
+    s <- schemas[[table]]
+    if (is.list(s) && all(vapply(s, function(v) is.character(v) && length(v) == 1L, logical(1)))) {
+      s <- unlist(s)
+    }
+    cols <- names(s)
+    if (!is.character(s) || length(s) == 0L || is.null(cols) || anyNA(s) ||
+        anyNA(cols) || any(cols == "") || anyDuplicated(cols)) {
+      bad_container(paste0(
+        "Schema ", quoted(table), " must be a named character vector of ",
+        "type names with unique column names, e.g. ",
+        "`c(id = \"INT\", placed = \"DATE\")`."
+      ))
+    }
+    stats::setNames(toupper(unname(s)), cols)
+  })
+  names(out) <- keys
+  out
+}
+
+# Replace each user-written type name with its SqlglotType member name.
+# `resolved` maps name -> member name, "" (a parameterized type such as
+# DECIMAL(10,2), whose parameters SqlglotType cannot carry) or NA (unknown).
+# It comes from sqlglot's own type parser at call time, so aliases like
+# INTEGER work and the list never drifts from the installed sqlglot. `valid`
+# (every member name) is only used to suggest near misses.
+resolve_schema_types <- function(schemas, resolved, valid, call = NULL) {
+  for (table in names(schemas)) {
+    types <- schemas[[table]]
+    out <- unname(resolved[types])
+    bad <- is.na(out) | out == ""
+    if (any(bad)) {
+      i <- which(bad)[[1L]]
+      col <- names(types)[[i]]
+      type <- types[[i]]
+      msg <- if (is.na(out[[i]])) {
+        near <- suggest(type, valid)
+        paste0(
+          "has unknown type ", quoted(type), ".",
+          if (length(near)) paste0(" Did you mean ", quoted(near), "?")
+        )
+      } else {
+        paste0(
+          "has parameterized type ", quoted(type), ". querytest schemas take ",
+          "base types only; use ", quoted(sub("\\s*\\(.*$", "", type)), "."
+        )
+      }
+      qt_abort(
+        "querytest_invalid_schemas_error",
+        paste0("Schema ", quoted(table), " column ", quoted(col), " ", msg),
+        call = call
+      )
+    }
+    schemas[[table]] <- stats::setNames(out, names(types))
+  }
+  schemas
+}
+
+suggest <- function(x, candidates, n = 3L) {
+  d <- utils::adist(x, candidates, ignore.case = TRUE)[1L, ]
+  keep <- d <= max(3L, nchar(x) %/% 3L)
+  utils::head(candidates[keep][order(d[keep])], n)
+}
+
+schemas_payload <- function(schemas) {
+  if (is.null(schemas)) {
+    return(NULL)
+  }
+  lapply(schemas, as.list)
+}
+
+quoted <- function(x) paste0("`", x, "`", collapse = ", ")
+
+describe_obj <- function(x) {
+  if (is.null(x)) "NULL" else paste0("an object of class ", quoted(class(x)))
+}

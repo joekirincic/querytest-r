@@ -1,0 +1,135 @@
+# Pure-R marshalling tests: no Python needed. Decisions from querytest-r#6.
+
+test_that("NA of every type becomes NULL, and NaN stays a value", {
+  expect_equal(enc(c(1L, NA))$values, list(1L, NULL))
+  expect_equal(enc(c("a", NA))$values, list("a", NULL))
+  expect_equal(enc(c(TRUE, NA))$values, list(TRUE, NULL))
+  expect_equal(enc(c(1.5, NA))$values, list(1.5, NULL))
+  expect_equal(enc(c(NaN, NA), schemad = TRUE)$values, list(NaN, NULL))
+})
+
+test_that("integer and double are sent faithfully, never coerced", {
+  expect_type(enc(c(1, 2))$values[[1]], "double")
+  expect_type(enc(c(1L, 2L))$values[[1]], "integer")
+})
+
+test_that("NaN and Inf need a schema entry", {
+  expect_error(enc(c(1, NaN)), class = "querytest_ambiguous_type_error")
+  expect_error(enc(c(1, Inf)), class = "querytest_ambiguous_type_error")
+  expect_error(enc(-Inf), class = "querytest_error")
+  expect_equal(enc(c(Inf, -Inf), schemad = TRUE)$values, list(Inf, -Inf))
+})
+
+test_that("factors are sent as their labels", {
+  out <- enc(factor(c("b", "a"), levels = c("a", "b")))
+  expect_equal(out$kind, "plain")
+  expect_equal(out$values, list("b", "a"))
+})
+
+test_that("Dates are tagged and sent as ISO strings", {
+  out <- enc(as.Date(c("2024-01-31", NA)))
+  expect_equal(out$kind, "date")
+  expect_equal(out$values, list("2024-01-31", NULL))
+})
+
+test_that("POSIXct is sent as R prints it, with its offset", {
+  x <- as.POSIXct("2024-01-01 12:00:00", tz = "America/New_York")
+  out <- enc(x)
+  expect_equal(out$kind, "datetime")
+  expect_equal(out$values[[1]], "2024-01-01T12:00:00.000000-05:00")
+
+  utc <- as.POSIXct("2024-07-01 08:30:00", tz = "UTC")
+  expect_equal(enc(utc)$values[[1]], "2024-07-01T08:30:00.000000+00:00")
+})
+
+test_that("a tz-less POSIXct round-trips the typed wall clock", {
+  withr::local_timezone("Asia/Tokyo")
+  x <- as.POSIXct("2024-03-05 09:15:00")
+  expect_match(enc(x)$values[[1]], "^2024-03-05T09:15:00\\.000000\\+09:00$")
+})
+
+test_that("POSIXlt is treated as POSIXct", {
+  x <- as.POSIXlt("2024-01-01 12:00:00", tz = "UTC")
+  expect_equal(enc(x)$kind, "datetime")
+})
+
+test_that("column classes outside the allowlist are rejected", {
+  expect_error(enc(I(list(1, 2))), class = "querytest_unsupported_column_error")
+  expect_error(enc(as.difftime(3, units = "mins")), class = "querytest_unsupported_column_error")
+  expect_error(enc(complex(real = 1, imaginary = 1)), class = "querytest_unsupported_column_error")
+  expect_error(enc(structure(1, class = "integer64")), class = "querytest_unsupported_column_error")
+  expect_error(enc(as.raw(1)), class = "querytest_unsupported_column_error")
+})
+
+test_that("mocks must be a uniquely named list of data frames", {
+  df <- data.frame(x = 1L)
+  expect_error(validate_mocks(df), class = "querytest_invalid_mocks_error")
+  expect_error(validate_mocks(NULL), class = "querytest_invalid_mocks_error")
+  expect_error(validate_mocks(list(df)), class = "querytest_invalid_mocks_error")
+  expect_error(validate_mocks(list(a = df, df)), class = "querytest_invalid_mocks_error")
+  expect_error(validate_mocks(list(a = df, a = df)), class = "querytest_invalid_mocks_error")
+  expect_error(validate_mocks(list(a = list(x = 1))), class = "querytest_invalid_mocks_error")
+  expect_silent(validate_mocks(list()))
+  expect_silent(validate_mocks(list(a = df, b = df)))
+})
+
+test_that("mock column names must be non-empty and unique", {
+  dup <- data.frame(x = 1L, x = 2L, check.names = FALSE)
+  expect_error(validate_mocks(list(a = dup)), class = "querytest_mock_shape_error")
+})
+
+test_that("tibble-like data frames are accepted", {
+  df <- structure(data.frame(x = 1L), class = c("tbl_df", "tbl", "data.frame"))
+  expect_silent(validate_mocks(list(a = df)))
+})
+
+test_that("a zero-row mock's schema must name exactly its columns", {
+  df <- data.frame(id = integer(), name = character())
+  expect_equal(
+    check_zero_row_shape(df, c(name = "TEXT", id = "INT"), "t"),
+    c(id = "INT", name = "TEXT")
+  )
+  expect_error(check_zero_row_shape(df, c(id = "INT"), "t"), class = "querytest_mock_shape_error")
+  expect_error(
+    check_zero_row_shape(df, c(id = "INT", name = "TEXT", x = "INT"), "t"),
+    class = "querytest_mock_shape_error"
+  )
+})
+
+test_that("encode_inputs reorders a zero-row schema and leaves others alone", {
+  mocks <- list(e = data.frame(id = integer(), n = character()), f = data.frame(a = 1L))
+  out <- encode_inputs(mocks, list(e = c(n = "text", id = "int")))
+  expect_equal(out$schemas$e, c(id = "INT", n = "TEXT"))
+  expect_length(out$mocks$e[[1]]$values, 0)
+  expect_equal(out$mocks$f[[1]]$values, list(1L))
+})
+
+test_that("schemas accept named vectors or named lists, case-insensitively", {
+  expect_equal(
+    normalize_schemas(list(t = c(a = "int"), u = list(b = "date"))),
+    list(t = c(a = "INT"), u = c(b = "DATE"))
+  )
+  expect_null(normalize_schemas(NULL))
+  expect_null(normalize_schemas(list()))
+  expect_error(normalize_schemas("INT"), class = "querytest_invalid_schemas_error")
+  expect_error(normalize_schemas(list(t = "INT")), class = "querytest_invalid_schemas_error")
+  expect_error(normalize_schemas(list(t = c(a = 1))), class = "querytest_invalid_schemas_error")
+  expect_error(normalize_schemas(list(c(a = "INT"))), class = "querytest_invalid_schemas_error")
+})
+
+test_that("schema types resolve through the parser's map, with good errors", {
+  schemas <- list(t = c(a = "INTEGER", b = "DATE"))
+  resolved <- c(INTEGER = "INT", DATE = "DATE")
+  expect_equal(resolve_schema_types(schemas, resolved, c("INT", "DATE"))$t, c(a = "INT", b = "DATE"))
+
+  expect_error(
+    resolve_schema_types(list(t = c(a = "INTEGR")), c(INTEGR = NA), c("INT", "TEXT")),
+    "Did you mean `INT`",
+    class = "querytest_invalid_schemas_error"
+  )
+  expect_error(
+    resolve_schema_types(list(t = c(a = "DECIMAL(10,2)")), c("DECIMAL(10,2)" = ""), "DECIMAL"),
+    "use `DECIMAL`",
+    class = "querytest_invalid_schemas_error"
+  )
+})

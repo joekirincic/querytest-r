@@ -1,0 +1,395 @@
+# The user-facing API. Function and argument names mirror querytest-py 1:1
+# (querytest-r#5); `con` is the one documented exception.
+
+#' Rewrite a query so its mocked tables become CTEs
+#'
+#' Replaces every real-table reference in `sql` that matches a key in `mocks`
+#' with an injected CTE built from that mock's rows, and returns the rewritten
+#' statement. The result is self-contained: no temp tables, no schema setup,
+#' no database state to clean up. Tables you leave unmocked are *passthrough*
+#' tables: they are left alone and resolve against whatever connection
+#' eventually runs the SQL.
+#'
+#' To rewrite *and* execute in one step, see [run_mocked()]. To see what the
+#' rewrite matched without rendering it, see [analyze()].
+#'
+#' @section Mocks and types:
+#' Each mock column is sent to SQL according to its R type:
+#'
+#' * integer becomes an integer literal, double a decimal literal. In R, `1` is
+#'   a double: write `1L` (or `1:3`) for an integer column, or pin the type
+#'   with `schemas`.
+#' * character and factor (its labels) become strings; logical becomes
+#'   `TRUE`/`FALSE`; `NA` of every type becomes `NULL`.
+#' * `Date` and `POSIXct`/`POSIXlt` columns **need a schema entry**, just as
+#'   dates do in Python querytest. A `POSIXct` is sent as the wall-clock time
+#'   R prints for it, with its UTC offset, to microsecond precision.
+#' * `NaN` and `Inf` need a schema entry too.
+#' * Any other column class (list-columns, `difftime`, `integer64`, ...) is
+#'   rejected: convert it first.
+#'
+#' A zero-row data frame needs a schema entry naming exactly its columns.
+#'
+#' @param sql The query under test, as a character vector. A vector longer
+#'   than one is joined with newlines, so `readLines("query.sql")` works.
+#' @param mocks A named list of data frames. Each name is a table name in
+#'   `sql`, matched after the dialect's identifier normalization (so
+#'   `"Orders"` matches `orders` in Postgres); each data frame holds that
+#'   table's mock rows. Tibbles and data.tables work too.
+#' @param source_dialect The sqlglot dialect `sql` is written in, such as
+#'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`.
+#' @param target_dialect The dialect to render the rewritten query in. `NULL`
+#'   means the same as `source_dialect`.
+#' @param schemas Column types for columns whose type cannot be inferred from
+#'   the rows: a named list keyed by table name, each element a named
+#'   character vector of sqlglot type names, e.g.
+#'   `list(orders = c(placed = "DATE", total = "DECIMAL"))`. Type names are
+#'   case-insensitive.
+#' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
+#'   mock key matched no table in the query (usually a typo).
+#' @param strict_translation If `TRUE`, signal a
+#'   `querytest_unfaithful_translation_error` when translating to
+#'   `target_dialect` leaves a construct that may not keep its meaning.
+#' @param select_cte The name of a top-level CTE whose rows to return instead
+#'   of the query's final `SELECT`.
+#' @return A single string: the rewritten query.
+#'
+#' @section Errors:
+#' Every error is an R condition inheriting from `querytest_error`, whichever
+#' side of the bridge it came from. See [querytest_error] for the classes.
+#'
+#' @family querytest API
+#' @export
+#' @examplesIf querytest_available()
+#' sql <- "SELECT user_id, COUNT(*) AS n FROM events GROUP BY user_id"
+#' cat(render_mocked(
+#'   sql,
+#'   mocks = list(events = data.frame(user_id = c(1L, 1L, 2L))),
+#'   source_dialect = "duckdb"
+#' ))
+render_mocked <- function(sql,
+                          mocks,
+                          source_dialect,
+                          target_dialect = NULL,
+                          schemas = NULL,
+                          strict = FALSE,
+                          strict_translation = FALSE,
+                          select_cte = NULL) {
+  call <- sys.call()
+  render_impl(
+    sql, mocks, source_dialect, target_dialect, schemas, strict,
+    strict_translation, select_cte, call
+  )$sql
+}
+
+#' Rewrite a query against mocks, run it, and return the rows
+#'
+#' Rewrites `sql` with [render_mocked()], then runs the result with
+#' [DBI::dbGetQuery()]. The rewrite happens in Python; execution happens in R,
+#' and the result rows never cross into Python.
+#'
+#' Unlike Python querytest's `run_mocked()`, which runs the query through a
+#' Python DB-API connection, this function only shares its name and arguments:
+#' it executes over DBI.
+#'
+#' @section The default connection:
+#' With `con = NULL`, a fresh in-memory DuckDB database is opened for the call
+#' and closed afterwards, so every call is hermetic. Because querytest knows
+#' the SQL will meet DuckDB, `target_dialect` then defaults to `"duckdb"`, so
+#' `run_mocked(postgres_sql, mocks, "postgres")` translates and runs.
+#'
+#' An empty DuckDB database has no real tables, so every table the query reads
+#' must be mocked. If one is not, you get a `querytest_passthrough_error`
+#' naming it. Pass your own `con` to let unmocked tables resolve against a
+#' real database.
+#'
+#' When you supply `con`, you own the dialect: `target_dialect = NULL` renders
+#' in `source_dialect`. For a DuckDB connection with a non-DuckDB
+#' `source_dialect`, that is almost certainly a mistake, so it signals a
+#' `querytest_dialect_mismatch_error`.
+#'
+#' @inheritParams render_mocked
+#' @param con A [DBI][DBI::DBI] connection to run the rewritten query on, or
+#'   `NULL` for a fresh in-memory DuckDB database.
+#' @return A data frame of result rows, as returned by the DBI driver.
+#' @family querytest API
+#' @export
+#' @examplesIf querytest_available()
+#' run_mocked(
+#'   "SELECT status, SUM(amount) AS total FROM orders GROUP BY status ORDER BY status",
+#'   mocks = list(orders = data.frame(
+#'     status = c("paid", "paid", "refunded"),
+#'     amount = c(10L, 15L, 7L)
+#'   )),
+#'   source_dialect = "postgres"
+#' )
+run_mocked <- function(sql,
+                       mocks,
+                       source_dialect,
+                       target_dialect = NULL,
+                       schemas = NULL,
+                       strict = FALSE,
+                       strict_translation = FALSE,
+                       select_cte = NULL,
+                       con = NULL) {
+  call <- sys.call()
+  check_string(source_dialect, "source_dialect", call)
+
+  if (is.null(con)) {
+    if (is.null(target_dialect)) {
+      target_dialect <- "duckdb"
+    }
+  } else if (inherits(con, "duckdb_connection") && is.null(target_dialect) &&
+             !identical(tolower(source_dialect), "duckdb")) {
+    qt_abort(
+      "querytest_dialect_mismatch_error",
+      paste0(
+        "`source_dialect` is \"", source_dialect, "\" but `con` is a DuckDB ",
+        "connection and `target_dialect` is NULL. Set ",
+        "`target_dialect = \"duckdb\"` to translate."
+      ),
+      call = call
+    )
+  }
+
+  rendered <- render_impl(
+    sql, mocks, source_dialect, target_dialect, schemas, strict,
+    strict_translation, select_cte, call
+  )
+
+  if (is.null(con)) {
+    if (length(rendered$passthrough) > 0L) {
+      qt_abort(
+        "querytest_passthrough_error",
+        paste0(
+          "The query reads table(s) with no mock: ",
+          quoted(rendered$passthrough), ". With `con = NULL` the query runs ",
+          "on an empty in-memory DuckDB database, so every table must be ",
+          "mocked. Add a mock, or pass a `con` where the table exists."
+        ),
+        call = call,
+        passthrough = rendered$passthrough
+      )
+    }
+    con <- DBI::dbConnect(duckdb::duckdb())
+    on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
+  }
+
+  DBI::dbGetQuery(con, rendered$sql)
+}
+
+#' Analyse a query against a set of mocks without rendering it
+#'
+#' Parses `sql`, finds its real-table references, and matches them against
+#' `mocks`. The result reports which tables were **mocked**, which were left
+#' as **passthrough**, which mock keys went **unused** (matched no table,
+#' usually a typo), and the query's top-level CTE names. Printing it is the
+#' quickest way to find out why a mock did not apply.
+#'
+#' `analyze()` does not build the mock CTEs, so it reports what matched even
+#' when the mock rows themselves could not be rendered. Unlike
+#' [render_mocked()] it has no `strict` argument: it reports facts, and
+#' `strict` is a policy applied on top of them.
+#'
+#' @inheritParams render_mocked
+#' @return A `querytest_plan`: a list with character vectors `mocked`,
+#'   `passthrough`, `unused_mocks` (all sorted normalized names) and
+#'   `cte_names` (in declaration order), plus the `inputs` it was built from.
+#'   It holds no Python objects, so it can be saved and reloaded. Use
+#'   [to_sql()] and [translation_gaps()] on it.
+#' @family querytest API
+#' @export
+#' @examplesIf querytest_available()
+#' plan <- analyze(
+#'   "SELECT * FROM events e JOIN dim_date d ON e.d = d.d",
+#'   mocks = list(events = data.frame(d = 1L), evnets = data.frame(d = 1L)),
+#'   source_dialect = "duckdb"
+#' )
+#' plan
+analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
+  call <- sys.call()
+  inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
+  v <- bridge_call(
+    "analyze", inputs$sql, inputs$mocks, source_dialect, inputs$schemas,
+    call = call
+  )
+  structure(
+    list(
+      mocked = chr(v$mocked),
+      passthrough = chr(v$passthrough),
+      unused_mocks = chr(v$unused_mocks),
+      cte_names = chr(v$cte_names),
+      inputs = list(
+        sql = inputs$sql,
+        mocks = mocks,
+        source_dialect = source_dialect,
+        schemas = schemas
+      )
+    ),
+    class = "querytest_plan"
+  )
+}
+
+#' Render a plan's rewritten SQL
+#'
+#' The R counterpart of Python's `RewritePlan.to_sql()`: renders the query
+#' that [analyze()] analysed, with its mocks injected as CTEs.
+#'
+#' @param plan A `querytest_plan` from [analyze()].
+#' @inheritParams render_mocked
+#' @return A single string.
+#' @family plan
+#' @export
+#' @examplesIf querytest_available()
+#' plan <- analyze("SELECT * FROM t", list(t = data.frame(x = 1L)), "duckdb")
+#' cat(to_sql(plan, target_dialect = "postgres"))
+to_sql <- function(plan, target_dialect = NULL, select_cte = NULL) {
+  call <- sys.call()
+  check_plan(plan, call)
+  i <- plan$inputs
+  render_impl(
+    i$sql, i$mocks, i$source_dialect, target_dialect, i$schemas,
+    strict = FALSE, strict_translation = FALSE, select_cte = select_cte,
+    call = call
+  )$sql
+}
+
+#' Constructs that would not translate faithfully
+#'
+#' The R counterpart of Python's `RewritePlan.translation_gaps()`: the
+#' constructs that translating the plan's query to `target_dialect` could not
+#' render faithfully (for example an integer division whose operands cannot
+#' be proven integer). These are what `strict_translation = TRUE` errors on.
+#'
+#' @param plan A `querytest_plan` from [analyze()].
+#' @inheritParams render_mocked
+#' @return A sorted character vector, empty when there are no gaps.
+#' @family plan
+#' @export
+#' @examplesIf querytest_available()
+#' plan <- analyze("SELECT a / b AS r FROM t", list(), "postgres")
+#' translation_gaps(plan, "duckdb")
+translation_gaps <- function(plan, target_dialect = NULL) {
+  call <- sys.call()
+  check_plan(plan, call)
+  i <- plan$inputs
+  inputs <- prepare_inputs(i$sql, i$mocks, i$source_dialect, i$schemas, call)
+  chr(bridge_call(
+    "translation_gaps", inputs$sql, inputs$mocks, i$source_dialect,
+    inputs$schemas, target_dialect,
+    call = call
+  ))
+}
+
+#' @export
+format.querytest_plan <- function(x, ...) {
+  show <- function(v) if (length(v)) paste(v, collapse = ", ") else "(none)"
+  header <- paste0("<querytest_plan> source dialect: ", x$inputs$source_dialect)
+  unused <- if (length(x$unused_mocks)) {
+    c(
+      paste0("! unused mocks: ", show(x$unused_mocks)),
+      "  These mock keys matched no table in the query. Usually a typo."
+    )
+  } else {
+    "  unused mocks: (none)"
+  }
+  c(
+    header,
+    unused,
+    paste0("  mocked:       ", show(x$mocked)),
+    paste0("  passthrough:  ", show(x$passthrough)),
+    paste0("  CTEs:         ", show(x$cte_names))
+  )
+}
+
+#' @export
+print.querytest_plan <- function(x, ...) {
+  writeLines(format(x, ...))
+  invisible(x)
+}
+
+# --- internals ---------------------------------------------------------------
+
+render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
+                        strict, strict_translation, select_cte, call) {
+  check_flag(strict, "strict", call)
+  check_flag(strict_translation, "strict_translation", call)
+  check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
+  check_string(select_cte, "select_cte", call, null_ok = TRUE)
+  inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
+  out <- bridge_call(
+    "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
+    inputs$schemas, strict, strict_translation, select_cte,
+    call = call
+  )
+  list(sql = out$sql, passthrough = chr(out$passthrough))
+}
+
+prepare_inputs <- function(sql, mocks, source_dialect, schemas, call) {
+  sql <- check_sql(sql, call)
+  check_string(source_dialect, "source_dialect", call)
+  encoded <- encode_inputs(mocks, schemas, call)
+  if (!is.null(encoded$schemas)) {
+    encoded$schemas <- resolve_schema_types(
+      encoded$schemas,
+      resolve_type_names(encoded$schemas, source_dialect, call),
+      sqlglot_type_names(call),
+      call
+    )
+  }
+  list(
+    sql = sql,
+    mocks = encoded$mocks,
+    schemas = schemas_payload(encoded$schemas)
+  )
+}
+
+check_sql <- function(sql, call) {
+  if (!is.character(sql) || length(sql) == 0L || anyNA(sql)) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      "`sql` must be a non-empty character vector with no NA.",
+      call = call
+    )
+  }
+  paste(sql, collapse = "\n")
+}
+
+check_string <- function(x, arg, call, null_ok = FALSE) {
+  if (null_ok && is.null(x)) {
+    return(invisible(x))
+  }
+  if (!is.character(x) || length(x) != 1L || is.na(x) || x == "") {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      paste0("`", arg, "` must be a single non-empty string",
+             if (null_ok) " or NULL", "."),
+      call = call
+    )
+  }
+  invisible(x)
+}
+
+check_flag <- function(x, arg, call) {
+  if (!is.logical(x) || length(x) != 1L || is.na(x)) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      paste0("`", arg, "` must be TRUE or FALSE."),
+      call = call
+    )
+  }
+  invisible(x)
+}
+
+check_plan <- function(plan, call) {
+  if (!inherits(plan, "querytest_plan")) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      "`plan` must be a querytest_plan from `analyze()`.",
+      call = call
+    )
+  }
+  invisible(plan)
+}
+
+chr <- function(x) as.character(unlist(x))

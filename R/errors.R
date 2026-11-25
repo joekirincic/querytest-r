@@ -1,0 +1,95 @@
+# Classed conditions. Every error this package signals inherits
+# `querytest_error`, whichever side of the bridge it came from, so
+# `tryCatch(..., querytest_error = )` catches all of them and
+# `expect_error(class = "querytest_mock_shape_error")` works for each one.
+
+# Python exception name -> R condition class. Names follow the glossary in
+# querytest-py's CONTEXT.md, snake_cased with a `querytest_` prefix.
+python_error_classes <- c(
+  MissingSchemaError = "querytest_missing_schema_error",
+  UnmockedTableError = "querytest_unmocked_table_error",
+  AmbiguousTypeError = "querytest_ambiguous_type_error",
+  MockShapeError = "querytest_mock_shape_error",
+  UnknownCTEError = "querytest_unknown_cte_error",
+  UnfaithfulTranslationError = "querytest_unfaithful_translation_error",
+  ParseError = "querytest_parse_error",
+  TokenError = "querytest_parse_error"
+)
+
+qt_abort <- function(class, message, call = NULL, ...) {
+  cnd <- errorCondition(
+    message,
+    ...,
+    class = unique(c(class, "querytest_error")),
+    call = call
+  )
+  stop(cnd)
+}
+
+# Turn a failed bridge result into an R condition. Errors querytest itself
+# defines map to their own class; anything else (a bug in the bridge, an
+# unexpected Python failure) becomes `querytest_python_error` and keeps the
+# Python traceback on the condition, out of sight but recoverable.
+abort_from_python <- function(result, call = NULL) {
+  py_class <- result$error_class
+  class <- python_error_classes[py_class]
+  if (is.na(class)) {
+    qt_abort(
+      "querytest_python_error",
+      paste0("Python raised ", py_class, ": ", result$message),
+      call = call,
+      python_class = py_class,
+      python_traceback = result$traceback
+    )
+  }
+  qt_abort(unname(class), result$message, call = call, python_class = py_class)
+}
+
+#' Conditions signalled by querytest
+#'
+#' Every error querytest signals inherits from `querytest_error`, so
+#' `tryCatch(expr, querytest_error = function(e) ...)` catches all of them, and
+#' `testthat::expect_error(expr, class = "querytest_mock_shape_error")` targets
+#' one. The more specific classes are:
+#'
+#' **From querytest's own checks** (the names of the Python exceptions):
+#'
+#' * `querytest_missing_schema_error`: a column's type cannot be inferred: a
+#'   zero-row mock or an all-`NA` column with no schema entry.
+#' * `querytest_ambiguous_type_error`: a value cannot be written as a SQL
+#'   literal without a schema entry (a date, `NaN`, `Inf`).
+#' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,
+#'   or its column names are empty or duplicated.
+#' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
+#'   matched no table.
+#' * `querytest_unknown_cte_error`: `select_cte` names no top-level CTE.
+#' * `querytest_unfaithful_translation_error`: with
+#'   `strict_translation = TRUE`, a construct may not keep its meaning in
+#'   `target_dialect`.
+#' * `querytest_parse_error`: `sql` could not be parsed in `source_dialect`.
+#'
+#' **From the R side:**
+#'
+#' * `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list of
+#'   data frames.
+#' * `querytest_unsupported_column_error`: a mock column has a class querytest
+#'   cannot send to SQL, such as a list-column or `integer64`.
+#' * `querytest_invalid_schemas_error`: `schemas` is malformed or names an
+#'   unknown type.
+#' * `querytest_invalid_argument_error`: another argument has the wrong type.
+#' * `querytest_passthrough_error`: `run_mocked()` with `con = NULL` on a
+#'   query that reads an unmocked table.
+#' * `querytest_dialect_mismatch_error`: `run_mocked()` on a DuckDB `con` with
+#'   a non-DuckDB `source_dialect` and no `target_dialect`.
+#' * `querytest_not_installed_error`: the Python side is not available; run
+#'   [install_querytest()].
+#' * `querytest_python_error`: anything else Python raised. This usually
+#'   means a bug in querytest; the condition's `python_traceback` field holds
+#'   the Python traceback.
+#'
+#' Conditions that came from Python carry the original exception name in a
+#' `python_class` field.
+#'
+#' @name querytest_error
+#' @keywords internal
+NULL
