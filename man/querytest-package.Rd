@@ -4,17 +4,49 @@
 \name{querytest-package}
 \alias{querytest}
 \alias{querytest-package}
-\title{querytest: Unit-Test SQL by Replacing Real Tables with Mock Data}
+\title{querytest: unit-test SQL with mock data frames}
 \description{
-Unit-test SQL queries by replacing real table references with common table expressions built from mock data supplied as R data frames. The rewrite is performed by the 'Python' package 'querytest' through 'reticulate', and the resulting self-contained query is executed from R through 'DBI', defaulting to a fresh in-memory 'DuckDB' connection.
+querytest rewrites a SQL query so that every table you mock is replaced by
+a CTE built from your rows. The rewritten query is self-contained: no temp
+tables, no schema setup, no database state to clean up. Run it on an
+in-memory DuckDB database, on your own DBI connection, or take it away as
+a string.
 }
-\seealso{
-Useful links:
+\details{
+The rewrite is done by the Python package
+\href{https://github.com/joekirincic/querytest-py}{querytest} through
+reticulate. Only your mock data and SQL strings cross into Python: the
+query itself always runs in R, over DBI, and its results never pass
+through Python. Run \code{\link[=install_querytest]{install_querytest()}} once to set up the Python side.
+}
+\section{The functions}{
+
+The three core functions have the same names and arguments as in Python
+querytest:
 \itemize{
-  \item \url{https://github.com/joekirincic/querytest-r}
-  \item Report bugs at \url{https://github.com/joekirincic/querytest-r/issues}
+\item \code{\link[=run_mocked]{run_mocked()}} rewrites a query and runs it, returning a data frame.
+\item \code{\link[=render_mocked]{render_mocked()}} returns the rewritten SQL for you to run yourself.
+\item \code{\link[=analyze]{analyze()}} reports which tables were mocked, which pass through to
+the real database, and which mocks matched nothing, without rendering.
 }
 
+\code{\link[=to_sql]{to_sql()}} and \code{\link[=translation_gaps]{translation_gaps()}} work on the plan \code{\link[=analyze]{analyze()}} returns.
+Errors are classed conditions, described in \link{querytest_error}.
+}
+
+\section{Vocabulary}{
+
+querytest's documentation uses the terms defined in the Python package's
+\href{https://github.com/joekirincic/querytest-py/blob/main/CONTEXT.md}{glossary}:
+a \emph{mock} stands in for a table; a \emph{passthrough table} is a real table left
+alone because no mock matched it; an \emph{unused mock} is a mock key that
+matched no table, usually a typo; a \emph{Rewrite Plan} is what \code{\link[=analyze]{analyze()}}
+returns.
+}
+
+\seealso{
+\code{vignette("querytest")} to get started, and
+\code{vignette("testing-sql")} for writing testthat tests with querytest.
 }
 \author{
 \strong{Maintainer}: joekirincic \email{jdkirincic@gmail.com} [copyright holder]

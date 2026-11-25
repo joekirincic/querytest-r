@@ -7,3 +7,9 @@
 ^docs$
 ^scratch$
 ^\.vscode$
+^README\.Rmd$
+^_pkgdown\.yml$
+^pkgdown-site$
+^pkgdown$
+^vignettes/.*\.Rmd\.orig$
+^vignettes/precompile\.R$

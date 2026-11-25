@@ -1,0 +1,38 @@
+# docs/ holds the agent-facing documentation, so the site builds elsewhere.
+destination: pkgdown-site
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference, articles]
+    right: [search, github]
+
+reference:
+- title: Rewrite and run
+  desc: Rewrite a query so its mocked tables become CTEs, and optionally run it.
+  contents:
+  - run_mocked
+  - render_mocked
+- title: Inspect a rewrite
+  desc: See what a rewrite matched, without running it.
+  contents:
+  - analyze
+  - to_sql
+  - translation_gaps
+- title: Errors
+  contents:
+  - querytest_error
+- title: Python setup
+  desc: Install and find querytest's Python side.
+  contents:
+  - install_querytest
+  - querytest_available
+
+articles:
+- title: Guides
+  navbar: ~
+  contents:
+  - querytest
+  - testing-sql

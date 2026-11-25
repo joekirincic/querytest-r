@@ -1,0 +1,327 @@
+---
+title: "Getting started with querytest"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with querytest}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- querytest.Rmd is generated from querytest.Rmd.orig. Edit the .orig file
+and run `Rscript vignettes/precompile.R`; see that script for why. -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A SQL query is hard to unit-test because it reads from tables, and tables
+live in a database. querytest removes the database from the picture. You give
+it a query and a small data frame for each table the query reads, and it
+rewrites the query so each of those tables becomes a CTE holding your rows.
+The rewritten query depends on nothing but itself: no temp tables, no schema
+to create, nothing to clean up.
+
+In querytest's vocabulary (borrowed from the
+[Python package's glossary](https://github.com/joekirincic/querytest-py/blob/main/CONTEXT.md)),
+each data frame is a **mock**, and each table the query reads is either
+**mocked** (a mock matched it) or a **passthrough table** (left alone, to
+resolve against whatever database runs the query).
+
+## Setup
+
+The rewrite is done by the Python package querytest, through reticulate.
+Set up the Python side once per machine:
+
+```{r, eval = FALSE}
+querytest::install_querytest()
+```
+
+This creates a Python virtual environment called `r-querytest` and installs
+querytest into it. querytest needs Python 3.14.3 or later; if none is found
+and [uv](https://docs.astral.sh/uv/) is installed, it downloads one, which
+takes a few seconds. Restart R afterwards.
+
+`querytest_available()` reports whether the Python side is ready. It never
+installs anything and never fails, so it is safe to use anywhere:
+
+```{r}
+library(querytest)
+querytest_available()
+```
+
+If it is `FALSE`, every querytest function stops with the same advice:
+
+```
+Error in `run_mocked()`:
+! The querytest Python package is not available. Run
+  `querytest::install_querytest()` once, then restart R.
+```
+
+## Your first mocked query
+
+Here is a query that totals orders by status:
+
+```{r}
+sql <- "
+  SELECT status, SUM(amount) AS total
+  FROM orders
+  GROUP BY status
+  ORDER BY status
+"
+```
+
+To test it, write down a few orders and run the query against them:
+
+```{r}
+orders <- data.frame(
+  status = c("paid", "paid", "refunded"),
+  amount = c(10L, 15L, 7L)
+)
+
+run_mocked(sql, mocks = list(orders = orders), source_dialect = "postgres")
+```
+
+`mocks` is a named list: each name is a table in the query, and each element
+is that table's rows. Names are matched the way the dialect matches
+identifiers, so `Orders` and `orders` are the same table in Postgres.
+
+With no `con` argument, `run_mocked()` opens a fresh in-memory DuckDB
+database, runs the query there, and closes it again, so each call starts
+clean. Because querytest knows the query is about to meet DuckDB, it also
+translates it from `source_dialect` into DuckDB's dialect.
+
+## What querytest actually runs
+
+`render_mocked()` stops one step earlier and returns the rewritten query:
+
+```{r}
+cat(render_mocked(sql, list(orders = orders), "postgres"))
+```
+
+The `orders` table has become a CTE named `__qt_mock__orders`, built from your
+three rows, and the query reads from that instead.
+
+This split is the heart of the R package. Python does the rewrite; R does the
+running. Only your mock rows and the SQL string go into Python, and the query
+results never pass through it. `run_mocked()` is `render_mocked()` followed by
+`DBI::dbGetQuery()`, so you can always do that second step yourself, on any
+DBI connection:
+
+```{r}
+con <- DBI::dbConnect(duckdb::duckdb())
+rewritten <- render_mocked(sql, list(orders = orders), "postgres", target_dialect = "duckdb")
+DBI::dbGetQuery(con, rewritten)
+```
+
+## Types: what your columns become
+
+Each mock column is written into the SQL according to its R type, and that
+decides the column's SQL type. Two cases catch people out.
+
+**`1` is a double in R.** A double column becomes a decimal literal, and an
+integer column an integer literal. If the difference matters to your query,
+for instance in integer division, write `1L` or `1:3`:
+
+```{r}
+run_mocked(
+  "SELECT typeof(a) AS a, typeof(b) AS b FROM t",
+  list(t = data.frame(a = 1, b = 1L)),
+  "duckdb"
+)
+```
+
+**Dates need a schema.** querytest will not guess at a date's SQL type, so
+`Date` and `POSIXct` columns need an entry in `schemas`, which pins a column's
+type explicitly:
+
+```{r}
+events <- data.frame(
+  user_id = c(1L, 1L, 2L),
+  happened = as.Date(c("2024-01-30", "2024-02-02", "2024-02-10"))
+)
+
+run_mocked(
+  "SELECT user_id, MAX(happened) AS last_seen FROM events GROUP BY user_id ORDER BY user_id",
+  list(events = events),
+  "duckdb",
+  schemas = list(events = c(happened = "DATE"))
+)
+```
+
+Without it, querytest says what to do:
+
+```{r, error = TRUE}
+run_mocked("SELECT * FROM events", list(events = events), "duckdb")
+```
+
+`schemas` is keyed like `mocks`. Each element is a named character vector
+mapping columns to type names. Types are written as in SQL (`"INTEGER"`,
+`"VARCHAR"`, `"TIMESTAMP"`, `"DECIMAL"`), case-insensitively. Schemas also
+cover the other cases where a type cannot be inferred: a column that is
+entirely `NA`, and a mock with no rows at all.
+
+```{r}
+no_orders <- data.frame(status = character(), amount = integer())
+
+run_mocked(
+  sql,
+  list(orders = no_orders),
+  "postgres",
+  schemas = list(orders = c(status = "VARCHAR", amount = "INTEGER"))
+)
+```
+
+## Passthrough tables
+
+You do not have to mock every table. A table with no mock is left in the
+query untouched, a **passthrough table**, and resolves against whatever
+database runs the query. That lets you mock the table under test and leave a
+stable lookup table real:
+
+```{r}
+DBI::dbWriteTable(con, "statuses", data.frame(
+  status = c("paid", "refunded"),
+  label = c("Paid", "Refunded")
+))
+
+run_mocked(
+  "SELECT s.label, SUM(o.amount) AS total
+   FROM orders o JOIN statuses s USING (status)
+   GROUP BY s.label ORDER BY s.label",
+  list(orders = orders),
+  "duckdb",
+  con = con
+)
+```
+
+With the default connection there are no real tables to pass through to, so
+querytest stops and names the table you forgot to mock:
+
+```{r, error = TRUE}
+run_mocked(
+  "SELECT * FROM orders o JOIN statuses s USING (status)",
+  list(orders = orders),
+  "duckdb"
+)
+```
+
+## Unused mocks, and why `strict = TRUE` matters
+
+A mock whose name matches no table is an **unused mock**. It is almost always
+a typo, and it is dangerous because nothing fails. If the real table exists
+on your connection, the query quietly reads it instead of your mock, and you
+get a confident, wrong answer:
+
+```{r}
+DBI::dbWriteTable(con, "orders", data.frame(
+  status = "paid",
+  amount = 1000L
+))
+
+# Typo: "ordrs" instead of "orders"
+run_mocked(sql, list(ordrs = orders), "duckdb", con = con)
+```
+
+That total came from the real `orders` table, not the three mock rows. With
+`strict = TRUE`, the typo is an error instead:
+
+```{r, error = TRUE}
+run_mocked(sql, list(ordrs = orders), "duckdb", con = con, strict = TRUE)
+```
+
+Passthrough tables are never an error under `strict`, because leaving real
+tables real is deliberate. Only mocks that matched nothing are.
+
+## Reading a plan
+
+When a mock does not seem to apply, `analyze()` shows what querytest matched,
+without rendering or running anything:
+
+```{r}
+plan <- analyze(
+  "SELECT s.label, SUM(o.amount) AS total
+   FROM orders o JOIN statuses s USING (status)
+   GROUP BY s.label",
+  list(ordrs = orders),
+  "duckdb"
+)
+plan
+```
+
+Unused mocks come first, because they are the usual answer to "why didn't my
+mock apply". The plan is an ordinary R list holding no Python objects, so you
+can test against its parts, save it, and reload it:
+
+```{r}
+plan$unused_mocks
+plan$passthrough
+```
+
+## Dialects
+
+`source_dialect` is the dialect the query is written in, and it is always
+required: a wrong dialect tends to parse fine and mean something else.
+`target_dialect` is the dialect to render the rewritten query in. It defaults
+to `source_dialect`, except that `run_mocked()` with no `con` uses
+`"duckdb"`.
+
+Translation is done by sqlglot, with targeted fixes where its output would
+change a query's meaning. Integer division is the classic case: in Postgres
+`7 / 2` is `3`, in DuckDB it is `3.5`. querytest rewrites the division when it
+can prove both sides are integers, from your mock rows or schemas:
+
+```{r}
+run_mocked(
+  "SELECT a / b AS ratio FROM t",
+  list(t = data.frame(a = 7L, b = 2L)),
+  "postgres"
+)
+```
+
+When it cannot prove that, such as when the columns come from a passthrough
+table, it leaves the construct alone and reports it as a **translation
+gap**:
+
+```{r}
+plan <- analyze("SELECT a / b AS ratio FROM real_table", list(), "postgres")
+translation_gaps(plan, target_dialect = "duckdb")
+```
+
+`strict_translation = TRUE` turns any translation gap into an error.
+
+## Testing one CTE at a time
+
+A long query is often a chain of CTEs. `select_cte` returns the rows of one
+top-level CTE instead of the final result, so you can test each step on its
+own:
+
+```{r}
+staged <- "
+  WITH paid AS (SELECT * FROM orders WHERE status = 'paid')
+  SELECT SUM(amount) AS total FROM paid
+"
+run_mocked(staged, list(orders = orders), "duckdb", select_cte = "paid")
+```
+
+## When something goes wrong
+
+Every querytest error is a condition inheriting from `querytest_error`, with a
+specific class for each kind of failure, such as
+`querytest_missing_schema_error` or `querytest_unmocked_table_error`. That
+means you can catch the ones you expect and test for them precisely:
+
+```{r}
+result <- tryCatch(
+  run_mocked(sql, list(ordrs = orders), "duckdb", strict = TRUE),
+  querytest_unmocked_table_error = function(e) "caught the typo"
+)
+result
+```
+
+`?querytest_error` lists every class.
+
+```{r, include = FALSE}
+DBI::dbDisconnect(con, shutdown = TRUE)
+```
+
+Next, `vignette("testing-sql")` puts all of this inside testthat tests.

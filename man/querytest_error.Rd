@@ -2,6 +2,7 @@
 % Please edit documentation in R/errors.R
 \name{querytest_error}
 \alias{querytest_error}
+\alias{querytest_conditions}
 \title{Conditions signalled by querytest}
 \description{
 Every error querytest signals inherits from \code{querytest_error}, so
@@ -50,4 +51,22 @@ the Python traceback.
 Conditions that came from Python carry the original exception name in a
 \code{python_class} field.
 }
-\keyword{internal}
+\section{Catching them}{
+
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{tryCatch(
+  run_mocked(sql, mocks, "postgres", strict = TRUE),
+  querytest_unmocked_table_error = function(e) \{
+    message("A mock key matched no table: ", conditionMessage(e))
+  \}
+)
+}\if{html}{\out{</div>}}
+}
+
+\seealso{
+Other querytest API:
+\code{\link[=analyze]{analyze()}},
+\code{\link[=render_mocked]{render_mocked()}},
+\code{\link[=run_mocked]{run_mocked()}}
+}
+\concept{querytest API}

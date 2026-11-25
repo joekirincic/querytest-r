@@ -56,6 +56,7 @@ plan
 }
 \seealso{
 Other querytest API:
+\code{\link{querytest_error}},
 \code{\link[=render_mocked]{render_mocked()}},
 \code{\link[=run_mocked]{run_mocked()}}
 }

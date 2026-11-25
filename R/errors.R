@@ -90,6 +90,17 @@ abort_from_python <- function(result, call = NULL) {
 #' Conditions that came from Python carry the original exception name in a
 #' `python_class` field.
 #'
+#' @section Catching them:
+#' ```r
+#' tryCatch(
+#'   run_mocked(sql, mocks, "postgres", strict = TRUE),
+#'   querytest_unmocked_table_error = function(e) {
+#'     message("A mock key matched no table: ", conditionMessage(e))
+#'   }
+#' )
+#' ```
+#'
 #' @name querytest_error
-#' @keywords internal
+#' @aliases querytest_conditions
+#' @family querytest API
 NULL

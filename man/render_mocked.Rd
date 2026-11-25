@@ -100,6 +100,7 @@ cat(render_mocked(
 \seealso{
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link{querytest_error}},
 \code{\link[=run_mocked]{run_mocked()}}
 }
 \concept{querytest API}
