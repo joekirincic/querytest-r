@@ -1,0 +1,53 @@
+
+> library(querytest); library(tibble)
+
+> avg_sql <- "SELECT SUM(amount) / COUNT(*) AS avg_amt FROM orders"
+
+> run_mocked(avg_sql, list(orders = tibble(amount = c(10L, 15L))), "postgres", schemas = list(orders = c(amount = "NUMERIC")))
+  avg_amt
+1    12.5
+
+> cat(render_mocked(avg_sql, list(orders = tibble(amount = c(10L, 15L))), "postgres", schemas = list(orders = c(amount = "NUMERIC"))), "\n")
+WITH __qt_mock__orders AS (SELECT CAST(10 AS DECIMAL) AS amount UNION ALL SELECT CAST(15 AS DECIMAL) AS amount) SELECT SUM(amount) / COUNT(*) AS avg_amt FROM __qt_mock__orders 
+
+> # money with cents
+> run_mocked("SELECT SUM(amount) AS total FROM orders", list(orders = tibble(amount = c(0.1, 0.2))), "postgres")
+  total
+1   0.3
+
+> cat(render_mocked("SELECT SUM(amount) AS total FROM orders", list(orders = tibble(amount = c(0.1, 0.2, 19.99))), "postgres"), "\n")
+WITH __qt_mock__orders AS (SELECT 0.1 AS amount UNION ALL SELECT 0.2 AS amount UNION ALL SELECT 19.99 AS amount) SELECT SUM(amount) AS total FROM __qt_mock__orders 
+
+> x <- run_mocked("SELECT SUM(amount) AS total FROM orders", list(orders = tibble(amount = c(0.1, 0.2))), "postgres")
+
+> print(x$total == 0.3)
+[1] TRUE
+
+> # very precise double
+> cat(render_mocked("SELECT * FROM t", list(t = tibble(x = 1/3)), "postgres"), "\n")
+WITH __qt_mock__t AS (SELECT 0.3333333333333333 AS x) SELECT * FROM __qt_mock__t 
+
+> print(run_mocked("SELECT x * 3 AS y FROM t", list(t = tibble(x = 1/3)), "postgres"), digits = 17)
+  y
+1 1
+
+> # big numbers
+> cat(render_mocked("SELECT * FROM t", list(t = tibble(x = 1e20, y = 123456789012)), "postgres"), "\n")
+WITH __qt_mock__t AS (SELECT 1e+20 AS x, 123456789012.0 AS y) SELECT * FROM __qt_mock__t 
+
+> run_mocked("SELECT * FROM t", list(t = tibble(x = 1e20, y = 123456789012)), "postgres")
+      x            y
+1 1e+20 123456789012
+
+> # boolean
+> run_mocked("SELECT COUNT(*) FILTER (WHERE is_test) AS n_test FROM users", list(users = tibble(is_test = c(TRUE, FALSE, NA))), "postgres")
+  n_test
+1      1
+
+> # strings with quotes
+> run_mocked("SELECT name FROM products", list(products = tibble(name = c("Joe's mug", "50\" TV", "emoji 🎉", "back\\slash"))), "postgres")
+         name
+1   Joe's mug
+2      50" TV
+3    emoji 🎉
+4 back\\slash

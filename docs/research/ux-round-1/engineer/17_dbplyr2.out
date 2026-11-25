@@ -1,0 +1,54 @@
+SELECT `customer_id`, SUM(`amount`) AS `revenue`, COUNT(*) AS `n`
+FROM (
+  SELECT `order_id`, `customer_id`, `amount`, `updated_at`
+  FROM (
+    SELECT
+      `orders`.*,
+      ROW_NUMBER() OVER (PARTITION BY `order_id` ORDER BY `updated_at` DESC) AS `col01`
+    FROM `orders`
+  ) AS `q01`
+  WHERE (`col01` <= 1)
+) AS `q01`
+GROUP BY `customer_id` 
+
+#### postgres-quoted dbplyr SQL 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+Invalid expression / Unexpected token. Line 1, Col: 20.
+  SELECT `customer_id`, SUM(`amount`) AS `revenue`, COUNT(*) AS `n`
+FROM (
+  SELECT `order_id`, `customer_id`, `amount`, ` 
+[1] 0
+
+ SELECT customer_id, COUNT(*) AS n
+FROM raw.orders
+GROUP BY customer_id 
+
+#### Id() quoted "raw"."orders" vs key raw.orders 
+<querytest_plan> source dialect: duckdb
+  unused mocks: (none)
+  mocked:       raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+#### pass a dbplyr lazy table directly as sql 
+ERROR class: querytest_invalid_argument_error, querytest_error, error, condition 
+`sql` must be a non-empty character vector with no NA. 
+
+#### pass DBI::SQL() object 
+<querytest_plan> source dialect: duckdb
+  unused mocks: (none)
+  mocked:       raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+#### pass glue::glue_sql output 
+<querytest_plan> source dialect: duckdb
+  unused mocks: (none)
+  mocked:       raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+#### pass DBI::Id as mock key? (named list needs strings) 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+Expected table name but got <Token token_type: TokenType.LT, text: <, line: 1, col: 15, start: 14, end: 14, comments: []>. Line 1, Col: 15.
+  SELECT * FROM <S4 class ‘Id’ [package “DBI”] with 1 slot> 

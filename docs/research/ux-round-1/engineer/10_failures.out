@@ -1,0 +1,203 @@
+
+#### unknown dialect name 
+ERROR class: querytest_python_error, querytest_error, error, condition 
+call: run_mocked("SELECT * FROM orders", m, "postgresql") 
+Python raised ValueError: Unknown dialect 'postgresql'. Did you mean postgres? 
+fields: python_class, python_traceback 
+  python_class =  chr "ValueError"
+ python_traceback (first 300 chars): Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-joe-Desktop-projects-ds-projects-querytest-r/ade3a71a-5e26-5602-82ac-31413a75f485/scratchpad/ux/lib/querytest/python/querytest_bridge.py", line 68, in _call
+    return {"ok": True, "value": fn(*args, **kwargs)}
+                
+
+#### dialect typo 'postgress' 
+ERROR class: querytest_python_error, querytest_error, error, condition 
+call: run_mocked("SELECT * FROM orders", m, "postgress") 
+Python raised ValueError: Unknown dialect 'postgress'. Did you mean postgres? 
+fields: python_class, python_traceback 
+  python_class =  chr "ValueError"
+ python_traceback (first 300 chars): Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-joe-Desktop-projects-ds-projects-querytest-r/ade3a71a-5e26-5602-82ac-31413a75f485/scratchpad/ux/lib/querytest/python/querytest_bridge.py", line 68, in _call
+    return {"ok": True, "value": fn(*args, **kwargs)}
+                
+
+#### missing source_dialect 
+ERROR class: getvarError, missingArgError, error, condition 
+call: run_mocked("SELECT * FROM orders", m) 
+argument "source_dialect" is missing, with no default 
+
+#### parse error 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+call: run_mocked("SELECT FROM WHERE orders", m, "postgres") 
+Expected table name but got <Token token_type: TokenType.WHERE, text: WHERE, line: 1, col: 17, start: 12, end: 16, comments: []>. Line 1, Col: 17.
+  SELECT FROM WHERE orders 
+fields: python_class 
+  python_class =  chr "ParseError"
+
+#### parse error: unbalanced paren 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+call: run_mocked("SELECT (id FROM orders", m, "postgres") 
+Expecting ). Line 1, Col: 15.
+  SELECT (id FROM orders 
+fields: python_class 
+  python_class =  chr "ParseError"
+
+#### wrong dialect: BigQuery backticks parsed as postgres 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+call: run_mocked("SELECT * FROM `proj.raw.orders`", list(proj.raw.orders = m$orders),  
+Invalid expression / Unexpected token. Line 1, Col: 20.
+  SELECT * FROM `proj.raw.orders` 
+fields: python_class 
+  python_class =  chr "ParseError"
+
+#### wrong dialect: postgres :: cast under bigquery 
+  s
+1 1
+2 2
+
+#### wrong dialect: postgres ILIKE under tsql 
+  id amt
+1  1   5
+2  2   7
+
+#### query references column not in mock 
+ERROR class: rlang_error, error, condition 
+call: dbSendQuery(conn, statement, ...) 
+Binder Error: Referenced column "customer_id" not found in FROM clause!
+Candidate bindings: "amt"
+
+LINE 1: ... id, 5 AS amt UNION ALL SELECT 2 AS id, 7 AS amt) SELECT id, customer_id FROM __qt_mock__orders
+                                                                        ^
+ℹ Context: rapi_prepare
+ℹ Error type: BINDER 
+
+#### schema names a column not in mock 
+ERROR class: querytest_mock_shape_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", m, "postgres", schemas = list(orders = c(nope = "INT"))) 
+mock table '__qt_mock__orders' schema declares column 'nope' but rows have columns ['amt', 'id']. 
+fields: python_class 
+  python_class =  chr "MockShapeError"
+
+#### schema keyed by table not in mocks 
+  id
+1  1
+2  2
+
+#### schema partially covers columns of zero-row mock 
+ERROR class: querytest_mock_shape_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", list(orders = m$orders[0,  
+Mock `orders` has zero rows, so its schema must name exactly its columns. Missing from schema: `amt`. 
+
+#### schema as list not named chr vec 
+  id
+1  1
+2  2
+
+#### unnamed mocks list 
+ERROR class: querytest_invalid_mocks_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", list(m$orders), "postgres") 
+Every element of `mocks` must be named with its table name; unnamed element(s) at position 1. 
+
+#### mock is a matrix 
+ERROR class: querytest_invalid_mocks_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", list(orders = as.matrix(m$orders)),  
+Mock `orders` must be a data frame, not an object of class `matrix`, `array`. 
+
+#### mock is a tibble 
+  id
+1  1
+2  2
+
+#### duplicate mock names 
+ERROR class: querytest_invalid_mocks_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", list(orders = m$orders, orders = m$orders),  
+`mocks` has duplicated table name(s): `orders`. 
+
+#### mock with duplicate column names 
+ERROR class: querytest_mock_shape_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", list(orders = data.frame(id = 1L,  
+Mock `orders` must have non-empty, unique column names; it has `id`, `id`. 
+
+#### select_cte unknown 
+ERROR class: querytest_unknown_cte_error, querytest_error, error, condition 
+call: run_mocked("WITH a AS (SELECT * FROM orders) SELECT * FROM a",  
+no top-level CTE named 'b'; available: a 
+fields: python_class 
+  python_class =  chr "UnknownCTEError"
+
+#### select_cte nested (CTE inside subquery) 
+ERROR class: querytest_unknown_cte_error, querytest_error, error, condition 
+call: run_mocked("SELECT * FROM (WITH a AS (SELECT * FROM orders) SELECT * FROM a) s",  
+no top-level CTE named 'a'; available: (none) 
+fields: python_class 
+  python_class =  chr "UnknownCTEError"
+
+#### select_cte case 
+  id amt
+1  1   5
+2  2   7
+
+#### strict = 'yes' 
+ERROR class: querytest_invalid_argument_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", m, "postgres", strict = "yes") 
+`strict` must be TRUE or FALSE. 
+
+#### con = not a DBI con 
+ERROR class: simpleError, error, condition 
+call: NULL 
+unable to find an inherited method for function ‘dbGetQuery’ for signature ‘conn = "character", statement = "character"’ 
+
+#### dialect mismatch with duckdb con 
+ERROR class: querytest_dialect_mismatch_error, querytest_error, error, condition 
+call: run_mocked("SELECT id FROM orders", m, "postgres", con = con) 
+`source_dialect` is "postgres" but `con` is a DuckDB connection and `target_dialect` is NULL. Set `target_dialect = "duckdb"` to translate. 
+
+#### closed con 
+ERROR class: rlang_error, error, condition 
+call: dbSendQuery(conn, statement, ...) 
+Invalid connection
+ℹ Context: rapi_prepare 
+
+#### multiple statements 
+ERROR class: rlang_error, error, condition 
+call: dbSendQuery(conn, statement, ...) 
+Invalid Error: Catalog Error: Table with name orders does not exist!
+Did you mean "pg_prepared_statements"?
+
+LINE 1: SELECT 1 FROM orders
+                      ^
+ℹ Context: rapi_prepare
+ℹ Error type: INVALID 
+
+#### DML: INSERT ... SELECT (incremental) 
+[1] "WITH __qt_mock__raw__orders AS (SELECT 1 AS id, 5 AS amt UNION ALL SELECT 2 AS id, 7 AS amt) INSERT INTO analytics.fct SELECT * FROM __qt_mock__raw__orders"
+
+#### MERGE statement 
+[1] "WITH __qt_mock__raw__orders AS (SELECT 1 AS id, 5 AS amt UNION ALL SELECT 2 AS id, 7 AS amt) MERGE INTO analytics.fct AS t USING __qt_mock__raw__orders AS s ON t.id = s.id WHEN MATCHED THEN UPDATE SET amt = s.amt WHEN NOT MATCHED THEN INSERT (id, amt) VALUES (s.id, s.amt)"
+
+#### empty sql 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+call: run_mocked("", m, "postgres") 
+No expression was parsed from '' 
+fields: python_class 
+  python_class =  chr "ParseError"
+
+#### NULL mocks 
+ERROR class: querytest_invalid_mocks_error, querytest_error, error, condition 
+call: run_mocked("SELECT 1 AS x", NULL, "postgres") 
+`mocks` must be a named list of data frames, not NULL. 
+
+#### execution error: division by zero in postgres->duckdb 
+   x
+1 NA
+2 NA
+
+#### execution error inside deep CTE 
+ERROR class: rlang_error, error, condition 
+call: duckdb_result(connection = conn, stmt_lst = stmt_lst, arrow = arrow) 
+Invalid Error: Conversion Error: Could not convert string 'x' to INT32
+
+LINE 1: ... AS amt), a AS (SELECT * FROM __qt_mock__orders), b AS (SELECT CAST('x' AS INT) AS bad FROM a) SELECT * FROM b
+                                                                          ^
+ℹ Context: rapi_execute
+ℹ Error type: INVALID 

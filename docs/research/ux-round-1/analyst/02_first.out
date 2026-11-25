@@ -1,0 +1,40 @@
+
+> library(querytest)
+
+> library(tibble)
+
+> t0 <- Sys.time()
+
+> orders <- tribble(
++   ~order_id, ~customer_id, ~amount, ~status,
++   1, 10, 100, "paid",
++   2, 10, 50,  "paid",
++   3, 11, 75,  "refunded"
++ )
+
+> sql <- "SELECT status, SUM(amount) AS total FROM orders GROUP BY 1 ORDER BY 1"
+
+> res <- run_mocked(sql, list(orders = orders), "postgres")
+
+> res
+    status total
+1     paid   150
+2 refunded    75
+
+> class(res)
+[1] "data.frame"
+
+> str(res)
+'data.frame':	2 obs. of  2 variables:
+ $ status: chr  "paid" "refunded"
+ $ total : num  150 75
+
+> print(Sys.time() - t0)
+Time difference of 0.7953269 secs
+
+> # second call timing
+> t1 <- Sys.time(); invisible(run_mocked(sql, list(orders = orders), "postgres")); print(Sys.time() - t1)
+Time difference of 0.01626682 secs
+
+> cat(render_mocked(sql, list(orders = orders), "postgres"))
+WITH __qt_mock__orders AS (SELECT 1.0 AS order_id, 10.0 AS customer_id, 100.0 AS amount, 'paid' AS status UNION ALL SELECT 2.0 AS order_id, 10.0 AS customer_id, 50.0 AS amount, 'paid' AS status UNION ALL SELECT 3.0 AS order_id, 11.0 AS customer_id, 75.0 AS amount, 'refunded' AS status) SELECT status, SUM(amount) AS total FROM __qt_mock__orders GROUP BY 1 ORDER BY 1

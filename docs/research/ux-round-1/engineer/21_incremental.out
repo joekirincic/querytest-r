@@ -1,0 +1,73 @@
+
+#### incremental run (ids as doubles, no id schema) 
+  order_id customer_id customer_key segment amount
+1        2       3e+09 3000000001.0     ent  20.01
+2        3       7e+00          7.0    <NA>  30.00
+'data.frame':	2 obs. of  5 variables:
+ $ order_id    : int  2 3
+ $ customer_id : num  3e+09 7e+00
+ $ customer_key: chr  "3000000001.0" "7.0"
+ $ segment     : chr  "ent" NA
+ $ amount      : num  20 30
+
+#### incremental run (ids pinned BIGINT, amount NUMERIC) 
+  order_id customer_id customer_key segment amount
+1        2       3e+09   3000000001     ent  20.01
+2        3       7e+00            7    <NA>  30.00
+'data.frame':	2 obs. of  5 variables:
+ $ order_id    : int  2 3
+ $ customer_id : num  3e+09 7e+00
+ $ customer_key: chr  "3000000001" "7"
+ $ segment     : chr  "ent" NA
+ $ amount      : num  20 30
+
+#### first run: empty target table 
+ERROR class: simpleError, error, condition 
+replacement has 0 rows, data has 1 
+
+#### Redshift dialect, same model 
+  order_id customer_id customer_key segment amount
+1        2       3e+09   3000000001     ent  20.01
+2        3       7e+00            7    <NA>  30.00
+'data.frame':	2 obs. of  5 variables:
+ $ order_id    : int  2 3
+ $ customer_id : num  3e+09 7e+00
+ $ customer_key: chr  "3000000001" "7"
+ $ segment     : chr  "ent" NA
+ $ amount      : num  20 30
+
+#### BigQuery: CAST AS VARCHAR invalid in BQ -> does parse catch it? 
+<querytest_plan> source dialect: bigquery
+  unused mocks: (none)
+  mocked:       analytics.dim_customer_scd, analytics.fct_orders, raw.orders
+  passthrough:  (none)
+  CTEs:         new_rows, scd
+List of 5
+ $ mocked      : chr [1:3] "analytics.dim_customer_scd" "analytics.fct_orders" "raw.orders"
+ $ passthrough : chr(0) 
+ $ unused_mocks: chr(0) 
+ $ cte_names   : chr [1:2] "new_rows" "scd"
+ $ inputs      :List of 4
+  ..$ sql           : chr "WITH new_rows AS (\n    SELECT order_id, customer_id, amount, updated_at\n    FROM raw.orders\n    WHERE update"| __truncated__
+  ..$ mocks         :List of 3
+  .. ..$ raw.orders                :'data.frame':	3 obs. of  4 variables:
+  .. .. ..$ order_id   : int [1:3] 1 2 3
+  .. .. ..$ customer_id: num [1:3] 3e+09 3e+09 7e+00
+  .. .. ..$ amount     : num [1:3] 10 20 30
+  .. .. ..$ updated_at : POSIXct[1:3], format: "2024-01-01" ...
+  .. ..$ analytics.fct_orders      :'data.frame':	1 obs. of  1 variable:
+  .. .. ..$ updated_at: POSIXct[1:1], format: "2024-01-15"
+  .. ..$ analytics.dim_customer_scd:'data.frame':	2 obs. of  4 variables:
+  .. .. ..$ customer_id: num [1:2] 3e+09 3e+09
+  .. .. ..$ segment    : chr [1:2] "smb" "ent"
+  .. .. ..$ valid_from : POSIXct[1:2], format: "2023-01-01" ...
+  .. .. ..$ valid_to   : POSIXct[1:2], format: "2024-01-20" ...
+  ..$ source_dialect: chr "bigquery"
+  ..$ schemas       :List of 3
+  .. ..$ raw.orders                : Named chr "TIMESTAMP"
+  .. .. ..- attr(*, "names")= chr "updated_at"
+  .. ..$ analytics.fct_orders      : Named chr "TIMESTAMP"
+  .. .. ..- attr(*, "names")= chr "updated_at"
+  .. ..$ analytics.dim_customer_scd: Named chr [1:2] "TIMESTAMP" "TIMESTAMP"
+  .. .. ..- attr(*, "names")= chr [1:2] "valid_from" "valid_to"
+ - attr(*, "class")= chr "querytest_plan"

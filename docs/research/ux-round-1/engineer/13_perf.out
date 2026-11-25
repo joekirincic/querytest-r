@@ -1,0 +1,4 @@
+n=   100  render=3.30s  run_mocked=3.45s  sql_chars=    93182  rows_out=42 | baseline dbWriteTable+query=0.09s rows=42
+   identical to baseline: TRUE 
+n=  1000  render=18.81s  run_mocked=18.91s  sql_chars=   259675  rows_out=432 | baseline dbWriteTable+query=0.03s rows=432
+   identical to baseline: TRUE 

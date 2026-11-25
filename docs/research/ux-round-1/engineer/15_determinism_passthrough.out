@@ -1,0 +1,64 @@
+same call twice identical: TRUE 
+reordered mocks list identical: TRUE 
+r1: WITH __qt_mock__raw__orders AS (SELECT 1 AS customer_id, 1.5 AS amt UNION ALL SELECT 2 AS customer_id, 2.0 AS amt), __qt_mock__analytics__dim_customer AS (SELECT 1 AS customer_id, 'x' AS seg UNION ALL SELECT 2 AS customer_id, 'y' AS seg) SELECT * FROM __qt_mock__raw__orders AS o JOIN __qt_mock__analytics__dim_customer AS c USING (customer_id) 
+r3: WITH __qt_mock__raw__orders AS (SELECT 1 AS customer_id, 1.5 AS amt UNION ALL SELECT 2 AS customer_id, 2.0 AS amt), __qt_mock__analytics__dim_customer AS (SELECT 1 AS customer_id, 'x' AS seg UNION ALL SELECT 2 AS customer_id, 'y' AS seg) SELECT * FROM __qt_mock__raw__orders AS o JOIN __qt_mock__analytics__dim_customer AS c USING (customer_id) 
+column order swapped in data frame identical: FALSE 
+tibble vs data.frame identical: TRUE 
+
+#### CTE-name collision: raw.orders vs raw__orders 
+WITH __qt_mock__raw__orders AS (SELECT 1 AS customer_id, 1.5 AS amt UNION ALL SELECT 2 AS customer_id, 2.0 AS amt), __qt_mock__raw__orders AS (SELECT 1 AS customer_id, 'x' AS seg UNION ALL SELECT 2 AS customer_id, 'y' AS seg) SELECT * FROM __qt_mock__raw__orders JOIN __qt_mock__raw__orders USING (customer_id) 
+
+#### CTE-name collision run 
+ERROR class: rlang_error, error, condition 
+Parser Error: Duplicate CTE name "__qt_mock__raw__orders"
+ℹ Context: rapi_prepare
+ℹ Error type: PARSER 
+
+#### collision with existing CTE named __qt_mock__orders 
+ERROR class: rlang_error, error, condition 
+Parser Error: Duplicate CTE name "__qt_mock__orders"
+ℹ Context: rapi_prepare
+ℹ Error type: PARSER 
+
+#### PASSTHROUGH against DuckDB 'warehouse'
+[1] 0
+[1] 0
+[1] 0
+[1] 2
+[1] 0
+[1] 1
+
+#### mock raw.orders, dim passthrough, duckdb source 
+  customer_id amt    seg
+1           1 1.5 real-x
+2           2 2.0 real-y
+
+#### postgres source on duckdb con with target_dialect 
+  customer_id amt    seg
+1           1 1.5 real-x
+2           2 2.0 real-y
+
+#### typo key, not strict, passthrough silently reads REAL table 
+  customer_id  amt    seg
+1           1 1000 real-x
+
+#### bare-name key 'orders' against real raw.orders, not strict 
+  customer_id  amt    seg
+1           1 1000 real-x
+
+#### mock overrides a table that exists on con (types differ: mock INT/DECIMAL vs real BIGINT/DECIMAL(18,2)) 
+  customer_id amt      t1           t2
+1           1 1.5 INTEGER DECIMAL(2,1)
+2           2 2.0 INTEGER DECIMAL(2,1)
+
+#### same columns from the real table 
+  customer_id  amt     t1            t2
+1           1 1000 BIGINT DECIMAL(18,2)
+
+#### is con left clean? tables: 
+  table_schema   table_name
+1    analytics dim_customer
+2          raw       orders
+
+#### Can I infer schemas from a real table? (no helper exported)
+character(0)

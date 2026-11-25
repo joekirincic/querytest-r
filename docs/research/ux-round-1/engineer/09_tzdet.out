@@ -1,0 +1,21 @@
+---- TZ=UTC
+TZ= UTC 
+WITH __qt_mock__t AS (SELECT 1 AS id, CAST('2024-03-10 06:00:00+00:00' AS TIMESTAMP) AS ts) SELECT * FROM __qt_mock__t 
+                   ts h
+1 2024-03-10 06:00:00 6
+[1] "UTC"
+WITH __qt_mock__t AS (SELECT 1 AS id, CAST('2024-03-10 06:00:00+00:00' AS TIMESTAMPTZ) AS ts) SELECT * FROM __qt_mock__t 
+---- TZ=America/Los_Angeles
+TZ= America/Los_Angeles 
+WITH __qt_mock__t AS (SELECT 1 AS id, CAST('2024-03-10 06:00:00-07:00' AS TIMESTAMP) AS ts) SELECT * FROM __qt_mock__t 
+                   ts h
+1 2024-03-10 06:00:00 6
+[1] "UTC"
+WITH __qt_mock__t AS (SELECT 1 AS id, CAST('2024-03-10 06:00:00+00:00' AS TIMESTAMPTZ) AS ts) SELECT * FROM __qt_mock__t 
+---- TZ=Asia/Kolkata
+TZ= Asia/Kolkata 
+WITH __qt_mock__t AS (SELECT 1 AS id, CAST('2024-03-10 06:00:00+05:30' AS TIMESTAMP) AS ts) SELECT * FROM __qt_mock__t 
+                   ts h
+1 2024-03-10 06:00:00 6
+[1] "UTC"
+WITH __qt_mock__t AS (SELECT 1 AS id, CAST('2024-03-10 06:00:00+00:00' AS TIMESTAMPTZ) AS ts) SELECT * FROM __qt_mock__t 

@@ -1,0 +1,52 @@
+
+> setwd("tests")
+
+> testthat::test_file("test-monthly-revenue.R", reporter = "progress")
+✔ | F W  S  OK | Context
+
+⠏ |          0 | monthly-revenue                                                
+⠋ |          1 | monthly-revenue                                                
+✖ | 2        5 | monthly-revenue [1.1s]
+────────────────────────────────────────────────────────────────────────────────
+Failure ('test-monthly-revenue.R:38:3'): whole result matches a tibble
+Expected `out` to equal `tibble(...)`.
+Differences:
+Attributes: < Component “class”: Lengths (1, 3) differ (string compare on first 1) >
+Attributes: < Component “class”: 1 string mismatch >
+
+Error ('test-monthly-revenue.R:54:3'): no refunds at all
+<querytest_missing_schema_error/querytest_error/error/condition>
+Error in `run_mocked(sql, list(finance.orders = orders, finance.refunds = refunds), "postgres", schemas = schemas, strict = TRUE, ...)`: mock table '__qt_mock__finance__refunds' has zero rows; a schema is required so the CTE has known columns and types.
+Backtrace:
+    ▆
+ 1. └─run(refunds = mock_refunds()[0, ]) at test-monthly-revenue.R:54:3
+ 2.   └─querytest::run_mocked(...) at test-monthly-revenue.R:25:3
+ 3.     └─querytest:::render_impl(...)
+ 4.       └─querytest:::bridge_call(...)
+ 5.         └─querytest:::abort_from_python(result, call = call)
+ 6.           └─querytest:::qt_abort(...)
+────────────────────────────────────────────────────────────────────────────────
+
+══ Results ═════════════════════════════════════════════════════════════════════
+Duration: 1.1 s
+
+── Failed tests ────────────────────────────────────────────────────────────────
+Failure ('test-monthly-revenue.R:38:3'): whole result matches a tibble
+Expected `out` to equal `tibble(...)`.
+Differences:
+Attributes: < Component “class”: Lengths (1, 3) differ (string compare on first 1) >
+Attributes: < Component “class”: 1 string mismatch >
+
+Error ('test-monthly-revenue.R:54:3'): no refunds at all
+<querytest_missing_schema_error/querytest_error/error/condition>
+Error in `run_mocked(sql, list(finance.orders = orders, finance.refunds = refunds), "postgres", schemas = schemas, strict = TRUE, ...)`: mock table '__qt_mock__finance__refunds' has zero rows; a schema is required so the CTE has known columns and types.
+Backtrace:
+    ▆
+ 1. └─run(refunds = mock_refunds()[0, ]) at test-monthly-revenue.R:54:3
+ 2.   └─querytest::run_mocked(...) at test-monthly-revenue.R:25:3
+ 3.     └─querytest:::render_impl(...)
+ 4.       └─querytest:::bridge_call(...)
+ 5.         └─querytest:::abort_from_python(result, call = call)
+ 6.           └─querytest:::qt_abort(...)
+
+[ FAIL 2 | WARN 0 | SKIP 0 | PASS 5 ]

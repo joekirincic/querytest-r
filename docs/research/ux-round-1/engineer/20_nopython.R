@@ -1,0 +1,7 @@
+library(querytest)
+cat("formals render_mocked:", paste(names(formals(render_mocked)), collapse=", "), "\n")
+cat("options set by pkg:", paste(grep("querytest", names(options()), value=TRUE), collapse=", "), "\n")
+cat("RETICULATE_PYTHON=", Sys.getenv("RETICULATE_PYTHON"), "\n")
+cat("available:", querytest_available(), "\n")
+r <- tryCatch(run_mocked("SELECT a FROM t", list(t = data.frame(a = 1L)), "duckdb"), error = function(e) { cat("class:", paste(class(e), collapse=", "), "\n"); cat(conditionMessage(e), "\n"); NULL })
+print(r)

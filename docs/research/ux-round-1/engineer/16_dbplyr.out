@@ -1,0 +1,44 @@
+sql character 
+SELECT `customer_id`, SUM(`amount`) AS `revenue`, COUNT(*) AS `n`
+FROM (
+  SELECT `order_id`, `customer_id`, `amount`, `updated_at`
+  FROM (
+    SELECT
+      `orders`.*,
+      ROW_NUMBER() OVER (PARTITION BY `order_id` ORDER BY `updated_at` DESC) AS `col01`
+    FROM `orders`
+  ) AS `q01`
+  WHERE (`col01` <= 1)
+) AS `q01`
+GROUP BY `customer_id` 
+
+#### sql_render output passed straight in 
+ERROR class: querytest_parse_error, querytest_error, error, condition 
+Invalid expression / Unexpected token. Line 1, Col: 20.
+  SELECT `customer_id`, SUM(`amount`) AS `revenue`, COUNT(*) AS `n`
+FROM (
+  SELECT `order_id`, `customer_id`, `amount`, ` 
+[1] 0
+
+ SELECT customer_id, COUNT(*) AS n
+FROM (
+  SELECT q01.*
+  FROM (FROM raw.orders) q01
+  WHERE (amount > 6.0)
+) q01
+GROUP BY customer_id 
+
+#### dbplyr duckdb in_schema + mock 
+  customer_id n
+1           7 1
+
+#### analyze on dbplyr sql (quoted idents) 
+<querytest_plan> source dialect: duckdb
+  unused mocks: (none)
+  mocked:       raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+Error in DBI::dbExistsTable(src, from) : 
+  Can only have a single name argument
+Calls: count ... tbl.duckdb_connection -> <Anonymous> -> <Anonymous>
+Execution halted

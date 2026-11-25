@@ -1,0 +1,10 @@
+simple query: SELECT COUNT(*) FROM t (3 cols)
+n=  250 analyze=0.00s render=0.40s exec_rendered_in_duckdb=0.01s chars=12854  (1.58 ms/row render)
+n=  500 analyze=0.00s render=1.49s exec_rendered_in_duckdb=0.01s chars=25735  (2.97 ms/row render)
+n= 1000 analyze=0.00s render=6.45s exec_rendered_in_duckdb=0.02s chars=51672  (6.45 ms/row render)
+n= 2000 analyze=0.00s render=25.99s exec_rendered_in_duckdb=0.05s chars=104266  (12.99 ms/row render)
+n= 3000 analyze=0.00s render=60.27s exec_rendered_in_duckdb=0.08s chars=157019  (20.09 ms/row render)
+
+same n=1000, source postgres -> target duckdb (translation path)
+   user  system elapsed 
+  6.178   0.171   6.382 

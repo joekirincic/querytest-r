@@ -1,0 +1,75 @@
+
+> library(querytest)
+
+> library(tibble)
+
+> Sys.timezone()
+[1] "America/New_York"
+
+> sql <- "SELECT order_id, created_at, DATE_TRUNC('month', created_at)::date AS month, created_at::date AS d FROM orders ORDER BY 1"
+
+> orders <- tibble(
++   order_id = 1:2,
++   created_at = as.POSIXct(c("2024-01-31 23:30:00", "2024-02-01 00:30:00"), tz = "America/New_York")
++ )
+
+> orders
+# A tibble: 2 × 2
+  order_id created_at         
+     <int> <dttm>             
+1        1 2024-01-31 23:30:00
+2        2 2024-02-01 00:30:00
+
+> for (ty in c("TIMESTAMP", "TIMESTAMPTZ")) {
++   cat("\n---- schema", ty, "----\n")
++   cat(render_mocked(sql, list(orders = orders), "postgres", schemas = list(orders = c(created_at = ty))), "\n")
++   print(run_mocked(sql, list(orders = orders), "postgres", schemas = list(orders = c(created_at = ty))))
++ }
+
+---- schema TIMESTAMP ----
+WITH __qt_mock__orders AS (SELECT 1 AS order_id, CAST('2024-01-31 23:30:00-05:00' AS TIMESTAMP) AS created_at UNION ALL SELECT 2 AS order_id, CAST('2024-02-01 00:30:00-05:00' AS TIMESTAMP) AS created_at) SELECT order_id, created_at, CAST(DATE_TRUNC('MONTH', created_at) AS DATE) AS month, CAST(created_at AS DATE) AS d FROM __qt_mock__orders ORDER BY 1 
+  order_id          created_at      month          d
+1        1 2024-01-31 23:30:00 2024-01-01 2024-01-31
+2        2 2024-02-01 00:30:00 2024-02-01 2024-02-01
+
+---- schema TIMESTAMPTZ ----
+WITH __qt_mock__orders AS (SELECT 1 AS order_id, CAST('2024-01-31 23:30:00-05:00' AS TIMESTAMPTZ) AS created_at UNION ALL SELECT 2 AS order_id, CAST('2024-02-01 00:30:00-05:00' AS TIMESTAMPTZ) AS created_at) SELECT order_id, created_at, CAST(DATE_TRUNC('MONTH', created_at) AS DATE) AS month, CAST(created_at AS DATE) AS d FROM __qt_mock__orders ORDER BY 1 
+Error in `dbSendQuery()`:
+! Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
+Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "icu" is an existing extension.
+
+Install it first using "INSTALL icu".
+ℹ Context: rapi_prepare
+ℹ Error type: AUTOLOAD
+Backtrace:
+     ▆
+  1. ├─base::source(...)
+  2. │ ├─base::withVisible(eval(ei, envir))
+  3. │ └─base::eval(ei, envir)
+  4. │   └─base::eval(ei, envir)
+  5. ├─base::print(...) at 04_timezones.R:13:3
+  6. ├─querytest::run_mocked(...) at 04_timezones.R:13:3
+  7. │ ├─DBI::dbGetQuery(con, rendered$sql)
+  8. │ └─DBI::dbGetQuery(con, rendered$sql)
+  9. │   └─DBI (local) .local(conn, statement, ...)
+ 10. │     ├─DBI::dbSendQuery(conn, statement, ...)
+ 11. │     └─duckdb::dbSendQuery(conn, statement, ...)
+ 12. │       └─duckdb (local) .local(conn, statement, ...)
+ 13. │         └─duckdb:::rethrow_rapi_prepare(conn@conn_ref, statement, env)
+ 14. │           ├─rlang::try_fetch(...)
+ 15. │           │ ├─base::tryCatch(...)
+ 16. │           │ │ └─base (local) tryCatchList(expr, classes, parentenv, handlers)
+ 17. │           │ │   └─base (local) tryCatchOne(expr, names, parentenv, handlers[[1L]])
+ 18. │           │ │     └─base (local) doTryCatch(return(expr), name, parentenv, handler)
+ 19. │           │ └─base::withCallingHandlers(...)
+ 20. │           └─duckdb:::rapi_prepare(conn, query, env)
+ 21. ├─duckdb (local) `<fn>`(...)
+ 22. │ └─rlang::abort(error_parts, class = "duckdb_error", !!!fields)
+ 23. │   └─rlang:::signal_abort(cnd, .file)
+ 24. │     └─base::signalCondition(cnd)
+ 25. └─rlang (local) `<fn>`(`<dckdb_rr>`)
+ 26.   └─handlers[[1L]](cnd)
+ 27.     └─duckdb:::rethrow_error_from_rapi(e, call)
+ 28.       └─rlang::abort(msg, call = call)
+Execution halted

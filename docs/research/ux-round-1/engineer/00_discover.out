@@ -1,0 +1,41 @@
+[1] ‘0.0.0.9000’
+[1] "analyze"             "install_querytest"   "querytest_available"
+[4] "render_mocked"       "run_mocked"          "to_sql"             
+[7] "translation_gaps"   
+[1] TRUE
+Vignettes in package ‘querytest’:
+
+querytest               Getting started with querytest (source, html)
+testing-sql             Testing SQL with testthat (source, html)
+
+[1] "index.html"       "querytest.html"   "querytest.Rmd"    "testing-sql.html"
+[5] "testing-sql.Rmd" 
+Package: querytest
+Title: Unit-Test SQL by Replacing Real Tables with Mock Data
+Version: 0.0.0.9000
+Authors@R: person("joekirincic", email = "jdkirincic@gmail.com", role =
+        c("aut", "cre", "cph"))
+Description: Unit-test SQL queries by replacing real table references
+        with common table expressions built from mock data supplied as
+        R data frames. The rewrite is performed by the 'Python' package
+        'querytest' through 'reticulate', and the resulting
+        self-contained query is executed from R through 'DBI',
+        defaulting to a fresh in-memory 'DuckDB' connection.
+License: MIT + file LICENSE
+Encoding: UTF-8
+URL: https://github.com/joekirincic/querytest-r
+BugReports: https://github.com/joekirincic/querytest-r/issues
+Imports: DBI, duckdb, reticulate, stats, utils
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0), withr
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+SystemRequirements: Python (>= 3.14.3)
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 8.0.0
+NeedsCompilation: no
+Packaged: 2026-11-25 22:23:27 UTC; joe
+Author: joekirincic [aut, cre, cph]
+Maintainer: joekirincic <jdkirincic@gmail.com>
+Built: R 4.6.0; ; 2026-11-25 22:23:27 UTC; unix
+
+-- File: /private/tmp/claude-501/-Users-joe-Desktop-projects-ds-projects-querytest-r/ade3a71a-5e26-5602-82ac-31413a75f485/scratchpad/ux/lib/querytest/Meta/package.rds 

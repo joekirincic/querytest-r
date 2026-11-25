@@ -1,0 +1,70 @@
+
+> library(querytest)
+
+> library(tibble)
+
+> orders <- tibble(
++   order_id = 1:2,
++   created_at = as.POSIXct(c("2024-01-31 23:30:00", "2024-02-01 00:30:00"), tz = "America/New_York")
++ )
+
+> out <- run_mocked("SELECT * FROM orders", list(orders = orders), "postgres", schemas = list(orders = c(created_at = "TIMESTAMP")))
+
+> attr(out$created_at, "tzone")
+[1] "UTC"
+
+> format(out$created_at, tz = "UTC", usetz = TRUE)
+[1] "2024-01-31 23:30:00 UTC" "2024-02-01 00:30:00 UTC"
+
+> format(orders$created_at, tz = "UTC", usetz = TRUE)
+[1] "2024-02-01 04:30:00 UTC" "2024-02-01 05:30:00 UTC"
+
+> isTRUE(all.equal(out$created_at, orders$created_at))
+[1] FALSE
+
+> all.equal(out$created_at, orders$created_at)
+[1] "'tzone' attributes are inconsistent ('UTC' and 'America/New_York')"
+[2] "Mean absolute difference: 18000"                                   
+
+> # Sys.time() in local tz
+> ev <- tibble(id = 1L, ts = Sys.time())
+
+> cat(render_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "TIMESTAMP"))), "\n")
+WITH __qt_mock__ev AS (SELECT 1 AS id, CAST('2026-11-25 17:25:12.616379-05:00' AS TIMESTAMP) AS ts) SELECT * FROM __qt_mock__ev 
+
+> # lowercase / postgres-ish type names
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "timestamp without time zone"))), error = function(e) print(e))
+
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "timestamp_ntz"))), error = function(e) print(e))
+
+> r
+  id                  ts
+1  1 2026-11-25 17:25:12
+
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "datetime"))), error = function(e) print(e))
+
+> r
+  id                  ts
+1  1 2026-11-25 17:25:12
+
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "TIMESTMAP"))), error = function(e) print(e))
+<querytest_invalid_schemas_error in run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "TIMESTMAP"))): Schema `ev` column `ts` has unknown type `TIMESTMAP`. Did you mean `TIMESTAMP`?>
+
+> # schema as list instead of named char vector
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = list(ts = "TIMESTAMP"))), error = function(e) print(e))
+
+> r
+  id                  ts
+1  1 2026-11-25 17:25:12
+
+> # schema with wrong table key
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(evv = c(ts = "TIMESTAMP"))), error = function(e) print(e))
+<querytest_ambiguous_type_error in run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(evv = c(ts = "TIMESTAMP"))): cannot render value datetime.datetime(2026, 11, 25, 17, 25, 12, 616379, tzinfo=datetime.timezone(datetime.timedelta(days=-1, seconds=68400))) of type datetime as a SQL literal without a schema. Provide a schema entry for this column.>
+
+> # schema naming column that doesnt exist
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "TIMESTAMP", tss = "DATE"))), error = function(e) print(e))
+<querytest_mock_shape_error in run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = list(ev = c(ts = "TIMESTAMP",     tss = "DATE"))): mock table '__qt_mock__ev' schema declares column 'tss' but rows have columns ['id', 'ts'].>
+
+> # schema as unnamed c()
+> r <- tryCatch(run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = c(ts = "TIMESTAMP")), error = function(e) print(e))
+<querytest_invalid_schemas_error in run_mocked("SELECT * FROM ev", list(ev = ev), "postgres", schemas = c(ts = "TIMESTAMP")): `schemas` must be a named list of named character vectors, e.g. `list(orders = c(id = "INT", placed = "DATE"))`, not an object of class `character`.>

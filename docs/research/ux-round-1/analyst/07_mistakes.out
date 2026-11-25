@@ -1,0 +1,272 @@
+
+> library(querytest)
+
+> library(tibble)
+
+> try_it <- function(label, expr) {
++   cat("\n#####", label, "\n")
++   r <- tryCatch(expr, error = function(e) { cat("CLASS:", paste(class(e), collapse = ", "), "\n"); print(e); invisible(NULL) })
++   if (!is.null(r)) print(r)
++ }
+
+> orders <- tibble(order_id = 1:3, amount = c(10, 20, 30), status = c("paid", "paid", "refunded"))
+
+> sql <- "SELECT status, SUM(amount) AS total FROM orders GROUP BY status ORDER BY status"
+
+> try_it("typo in mock name, no con", run_mocked(sql, list(ordres = orders), "postgres"))
+
+##### typo in mock name, no con 
+CLASS: querytest_passthrough_error, querytest_error, error, condition 
+<querytest_passthrough_error in run_mocked(sql, list(ordres = orders), "postgres"): The query reads table(s) with no mock: `orders`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists.>
+
+> try_it("typo in mock name, strict", run_mocked(sql, list(ordres = orders), "postgres", strict = TRUE))
+
+##### typo in mock name, strict 
+CLASS: querytest_unmocked_table_error, querytest_error, error, condition 
+<querytest_unmocked_table_error in run_mocked(sql, list(ordres = orders), "postgres", strict = TRUE): strict mode: mock keys that matched no table: ordres>
+
+> try_it("typo in SQL table name", run_mocked("SELECT * FROM oders", list(orders = orders), "postgres"))
+
+##### typo in SQL table name 
+CLASS: querytest_passthrough_error, querytest_error, error, condition 
+<querytest_passthrough_error in run_mocked("SELECT * FROM oders", list(orders = orders), "postgres"): The query reads table(s) with no mock: `oders`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists.>
+
+> try_it("data frame instead of list", run_mocked(sql, orders, "postgres"))
+
+##### data frame instead of list 
+CLASS: querytest_invalid_mocks_error, querytest_error, error, condition 
+<querytest_invalid_mocks_error in run_mocked(sql, orders, "postgres"): `mocks` must be a named list of data frames, not an object of class `tbl_df`, `tbl`, `data.frame`. Wrap it: `list(<table name> = df)`.>
+
+> try_it("unnamed list", run_mocked(sql, list(orders), "postgres"))
+
+##### unnamed list 
+CLASS: querytest_invalid_mocks_error, querytest_error, error, condition 
+<querytest_invalid_mocks_error in run_mocked(sql, list(orders), "postgres"): Every element of `mocks` must be named with its table name; unnamed element(s) at position 1.>
+
+> try_it("forgot dialect", run_mocked(sql, list(orders = orders)))
+
+##### forgot dialect 
+CLASS: getvarError, missingArgError, error, condition 
+<getvarError in run_mocked(sql, list(orders = orders)): argument "source_dialect" is missing, with no default>
+
+> try_it("dialect 'postgresql'", run_mocked(sql, list(orders = orders), "postgresql"))
+
+##### dialect 'postgresql' 
+CLASS: querytest_python_error, querytest_error, error, condition 
+<querytest_python_error in run_mocked(sql, list(orders = orders), "postgresql"): Python raised ValueError: Unknown dialect 'postgresql'. Did you mean postgres?>
+
+> try_it("dialect 'pg'", run_mocked(sql, list(orders = orders), "pg"))
+
+##### dialect 'pg' 
+CLASS: querytest_python_error, querytest_error, error, condition 
+<querytest_python_error in run_mocked(sql, list(orders = orders), "pg"): Python raised ValueError: Unknown dialect 'pg'.>
+
+> try_it("dialect 'Snowflake'", run_mocked(sql, list(orders = orders), "Snowflake"))
+
+##### dialect 'Snowflake' 
+CLASS: querytest_python_error, querytest_error, error, condition 
+<querytest_python_error in run_mocked(sql, list(orders = orders), "Snowflake"): Python raised ValueError: Unknown dialect 'Snowflake'. Did you mean snowflake?>
+
+> try_it("dialect 'sql server'", run_mocked(sql, list(orders = orders), "sqlserver"))
+
+##### dialect 'sql server' 
+CLASS: querytest_python_error, querytest_error, error, condition 
+<querytest_python_error in run_mocked(sql, list(orders = orders), "sqlserver"): Python raised ValueError: Unknown dialect 'sqlserver'.>
+
+> try_it("mocks = NULL", run_mocked("SELECT 1 AS x", NULL, "postgres"))
+
+##### mocks = NULL 
+CLASS: querytest_invalid_mocks_error, querytest_error, error, condition 
+<querytest_invalid_mocks_error in run_mocked("SELECT 1 AS x", NULL, "postgres"): `mocks` must be a named list of data frames, not NULL.>
+
+> try_it("mocks = list()", run_mocked("SELECT 1 AS x", list(), "postgres"))
+
+##### mocks = list() 
+  x
+1 1
+
+> try_it("syntax error", run_mocked("SELECT status, SUM(amount AS total FROM orders GROUP BY status", list(orders = orders), "postgres"))
+
+##### syntax error 
+CLASS: querytest_parse_error, querytest_error, error, condition 
+<querytest_parse_error in run_mocked("SELECT status, SUM(amount AS total FROM orders GROUP BY status",     list(orders = orders), "postgres"): Expecting ). Line 1, Col: 28.
+  SELECT status, SUM(amount AS total FROM orders GROUP BY status>
+
+> try_it("trailing semicolon", run_mocked(paste0(sql, ";"), list(orders = orders), "postgres"))
+
+##### trailing semicolon 
+    status total
+1     paid    30
+2 refunded    30
+
+> try_it("two statements", run_mocked("SELECT 1 AS x; SELECT 2 AS y;", list(), "postgres"))
+
+##### two statements 
+  y
+1 2
+
+> try_it("column typo in SQL (DuckDB binder error)", run_mocked("SELECT staus FROM orders", list(orders = orders), "postgres"))
+
+##### column typo in SQL (DuckDB binder error) 
+CLASS: rlang_error, error, condition 
+<error/rlang_error>
+Error in `dbSendQuery()`:
+! Binder Error: Referenced column "staus" not found in FROM clause!
+Candidate bindings: "status", "amount"
+
+LINE 1: ... 3 AS order_id, 30.0 AS amount, 'refunded' AS status) SELECT staus FROM __qt_mock__orders
+                                                                        ^
+ℹ Context: rapi_prepare
+ℹ Error type: BINDER
+---
+Backtrace:
+     ▆
+  1. ├─base::source(...)
+  2. │ ├─base::withVisible(eval(ei, envir))
+  3. │ └─base::eval(ei, envir)
+  4. │   └─base::eval(ei, envir)
+  5. ├─global try_it(...) at 07_mistakes.R:26:1
+  6. │ └─base::tryCatch(...) at 07_mistakes.R:5:3
+  7. │   └─base (local) tryCatchList(expr, classes, parentenv, handlers)
+  8. │     └─base (local) tryCatchOne(expr, names, parentenv, handlers[[1L]])
+  9. │       └─base (local) doTryCatch(return(expr), name, parentenv, handler)
+ 10. └─querytest::run_mocked(...) at 07_mistakes.R:5:3
+ 11.   ├─DBI::dbGetQuery(con, rendered$sql)
+ 12.   └─DBI::dbGetQuery(con, rendered$sql)
+ 13.     └─DBI (local) .local(conn, statement, ...)
+ 14.       ├─DBI::dbSendQuery(conn, statement, ...)
+ 15.       └─duckdb::dbSendQuery(conn, statement, ...)
+
+> try_it("factor column", run_mocked("SELECT status, COUNT(*) AS n FROM orders GROUP BY 1 ORDER BY 1", list(orders = transform(orders, status = factor(status))), "postgres"))
+
+##### factor column 
+    status n
+1     paid 2
+2 refunded 1
+
+> try_it("all-NA column", run_mocked("SELECT * FROM orders", list(orders = tibble(id = 1:2, coupon = NA)), "postgres"))
+
+##### all-NA column 
+CLASS: querytest_missing_schema_error, querytest_error, error, condition 
+<querytest_missing_schema_error in run_mocked("SELECT * FROM orders", list(orders = tibble(id = 1:2,     coupon = NA)), "postgres"): mock table '__qt_mock__orders' column 'coupon' is all NULL; provide a schema entry to pin its type.>
+
+> try_it("all-NA_character_ column", run_mocked("SELECT * FROM orders", list(orders = tibble(id = 1:2, coupon = NA_character_)), "postgres"))
+
+##### all-NA_character_ column 
+CLASS: querytest_missing_schema_error, querytest_error, error, condition 
+<querytest_missing_schema_error in run_mocked("SELECT * FROM orders", list(orders = tibble(id = 1:2,     coupon = NA_character_)), "postgres"): mock table '__qt_mock__orders' column 'coupon' is all NULL; provide a schema entry to pin its type.>
+
+> try_it("empty tibble no schema", run_mocked(sql, list(orders = orders[0, ]), "postgres"))
+
+##### empty tibble no schema 
+CLASS: querytest_missing_schema_error, querytest_error, error, condition 
+<querytest_missing_schema_error in run_mocked(sql, list(orders = orders[0, ]), "postgres"): mock table '__qt_mock__orders' has zero rows; a schema is required so the CTE has known columns and types.>
+
+> try_it("difftime column", run_mocked("SELECT * FROM t", list(t = tibble(d = as.difftime(5, units = "mins"))), "postgres"))
+
+##### difftime column 
+CLASS: querytest_unsupported_column_error, querytest_error, error, condition 
+<querytest_unsupported_column_error in run_mocked("SELECT * FROM t", list(t = tibble(d = as.difftime(5,     units = "mins"))), "postgres"): Mock `t` column `d` has class `difftime`, which querytest cannot send to SQL. Supported: logical, integer, double, character, factor, Date, POSIXct and POSIXlt. Convert it first (e.g. `as.numeric()` or `as.character()`) and add a schema entry if the type matters.>
+
+> try_it("list column", run_mocked("SELECT * FROM t", list(t = tibble(x = list(1, 2))), "postgres"))
+
+##### list column 
+CLASS: querytest_unsupported_column_error, querytest_error, error, condition 
+<querytest_unsupported_column_error in run_mocked("SELECT * FROM t", list(t = tibble(x = list(1, 2))),     "postgres"): Mock `t` column `x` has class `list`, which querytest cannot send to SQL. Supported: logical, integer, double, character, factor, Date, POSIXct and POSIXlt. Convert it first (e.g. `as.numeric()` or `as.character()`) and add a schema entry if the type matters.>
+
+> try_it("NaN", run_mocked("SELECT * FROM t", list(t = tibble(x = c(1, NaN))), "postgres"))
+
+##### NaN 
+CLASS: querytest_ambiguous_type_error, querytest_error, error, condition 
+<querytest_ambiguous_type_error in run_mocked("SELECT * FROM t", list(t = tibble(x = c(1, NaN))),     "postgres"): Mock `t` column `x` contains NaN or Inf, which cannot render as a SQL literal without a schema. Add a schema entry for this column, e.g. `schemas = list(t = c(x = "DOUBLE"))`.>
+
+> try_it("Inf", run_mocked("SELECT * FROM t", list(t = tibble(x = c(1, Inf))), "postgres"))
+
+##### Inf 
+CLASS: querytest_ambiguous_type_error, querytest_error, error, condition 
+<querytest_ambiguous_type_error in run_mocked("SELECT * FROM t", list(t = tibble(x = c(1, Inf))),     "postgres"): Mock `t` column `x` contains NaN or Inf, which cannot render as a SQL literal without a schema. Add a schema entry for this column, e.g. `schemas = list(t = c(x = "DOUBLE"))`.>
+
+> try_it("snowflake SQL claimed as postgres (IFF)", run_mocked("SELECT IFF(amount > 15, 'big', 'small') AS sz FROM orders", list(orders = orders), "postgres"))
+
+##### snowflake SQL claimed as postgres (IFF) 
+CLASS: rlang_error, error, condition 
+<error/rlang_error>
+Error in `dbSendQuery()`:
+! Catalog Error: Scalar Function with name iff does not exist!
+Did you mean "suffix"?
+
+LINE 1: ... 3 AS order_id, 30.0 AS amount, 'refunded' AS status) SELECT IFF(amount > 15, 'big', 'small') AS sz FROM __qt_mock__orde...
+                                                                        ^
+ℹ Context: rapi_prepare
+ℹ Error type: CATALOG
+---
+Backtrace:
+     ▆
+  1. ├─base::source(...)
+  2. │ ├─base::withVisible(eval(ei, envir))
+  3. │ └─base::eval(ei, envir)
+  4. │   └─base::eval(ei, envir)
+  5. ├─global try_it(...) at 07_mistakes.R:35:1
+  6. │ └─base::tryCatch(...) at 07_mistakes.R:5:3
+  7. │   └─base (local) tryCatchList(expr, classes, parentenv, handlers)
+  8. │     └─base (local) tryCatchOne(expr, names, parentenv, handlers[[1L]])
+  9. │       └─base (local) doTryCatch(return(expr), name, parentenv, handler)
+ 10. └─querytest::run_mocked(...) at 07_mistakes.R:5:3
+ 11.   ├─DBI::dbGetQuery(con, rendered$sql)
+ 12.   └─DBI::dbGetQuery(con, rendered$sql)
+ 13.     └─DBI (local) .local(conn, statement, ...)
+ 14.       ├─DBI::dbSendQuery(conn, statement, ...)
+ 15.       └─duckdb::dbSendQuery(conn, statement, ...)
+
+> try_it("snowflake SQL claimed as postgres (DATEADD)", run_mocked("SELECT DATEADD(day, 1, CURRENT_DATE) AS d FROM orders", list(orders = orders), "postgres"))
+
+##### snowflake SQL claimed as postgres (DATEADD) 
+CLASS: rlang_error, error, condition 
+<error/rlang_error>
+Error in `dbSendQuery()`:
+! Catalog Error: Scalar Function with name dateadd does not exist!
+Did you mean "date_add"?
+
+LINE 1: ... 3 AS order_id, 30.0 AS amount, 'refunded' AS status) SELECT DATEADD(day, 1, CURRENT_DATE) AS d FROM __qt_mock__orders
+                                                                        ^
+ℹ Context: rapi_prepare
+ℹ Error type: CATALOG
+---
+Backtrace:
+     ▆
+  1. ├─base::source(...)
+  2. │ ├─base::withVisible(eval(ei, envir))
+  3. │ └─base::eval(ei, envir)
+  4. │   └─base::eval(ei, envir)
+  5. ├─global try_it(...) at 07_mistakes.R:36:1
+  6. │ └─base::tryCatch(...) at 07_mistakes.R:5:3
+  7. │   └─base (local) tryCatchList(expr, classes, parentenv, handlers)
+  8. │     └─base (local) tryCatchOne(expr, names, parentenv, handlers[[1L]])
+  9. │       └─base (local) doTryCatch(return(expr), name, parentenv, handler)
+ 10. └─querytest::run_mocked(...) at 07_mistakes.R:5:3
+ 11.   ├─DBI::dbGetQuery(con, rendered$sql)
+ 12.   └─DBI::dbGetQuery(con, rendered$sql)
+ 13.     └─DBI (local) .local(conn, statement, ...)
+ 14.       ├─DBI::dbSendQuery(conn, statement, ...)
+ 15.       └─duckdb::dbSendQuery(conn, statement, ...)
+
+> try_it("postgres SQL claimed as snowflake (::numeric, ILIKE)", run_mocked("SELECT amount::numeric / 3 AS x FROM orders WHERE status ILIKE 'PAID'", list(orders = orders), "snowflake"))
+
+##### postgres SQL claimed as snowflake (::numeric, ILIKE) 
+         x
+1 3.333333
+2 6.666667
+
+> try_it("sql is a vector from readLines", run_mocked(c("SELECT status", "FROM orders"), list(orders = orders), "postgres"))
+
+##### sql is a vector from readLines 
+    status
+1     paid
+2     paid
+3 refunded
+
+> try_it("arg order: mocks first", run_mocked(list(orders = orders), sql, "postgres"))
+
+##### arg order: mocks first 
+CLASS: querytest_invalid_argument_error, querytest_error, error, condition 
+<querytest_invalid_argument_error in run_mocked(list(orders = orders), sql, "postgres"): `sql` must be a non-empty character vector with no NA.>

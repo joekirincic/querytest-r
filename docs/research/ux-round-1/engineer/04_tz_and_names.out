@@ -1,0 +1,85 @@
+== 1. bare keys, not strict, default con
+ERROR class: querytest_passthrough_error, querytest_error, error, condition 
+The query reads table(s) with no mock: `raw.orders`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists. 
+ field passthrough :  chr "raw.orders"
+== 2. analyze with bare key
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  raw.orders
+  CTEs:         (none)
+== 3. key 'raw.orders' vs query with bare orders
+<querytest_plan> source dialect: postgres
+! unused mocks: raw.orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  orders
+  CTEs:         (none)
+== 4. key with quotes / mixed case: "Raw"."Orders" in query
+<querytest_plan> source dialect: postgres
+! unused mocks: raw.orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  Raw.Orders
+  CTEs:         (none)
+== 5. Mixed-case unquoted in postgres
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+== 6. BigQuery project.dataset.table with backticks
+<querytest_plan> source dialect: bigquery
+  unused mocks: (none)
+  mocked:       my-proj.raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+<querytest_plan> source dialect: bigquery
+! unused mocks: raw.orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  my-proj.raw.orders
+  CTEs:         (none)
+== 7. Snowflake uppercase normalization
+<querytest_plan> source dialect: snowflake
+  unused mocks: (none)
+  mocked:       RAW.ORDERS
+  passthrough:  (none)
+  CTEs:         (none)
+== 8. Same table referenced twice, self-join
+WITH __qt_mock__raw__t AS (SELECT 1 AS x UNION ALL SELECT 2 AS x) SELECT a.x FROM __qt_mock__raw__t AS a JOIN __qt_mock__raw__t AS b ON a.x = b.x 
+== 9. TIMESTAMP (no tz) works?
+ERROR class: rlang_error, error, condition 
+Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
+Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "icu" is an existing extension.
+
+Install it first using "INSTALL icu".
+ℹ Context: rapi_prepare
+ℹ Error type: AUTOLOAD 
+ field rlang : List of 1
+ $ inherit: logi TRUE
+== 10. POSIXct in non-UTC tz, schema TIMESTAMP -> what wall clock?
+WITH __qt_mock__t AS (SELECT CAST('2024-03-10 06:00:00-04:00' AS TIMESTAMP) AS ts) SELECT ts FROM __qt_mock__t 
+                   ts
+1 2024-03-10 06:00:00
+[1] "UTC"
+[1] "2024-03-10 06:00:00 UTC"
+[1] FALSE
+Warning message:
+In .check_tzones(e1, e2) : 'tzone' attributes are inconsistent
+== 11. TIMESTAMPTZ via user con
+  extension_name loaded installed install_path
+1            icu  FALSE     FALSE             
+                                                       description aliases
+1 Adds support for time zones and collations using the ICU library        
+  extension_version  install_mode installed_from
+1                   NOT_INSTALLED               
+                   ts
+1 2024-03-10 06:00:00
+== 12. Same, rendered, no AT TIME ZONE: does plain TIMESTAMPTZ cast need ICU?
+                    x
+1 2024-03-10 06:00:00
+                    x
+1 2024-03-10 11:00:00

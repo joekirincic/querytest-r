@@ -1,0 +1,8 @@
+== postgres 
+WITH __qt_mock__t AS (SELECT 1 AS OrderId, 2 AS select, 3 AS "1abc") SELECT "OrderId" FROM __qt_mock__t 
+== bigquery 
+WITH __qt_mock__t AS (SELECT 1 AS OrderId, 2 AS `select`, 3 AS `1abc`) SELECT `OrderId` FROM __qt_mock__t 
+== snowflake 
+WITH __qt_mock__t AS (SELECT 1 AS OrderId, 2 AS select, 3 AS "1abc") SELECT "OrderId" FROM __qt_mock__t 
+== redshift 
+WITH __qt_mock__t AS (SELECT 1 AS OrderId, 2 AS "select", 3 AS "1abc") SELECT "OrderId" FROM __qt_mock__t 

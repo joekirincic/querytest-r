@@ -1,0 +1,4 @@
+  order_id customer_id customer_key segment amount
+1        1           1            1     smb     10
+2        2           7            7    <NA>     30
+WITH __qt_mock__analytics__fct_orders AS (SELECT CAST(NULL AS TIMESTAMP) AS updated_at WHERE FALSE) SELECT * FROM __qt_mock__analytics__fct_orders 
