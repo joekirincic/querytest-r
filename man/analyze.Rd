@@ -16,7 +16,8 @@ than one is joined with newlines, so \code{readLines("query.sql")} works.}
 table's mock rows. Tibbles and data.tables work too.}
 
 \item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
-\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}.}
+\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
+Dialects section for every valid name.}
 
 \item{schemas}{Column types for columns whose type cannot be inferred from
 the rows: a named list keyed by table name, each element a named

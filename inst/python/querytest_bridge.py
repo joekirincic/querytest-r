@@ -152,3 +152,10 @@ def resolve_types(names, dialect):
 
 def version() -> str:
     return _metadata.version("querytest")
+
+
+def dialects() -> list[str]:
+    """The dialect names the installed sqlglot accepts (querytest-r#34)."""
+    from sqlglot.dialects.dialect import Dialect
+
+    return sorted(name for name in Dialect.classes if name)

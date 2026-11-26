@@ -188,3 +188,10 @@ sqlglot_type_names <- function(call = NULL) {
   }
   the$type_names
 }
+
+sqlglot_dialects <- function(call = NULL) {
+  if (is.null(the$dialects)) {
+    the$dialects <- as.character(unlist(bridge(call)$dialects()))
+  }
+  the$dialects
+}

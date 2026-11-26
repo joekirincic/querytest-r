@@ -268,9 +268,9 @@ resolve_schema_types <- function(schemas, resolved, valid, call = NULL) {
   schemas
 }
 
-suggest <- function(x, candidates, n = 3L) {
+suggest <- function(x, candidates, n = 3L, max_dist = 3L) {
   d <- utils::adist(x, candidates, ignore.case = TRUE)[1L, ]
-  keep <- d <= max(3L, nchar(x) %/% 3L)
+  keep <- d <= max(max_dist, nchar(x) %/% 3L)
   utils::head(candidates[keep][order(d[keep])], n)
 }
 

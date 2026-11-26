@@ -30,6 +30,24 @@
 #'
 #' A zero-row data frame needs a schema entry naming exactly its columns.
 #'
+#' @section Dialects:
+#' `source_dialect` and `target_dialect` take the dialect names of the
+#' installed sqlglot, which are checked before anything is rewritten. With
+#' the sqlglot that querytest currently installs they are: `"athena"`,
+#' `"bigquery"`, `"clickhouse"`, `"databricks"`, `"dax"`, `"doris"`,
+#' `"dremio"`, `"drill"`, `"druid"`, `"duckdb"`, `"dune"`, `"exasol"`,
+#' `"fabric"`, `"hive"`, `"materialize"`, `"mysql"`, `"oracle"`,
+#' `"postgres"`, `"presto"`, `"prql"`, `"redshift"`, `"risingwave"`,
+#' `"singlestore"`, `"snowflake"`, `"solr"`, `"spark"`, `"spark2"`,
+#' `"sqlite"`, `"starrocks"`, `"tableau"`, `"teradata"`, `"trino"` and
+#' `"tsql"` (SQL Server). Names are case-sensitive, as in sqlglot: write
+#' `"postgres"`, not `"postgresql"` or `"Postgres"`, and `"tsql"` for SQL
+#' Server. An unknown name signals a `querytest_invalid_argument_error` that
+#' suggests the nearest valid one.
+#'
+#' A dialect may carry sqlglot dialect settings after a comma, such as
+#' `"duckdb, normalization_strategy = case_sensitive"`.
+#'
 #' @param sql The query under test, as a character vector. A vector longer
 #'   than one is joined with newlines, so `readLines("query.sql")` works.
 #' @param mocks A named list of data frames. Each name is a table name in
@@ -37,7 +55,8 @@
 #'   `"Orders"` matches `orders` in Postgres); each data frame holds that
 #'   table's mock rows. Tibbles and data.tables work too.
 #' @param source_dialect The sqlglot dialect `sql` is written in, such as
-#'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`.
+#'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`. See the
+#'   Dialects section for every valid name.
 #' @param target_dialect The dialect to render the rewritten query in. `NULL`
 #'   means the same as `source_dialect`.
 #' @param schemas Column types for columns whose type cannot be inferred from
@@ -133,6 +152,7 @@ run_mocked <- function(sql,
                        select_cte = NULL,
                        con = NULL) {
   call <- sys.call()
+  check_con(con, call)
   check_string(source_dialect, "source_dialect", call)
 
   if (is.null(con)) {
@@ -273,7 +293,9 @@ translation_gaps <- function(plan, target_dialect = NULL) {
   call <- sys.call()
   check_plan(plan, call)
   i <- plan$inputs
+  check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
   inputs <- prepare_inputs(i$sql, i$mocks, i$source_dialect, i$schemas, call)
+  check_dialects(i$source_dialect, target_dialect, call)
   chr(bridge_call(
     "translation_gaps", inputs$sql, inputs$mocks, i$source_dialect,
     inputs$schemas, target_dialect,
@@ -317,6 +339,7 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
   check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
   check_string(select_cte, "select_cte", call, null_ok = TRUE)
   inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
+  check_dialects(source_dialect, target_dialect, call)
   out <- bridge_call(
     "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
     inputs$schemas, strict, strict_translation, select_cte,
@@ -329,6 +352,7 @@ prepare_inputs <- function(sql, mocks, source_dialect, schemas, call) {
   sql <- check_sql(sql, call)
   check_string(source_dialect, "source_dialect", call)
   encoded <- encode_inputs(mocks, schemas, call)
+  check_dialects(source_dialect, call = call)
   if (!is.null(encoded$schemas)) {
     encoded$schemas <- resolve_schema_types(
       encoded$schemas,

@@ -36,7 +36,10 @@ data frames.
 cannot send to SQL, such as a list-column or \code{integer64}.
 \item \code{querytest_invalid_schemas_error}: \code{schemas} is malformed or names an
 unknown type.
-\item \code{querytest_invalid_argument_error}: another argument has the wrong type.
+\item \code{querytest_invalid_argument_error}: another argument is invalid: of the
+wrong type, an unknown dialect name, or a \code{con} that is not a live DBI
+connection. Dialect and \code{con} errors name the argument in an \code{argument}
+field.
 \item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{con = NULL} on a
 query that reads an unmocked table.
 \item \code{querytest_dialect_mismatch_error}: \code{run_mocked()} on a DuckDB \code{con} with

@@ -76,7 +76,10 @@ abort_from_python <- function(result, call = NULL) {
 #'   cannot send to SQL, such as a list-column or `integer64`.
 #' * `querytest_invalid_schemas_error`: `schemas` is malformed or names an
 #'   unknown type.
-#' * `querytest_invalid_argument_error`: another argument has the wrong type.
+#' * `querytest_invalid_argument_error`: another argument is invalid: of the
+#'   wrong type, an unknown dialect name, or a `con` that is not a live DBI
+#'   connection. Dialect and `con` errors name the argument in an `argument`
+#'   field.
 #' * `querytest_passthrough_error`: `run_mocked()` with `con = NULL` on a
 #'   query that reads an unmocked table.
 #' * `querytest_dialect_mismatch_error`: `run_mocked()` on a DuckDB `con` with

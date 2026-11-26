@@ -25,7 +25,8 @@ than one is joined with newlines, so \code{readLines("query.sql")} works.}
 table's mock rows. Tibbles and data.tables work too.}
 
 \item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
-\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}.}
+\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
+Dialects section for every valid name.}
 
 \item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
 means the same as \code{source_dialect}.}
@@ -79,6 +80,26 @@ rejected: convert it first.
 }
 
 A zero-row data frame needs a schema entry naming exactly its columns.
+}
+
+\section{Dialects}{
+
+\code{source_dialect} and \code{target_dialect} take the dialect names of the
+installed sqlglot, which are checked before anything is rewritten. With
+the sqlglot that querytest currently installs they are: \code{"athena"},
+\code{"bigquery"}, \code{"clickhouse"}, \code{"databricks"}, \code{"dax"}, \code{"doris"},
+\code{"dremio"}, \code{"drill"}, \code{"druid"}, \code{"duckdb"}, \code{"dune"}, \code{"exasol"},
+\code{"fabric"}, \code{"hive"}, \code{"materialize"}, \code{"mysql"}, \code{"oracle"},
+\code{"postgres"}, \code{"presto"}, \code{"prql"}, \code{"redshift"}, \code{"risingwave"},
+\code{"singlestore"}, \code{"snowflake"}, \code{"solr"}, \code{"spark"}, \code{"spark2"},
+\code{"sqlite"}, \code{"starrocks"}, \code{"tableau"}, \code{"teradata"}, \code{"trino"} and
+\code{"tsql"} (SQL Server). Names are case-sensitive, as in sqlglot: write
+\code{"postgres"}, not \code{"postgresql"} or \code{"Postgres"}, and \code{"tsql"} for SQL
+Server. An unknown name signals a \code{querytest_invalid_argument_error} that
+suggests the nearest valid one.
+
+A dialect may carry sqlglot dialect settings after a comma, such as
+\code{"duckdb, normalization_strategy = case_sensitive"}.
 }
 
 \section{Errors}{
