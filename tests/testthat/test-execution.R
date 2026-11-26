@@ -16,6 +16,23 @@ test_that("internal mock CTE names are translated back to table names", {
   expect_equal(translate_mock_names("FROM __qt_mock__a__b", character()), "FROM a.b")
 })
 
+test_that("suffixed and sanitized mock CTE names translate too (querytest-py 0.2.0)", {
+  expect_equal(
+    translate_mock_names("FROM __qt_mock__orders_2 AS orders JOIN __qt_mock__orders",
+                         c("orders", "orders_2x")),
+    "FROM orders AS orders JOIN orders"
+  )
+  expect_equal(
+    translate_mock_names("FROM __qt_mock__my_proj__raw__orders AS o", "my-proj.raw.orders"),
+    "FROM my-proj.raw.orders AS o"
+  )
+  # A mock literally named orders_2 wins its own exact name.
+  expect_equal(
+    translate_mock_names("__qt_mock__orders_2 __qt_mock__orders", c("orders", "orders_2")),
+    "orders_2 orders"
+  )
+})
+
 test_that("a column that no mock has gets a hint naming the mocks", {
   for (msg in c(
     'Binder Error: Referenced column "colour" not found in FROM clause!',

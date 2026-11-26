@@ -2,9 +2,10 @@
 # the install (querytest-r#11).
 
 test_that("the supported range runs from the pin to the next minor", {
-  expect_equal(querytest_py_supported("v0.1.0"), c(min = "0.1.0", below = "0.2.0"))
+  expect_equal(querytest_py_supported("0.1.0"), c(min = "0.1.0", below = "0.2.0"))
   expect_equal(querytest_py_supported("v0.2.3"), c(min = "0.2.3", below = "0.3.0"))
-  expect_equal(querytest_py_supported("v1.4.0"), c(min = "1.4.0", below = "1.5.0"))
+  expect_equal(querytest_py_supported("1.4.0"), c(min = "1.4.0", below = "1.5.0"))
+  expect_equal(querytest_py_supported(), c(min = "0.2.0", below = "0.3.0"))
 })
 
 test_that("a version inside the range passes silently", {
@@ -44,7 +45,7 @@ test_that("the installed querytest-py is the pinned version", {
   skip_if_no_querytest()
   found <- installed_querytest_version()
   expect_silent(check_querytest_version(found))
-  expect_equal(as.character(release_version(found)), sub("^v", "", querytest_py_ref))
+  expect_equal(as.character(release_version(found)), querytest_py_version)
 })
 
 test_that("the type names the docs use resolve against the live sqlglot", {

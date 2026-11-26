@@ -1,8 +1,10 @@
 # Version sync with querytest-py (querytest-r#12).
 #
-# The pinned ref `querytest_py_ref` (R/python.R) is the one place to change:
-# it is the version install_querytest() installs, and the supported range is
-# derived from it, from that version up to (not including) the next minor.
+# The pinned ref `querytest_py_ref` and its version `querytest_py_version`
+# (two adjacent lines in R/python.R) are the one place to change: the ref is
+# what install_querytest() installs, and the supported range is derived from
+# the version, from it up to (not including) the next minor. (A ref may be a
+# commit SHA, which carries no version, hence the separate constant.)
 # querytest-py is 0.x, where a minor release may break the API.
 #
 # The check runs once per session, when the bridge first loads, and reads the
@@ -10,8 +12,8 @@
 # imported, so an incompatible install gets this message rather than an
 # AttributeError from inside the bridge.
 
-querytest_py_supported <- function(ref = querytest_py_ref) {
-  pinned <- numeric_version(sub("^v", "", ref))
+querytest_py_supported <- function(version = querytest_py_version) {
+  pinned <- numeric_version(sub("^v", "", version))
   parts <- unlist(pinned)
   c(
     min = as.character(pinned),

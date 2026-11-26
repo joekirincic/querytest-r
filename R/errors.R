@@ -13,8 +13,33 @@ python_error_classes <- c(
   UnknownCTEError = "querytest_unknown_cte_error",
   UnfaithfulTranslationError = "querytest_unfaithful_translation_error",
   ParseError = "querytest_parse_error",
-  TokenError = "querytest_parse_error"
+  TokenError = "querytest_parse_error",
+  # New in querytest-py 0.2.0.
+  MockKeyError = "querytest_mock_key_error",
+  SchemaTypeError = "querytest_schema_type_error",
+  MultipleStatementsError = "querytest_multiple_statements_error",
+  UnusedSchemaError = "querytest_unused_schema_error"
 )
+
+# Each condition also carries the R class for that kind of mistake, so
+# callers need not know which side of the bridge caught it: a bad `mocks`
+# key is an invalid `mocks` argument, a bad `schemas` key or type an invalid
+# `schemas` argument. Python's MockKeyError message names the argument first
+# ("mocks key ..." or "schemas keys ...").
+python_condition_classes <- function(py_class, message) {
+  class <- unname(python_error_classes[py_class])
+  extra <- switch(
+    py_class,
+    MockKeyError = if (grepl("^schemas keys? ", message)) {
+      "querytest_invalid_schemas_error"
+    } else {
+      "querytest_invalid_mocks_error"
+    },
+    SchemaTypeError = "querytest_invalid_schemas_error",
+    NULL
+  )
+  c(class, extra)
+}
 
 qt_abort <- function(class, message, call = NULL, ...) {
   cnd <- errorCondition(
@@ -32,8 +57,7 @@ qt_abort <- function(class, message, call = NULL, ...) {
 # Python traceback on the condition, out of sight but recoverable.
 abort_from_python <- function(result, call = NULL) {
   py_class <- result$error_class
-  class <- python_error_classes[py_class]
-  if (is.na(class)) {
+  if (is.na(python_error_classes[py_class])) {
     qt_abort(
       "querytest_python_error",
       paste0("Python raised ", py_class, ": ", result$message),
@@ -42,7 +66,12 @@ abort_from_python <- function(result, call = NULL) {
       python_traceback = result$traceback
     )
   }
-  qt_abort(unname(class), result$message, call = call, python_class = py_class)
+  qt_abort(
+    python_condition_classes(py_class, result$message),
+    result$message,
+    call = call,
+    python_class = py_class
+  )
 }
 
 #' Conditions signalled by querytest
@@ -71,6 +100,17 @@ abort_from_python <- function(result, call = NULL) {
 #'   `strict_translation = TRUE`, a construct may not keep its meaning in
 #'   `target_dialect`.
 #' * `querytest_parse_error`: `sql` could not be parsed in `source_dialect`.
+#' * `querytest_multiple_statements_error`: `sql` holds more than one
+#'   statement. querytest rewrites one; run setup statements yourself. A
+#'   trailing `;` or comment does not count.
+#' * `querytest_mock_key_error`: a `mocks` or `schemas` key is not exactly one
+#'   table name (`[catalog.][schema.]table`, quoting any part that is not a
+#'   plain identifier), or two keys of one argument name the same table after
+#'   normalization (`Orders` and `orders` in Postgres). It also carries
+#'   `querytest_invalid_mocks_error` or `querytest_invalid_schemas_error`,
+#'   for the argument at fault.
+#' * `querytest_schema_type_error`: a `schemas` type is not a SQL type. It
+#'   also carries `querytest_invalid_schemas_error`.
 #'
 #' **From the R side:**
 #'
@@ -82,7 +122,7 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_invalid_schemas_error`: `schemas` is malformed or names an
 #'   unknown type.
 #' * `querytest_unused_schema_error`: with `strict = TRUE`, a `schemas` key
-#'   matched no mock (usually a typo). Its `unused` field holds the keys.
+#'   matched no mock (usually a typo), whether R or Python caught it. Its `unused` field holds the keys.
 #'   Without `strict`, schemas for tables you did not mock are allowed, so a
 #'   shared schema list can be passed whole.
 #' * `querytest_invalid_argument_error`: another argument is invalid: of the

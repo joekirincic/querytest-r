@@ -48,19 +48,30 @@ abort_execution <- function(parent, sql, info, call = NULL) {
   )
 }
 
-# querytest-py names each mock CTE "__qt_mock__" plus its normalized name with
-# dots as "__". Known names are translated exactly (longest first); anything
-# left is decoded by that rule.
+# querytest-py names each mock CTE "__qt_mock__" plus its normalized name,
+# with dots as "__" and any other character outside [A-Za-z0-9_] as "_", and
+# a "_2", "_3", ... suffix when that name would clash. Each such name in the
+# message is mapped back to the one mocked table it can belong to; a name
+# that matches no mocked table, or more than one, is decoded by the rule.
 translate_mock_names <- function(msg, mocked) {
-  ctes <- paste0("__qt_mock__", gsub(".", "__", mocked, fixed = TRUE))[seq_along(mocked)]
-  for (i in order(nchar(ctes), decreasing = TRUE)) {
-    msg <- gsub(ctes[[i]], mocked[[i]], msg, fixed = TRUE)
+  tokens <- unique(regmatches(msg, gregexpr("__qt_mock__[A-Za-z0-9_]+", msg))[[1L]])
+  bases <- mock_cte_base(mocked)
+  for (token in tokens[order(nchar(tokens), decreasing = TRUE)]) {
+    name <- mocked[bases == token]
+    if (length(name) != 1L) {
+      name <- mocked[bases == sub("_[0-9]+$", "", token)]
+    }
+    if (length(name) != 1L) {
+      name <- gsub("__", ".", sub("^__qt_mock__", "", token), fixed = TRUE)
+    }
+    msg <- gsub(paste0(token, "(?![A-Za-z0-9_])"), name, msg, perl = TRUE)
   }
-  rest <- gregexpr("__qt_mock__[A-Za-z0-9_]+", msg)
-  regmatches(msg, rest) <- lapply(regmatches(msg, rest), function(x) {
-    gsub("__", ".", sub("^__qt_mock__", "", x), fixed = TRUE)
-  })
   msg
+}
+
+mock_cte_base <- function(names) {
+  body <- gsub(".", "__", names, fixed = TRUE)
+  paste0("__qt_mock__", gsub("[^A-Za-z0-9_]", "_", body))[seq_along(names)]
 }
 
 # Each hint: the error-message patterns it answers (DuckDB's and Postgres's

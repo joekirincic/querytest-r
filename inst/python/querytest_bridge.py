@@ -257,7 +257,12 @@ def _match_tables(sql, mock_keys, schema_keys, dialect):
 
     mock_keys = _as_list(mock_keys) if mock_keys else []
     schema_keys = _as_list(schema_keys) if schema_keys else []
-    plan = _qt.analyze(sql, {k: [] for k in mock_keys}, dialect)
+    # Keys only: querytest validates every mocks and schemas key here
+    # (MockKeyError for a malformed or duplicate-normalizing one).
+    plan = _qt.analyze(
+        sql, {k: [] for k in mock_keys}, dialect,
+        schemas={k: {} for k in schema_keys},
+    )
     passthrough = sorted(plan.passthrough)
     return {
         "mock_keys": [normalize_key(k, dialect) for k in mock_keys],

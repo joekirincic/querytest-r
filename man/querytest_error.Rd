@@ -30,6 +30,17 @@ was probably meant for, such as \code{analytics.orders} for \code{orders}.
 \code{strict_translation = TRUE}, a construct may not keep its meaning in
 \code{target_dialect}.
 \item \code{querytest_parse_error}: \code{sql} could not be parsed in \code{source_dialect}.
+\item \code{querytest_multiple_statements_error}: \code{sql} holds more than one
+statement. querytest rewrites one; run setup statements yourself. A
+trailing \verb{;} or comment does not count.
+\item \code{querytest_mock_key_error}: a \code{mocks} or \code{schemas} key is not exactly one
+table name (\verb{[catalog.][schema.]table}, quoting any part that is not a
+plain identifier), or two keys of one argument name the same table after
+normalization (\code{Orders} and \code{orders} in Postgres). It also carries
+\code{querytest_invalid_mocks_error} or \code{querytest_invalid_schemas_error},
+for the argument at fault.
+\item \code{querytest_schema_type_error}: a \code{schemas} type is not a SQL type. It
+also carries \code{querytest_invalid_schemas_error}.
 }
 
 \strong{From the R side:}
@@ -42,7 +53,7 @@ cannot send to SQL, such as a list-column or \code{difftime} (or an
 \item \code{querytest_invalid_schemas_error}: \code{schemas} is malformed or names an
 unknown type.
 \item \code{querytest_unused_schema_error}: with \code{strict = TRUE}, a \code{schemas} key
-matched no mock (usually a typo). Its \code{unused} field holds the keys.
+matched no mock (usually a typo), whether R or Python caught it. Its \code{unused} field holds the keys.
 Without \code{strict}, schemas for tables you did not mock are allowed, so a
 shared schema list can be passed whole.
 \item \code{querytest_invalid_argument_error}: another argument is invalid: of the

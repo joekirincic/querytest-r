@@ -13,6 +13,39 @@ test_that("each querytest exception maps to its own class under querytest_error"
   }
 })
 
+test_that("0.2.0's exceptions also carry the R class for that kind of mistake", {
+  cls <- function(py, msg = "boom") {
+    class(tryCatch(
+      abort_from_python(list(error_class = py, message = msg, traceback = "")),
+      error = identity
+    ))
+  }
+  expect_equal(
+    cls("MockKeyError", "mocks key 'raw orders' is not a valid table name")[1:3],
+    c("querytest_mock_key_error", "querytest_invalid_mocks_error", "querytest_error")
+  )
+  expect_equal(
+    cls("MockKeyError", "mocks keys 'a' and 'A' both normalize to 'a'")[1:2],
+    c("querytest_mock_key_error", "querytest_invalid_mocks_error")
+  )
+  expect_equal(
+    cls("MockKeyError", "schemas key 'x y' is not a valid table name")[1:2],
+    c("querytest_mock_key_error", "querytest_invalid_schemas_error")
+  )
+  expect_equal(
+    cls("MockKeyError", "schemas keys 'x' and 'X' both normalize to 'x'")[1:2],
+    c("querytest_mock_key_error", "querytest_invalid_schemas_error")
+  )
+  expect_equal(
+    cls("SchemaTypeError")[1:3],
+    c("querytest_schema_type_error", "querytest_invalid_schemas_error", "querytest_error")
+  )
+  expect_equal(cls("MultipleStatementsError")[1:2],
+               c("querytest_multiple_statements_error", "querytest_error"))
+  expect_equal(cls("UnusedSchemaError")[1:2],
+               c("querytest_unused_schema_error", "querytest_error"))
+})
+
 test_that("unknown Python exceptions keep their traceback, out of the message", {
   err <- tryCatch(
     abort_from_python(list(error_class = "KeyError", message = "'x'", traceback = "Traceback ...")),

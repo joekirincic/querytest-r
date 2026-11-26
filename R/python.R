@@ -9,9 +9,12 @@
 the <- new.env(parent = emptyenv())
 
 querytest_py_repo <- "https://github.com/joekirincic/querytest-py"
-# The querytest-py version install_querytest() installs. The supported range
-# is derived from it (R/version.R): bump this one line to move both.
-querytest_py_ref <- "v0.1.0"
+# What install_querytest() installs, and the version it is. The supported
+# range is derived from the version (R/version.R): >= it, < the next minor.
+# The ref is the head commit of querytest-py pull request #16 (0.2.0), not
+# yet merged or tagged: once it is, the ref becomes "v0.2.0".
+querytest_py_ref <- "e5d5abf2733477f80d46fa27cc6d2166259ff2f0"
+querytest_py_version <- "0.2.0"
 querytest_python_floor <- ">=3.14.3"
 
 querytest_envname <- function() {
@@ -33,7 +36,7 @@ querytest_envname <- function() {
 #' @section Versions:
 #' Each version of the R package is tested against one version of the Python
 #' package, the default `ref`, and supports it up to the next minor release:
-#' for `ref = "v0.1.0"`, versions 0.1.0 up to (not including) 0.2.0. The
+#' for version 0.2.0, versions 0.2.0 up to (not including) 0.3.0. The
 #' first call that needs Python checks the installed version. An older one is
 #' a `querytest_python_version_error`; a newer one, a
 #' `querytest_python_version_warning`. Either way, `force = TRUE` installs
