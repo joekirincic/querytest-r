@@ -26,6 +26,28 @@ library(querytest)
 library(testthat)
 ```
 
+## Set the project's defaults once
+
+Most projects test queries written in one dialect. Say so once, in
+`tests/testthat/setup.R`, and every call in the suite can leave it out:
+
+```{r}
+options(querytest.source_dialect = "postgres")
+```
+
+The other options are `querytest.strict`, `querytest.strict_translation` and
+`querytest.con`, which configures the in-memory database queries run on, for
+example to return 64-bit integers exactly:
+
+```{r, eval = FALSE}
+options(querytest.con = function() {
+  DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
+})
+```
+
+`?querytest_options` describes them all. An argument you pass always wins
+over its option.
+
 ## Keep the SQL in files
 
 A query under test should be the same text your pipeline runs, not a copy
@@ -81,29 +103,52 @@ mock_orders <- function(...) {
 }
 ```
 
+Use integers (`10L`) for integer columns. R's `10` is a double, and a double
+column is a different SQL type, which changes the meaning of integer division.
+
 ## Test the result rows
 
-The basic test runs the query against the mock and compares the rows. Make the
-expected values exactly the rows you can work out by hand, and order the
-query's output (here the query has its own `ORDER BY`) so the comparison is
-deterministic:
+`expect_query_result()` runs the query against the mocks and compares the
+rows it returns with the rows you expect. Make them exactly the rows you can
+work out by hand:
 
 ```{r}
 test_that("revenue is summed per customer over paid orders only", {
-  out <- run_mocked(sql, list(orders = mock_orders()), "postgres", strict = TRUE)
-
-  expect_equal(out$customer_id, c(1L, 2L))
-  expect_equal(out$revenue, c(30, 5))
+  expect_query_result(
+    sql,
+    list(orders = mock_orders()),
+    data.frame(customer_id = c(1L, 2L), revenue = c(30, 5), avg_order = c(15, 5))
+  )
 })
 ```
 
-Two habits are worth adopting in every test:
+It compares rows, not containers. These differences are ignored:
 
-* **Always pass `strict = TRUE`.** In a test, an unused mock is always a
-  mistake: a misspelled table name that silently tests nothing.
-* **Use integers (`10L`) for integer columns.** R's `10` is a double, and a
-  double column is a different SQL type, which changes the meaning of
-  integer division.
+* a tibble or data.table against a data frame, and row names;
+* integer against double, so `revenue = c(30, 5)` matches whatever numeric
+  type the database returns for a `SUM()`;
+* the time zone attribute of a date-time: date-times compare as instants.
+
+These still count: column names and their order, every other type
+difference (a `Date` against a string, say), and **row order**. SQL only
+promises an order the query asks for with `ORDER BY`, so a query without one
+should be tested with `ignore_row_order = TRUE`. If the rows match apart from
+their order, the failure says so.
+
+On failure you see the differences and the rewritten SQL that ran:
+
+```{r, error = TRUE}
+test_that("a wrong expectation shows what the query returned", {
+  expect_query_result(
+    sql,
+    list(orders = mock_orders()),
+    data.frame(customer_id = c(1L, 2L), revenue = c(30, 6), avg_order = c(15, 6))
+  )
+})
+```
+
+The tests here pass no `strict`: it is on by default, so a misspelled mock
+name fails the test instead of quietly testing the wrong table.
 
 ## Test the edge cases SQL gets wrong
 
@@ -115,9 +160,11 @@ your mock rows prove both columns are integers:
 ```{r}
 test_that("average order value uses integer division, as in Postgres", {
   orders <- mock_orders(customer_id = c(1L, 1L, 1L, 2L), amount = c(10L, 10L, 11L, 5L))
-  out <- run_mocked(sql, list(orders = orders), "postgres", strict = TRUE)
-
-  expect_equal(out$avg_order[out$customer_id == 1L], 10)
+  expect_query_result(
+    sql,
+    list(orders = orders),
+    data.frame(customer_id = c(1L, 2L), revenue = c(31, 5), avg_order = c(10, 5))
+  )
 })
 ```
 
@@ -126,26 +173,25 @@ test_that("average order value uses integer division, as in Postgres", {
 ```{r}
 test_that("orders with a missing amount do not poison the total", {
   orders <- mock_orders(amount = c(10L, NA, 5L, 99L))
-  out <- run_mocked(sql, list(orders = orders), "postgres", strict = TRUE)
+  out <- run_mocked(sql, list(orders = orders))
 
   expect_equal(out$revenue[out$customer_id == 1L], 10)
 })
 ```
 
-An empty table is a third, and needs a schema, since there are no rows to
-infer types from:
+When a test is about one value rather than the whole result, `run_mocked()`
+and an ordinary expectation are often clearer, as here.
+
+An empty table is a third. It needs nothing special: the columns' types come
+from their R classes.
 
 ```{r}
 test_that("no orders means no rows, not an error", {
-  out <- run_mocked(
+  expect_query_result(
     sql,
     list(orders = mock_orders()[0, ]),
-    "postgres",
-    schemas = list(orders = c(customer_id = "INT", amount = "INT", status = "VARCHAR")),
-    strict = TRUE
+    data.frame(customer_id = integer(), revenue = numeric(), avg_order = numeric())
   )
-
-  expect_equal(nrow(out), 0)
 })
 ```
 
@@ -153,17 +199,18 @@ test_that("no orders means no rows, not an error", {
 
 When a test fails on a long query, the failure is somewhere in a chain of
 CTEs. `select_cte` returns the rows of one step, so each step can have its
-own test:
+own test. Arguments of `run_mocked()` such as `select_cte`, `schemas` and
+`con` pass straight through `expect_query_result()`:
 
 ```{r}
 test_that("the paid step drops refunded orders", {
-  out <- run_mocked(
-    sql, list(orders = mock_orders()), "postgres",
-    select_cte = "paid", strict = TRUE
+  expect_query_result(
+    sql,
+    list(orders = mock_orders()),
+    data.frame(customer_id = c(1L, 1L, 2L), amount = c(10L, 20L, 5L)),
+    select_cte = "paid",
+    ignore_row_order = TRUE
   )
-
-  expect_false(3L %in% out$customer_id)
-  expect_equal(nrow(out), 3)
 })
 ```
 
@@ -175,13 +222,30 @@ failure rather than matching message text:
 ```{r}
 test_that("a misspelled mock is caught", {
   expect_error(
-    run_mocked(sql, list(ordrs = mock_orders()), "postgres", strict = TRUE),
+    run_mocked(sql, list(ordrs = mock_orders())),
     class = "querytest_unmocked_table_error"
   )
 })
 ```
 
-`?querytest_error` lists the classes.
+`querytest_unmocked_table_error` means a mock you passed matched no table;
+`querytest_passthrough_error` means a table the query reads has no mock.
+`?querytest_error` lists every class.
+
+## Snapshot the rewritten SQL
+
+To notice when the rewritten SQL itself changes, snapshot it.
+`pretty = TRUE` puts each clause and each mock row on lines of its own, so a
+changed value shows up as a one-line diff:
+
+```{r, eval = FALSE}
+test_that("the rewrite is stable", {
+  expect_snapshot(cat(render_mocked(sql, list(orders = mock_orders()), pretty = TRUE)))
+})
+```
+
+Snapshots of SQL text change whenever sqlglot's formatting does, so keep them
+for the queries where the text matters, and test rows everywhere else.
 
 ## Skip when Python is not there
 
@@ -230,22 +294,25 @@ test_that("joins against the real customer table", {
   withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
   DBI::dbWriteTable(con, "customers", data.frame(customer_id = 1:2, name = c("Ann", "Bo")))
 
-  out <- run_mocked(
+  expect_query_result(
     "SELECT c.name, SUM(o.amount) AS total
      FROM orders o JOIN customers c USING (customer_id)
      WHERE o.status = 'paid'
      GROUP BY c.name ORDER BY c.name",
     list(orders = mock_orders()),
-    "duckdb",
-    con = con,
-    strict = TRUE
+    data.frame(name = c("Ann", "Bo"), total = c(30, 5)),
+    source_dialect = "duckdb",
+    con = con
   )
-
-  expect_equal(out$name, c("Ann", "Bo"))
 })
 ```
 
-Here the database is a throwaway DuckDB file in memory; in your own tests it
-might be a Postgres container or a staging warehouse. When `con` is not
+Here the database is a throwaway DuckDB database in memory; in your own tests
+it might be a Postgres container or a staging warehouse. When `con` is not
 DuckDB, set `source_dialect` (and, if they differ, `target_dialect`) to what
-that engine speaks.
+that engine speaks. A database error comes back as a
+`querytest_execution_error` carrying the SQL that failed.
+
+```{r, include = FALSE}
+options(querytest.source_dialect = NULL)
+```

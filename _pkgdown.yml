@@ -6,7 +6,7 @@ template:
 
 navbar:
   structure:
-    left: [intro, reference, articles]
+    left: [intro, reference, articles, news]
     right: [search, github]
 
 reference:
@@ -15,26 +15,25 @@ reference:
   contents:
   - run_mocked
   - render_mocked
+- title: Test
+  desc: Assert on a query's rows inside testthat.
+  contents:
+  - expect_query_result
 - title: Inspect a rewrite
   desc: See what a rewrite matched, without running it.
   contents:
   - analyze
   - to_sql
   - translation_gaps
-- title: Testing
-  desc: Assert on a query's rows inside testthat.
-  contents:
-  - expect_query_result
-- title: Project defaults
-  contents:
-  - querytest_options
 - title: Errors and warnings
+  desc: The classed conditions querytest signals, for tryCatch() and testthat.
   contents:
   - querytest_error
   - querytest_warning
-- title: Python setup
-  desc: Install and find querytest's Python side.
+- title: Configure
+  desc: Project-wide defaults, and querytest's Python side.
   contents:
+  - querytest_options
   - install_querytest
   - querytest_available
 

@@ -1,0 +1,57 @@
+# querytest 0.0.0.9000
+
+Development version. User-visible changes since the proof of concept.
+
+## Types
+
+* A column's SQL type now comes from its R class wherever its values cannot
+  supply one. `Date`, `POSIXct`/`POSIXlt` and `bit64::integer64` columns, and
+  empty mocks, need no `schemas`. Only a column that is entirely a bare `NA`
+  still does; querytest lists every such column at once, as `table.column`.
+* `POSIXct` values are written into the SQL on the UTC clock, on every
+  machine, and round-trip as the same instant.
+* `schemas` accepts full type strings, such as `DECIMAL(18,2)`,
+  `VARCHAR(10)` and `INT[]`.
+* `integer64` mock columns are supported, as exact `BIGINT`s.
+* A double column containing `NaN` or `Inf` becomes `DOUBLE`.
+
+## Defaults and options
+
+* `strict` defaults to `TRUE`, unlike in Python querytest. A mock that
+  matches no table, or a `schemas` entry that matches no mock, is an error.
+  Pass `strict = FALSE`, or set `options(querytest.strict = FALSE)`, to allow
+  shared lists.
+* New options for project-wide defaults: `querytest.source_dialect`,
+  `querytest.strict`, `querytest.strict_translation` and `querytest.con`, a
+  factory for the default DuckDB connection. See `?querytest_options`.
+* Translation gaps produce one `querytest_translation_warning` per call,
+  listing every gap, by default. sqlglot's own translation warnings are now
+  translation gaps too. They no longer print to Python's stderr, and
+  `strict_translation = TRUE` makes them errors.
+
+## New functions and arguments
+
+* `expect_query_result()`, a testthat expectation that compares a query's
+  rows with the rows you expect.
+* `pretty = TRUE` on `render_mocked()`, `to_sql()` and `run_mocked()` lays the
+  rewritten SQL out one clause per line, for readable snapshots.
+
+## Errors and diagnostics
+
+* Database errors from `run_mocked()` are `querytest_execution_error`s. They
+  carry the rewritten SQL (`sql`), the driver's error (`parent`) and, where a
+  reliable one exists, a `hint`. Internal CTE names in the message are
+  translated back to your table names.
+* Dialect names are validated, with a suggestion for a near miss.
+  `?render_mocked` lists them.
+* An unused mock suggests the table name it was probably meant for, such as
+  `analytics.orders` for `orders`. `analyze()`'s printout shows unused
+  `schemas` entries and these suggestions.
+* SQL with more than one statement is a `querytest_multiple_statements_error`.
+
+## Installation
+
+* `install_querytest()` needs git, and says so if it is missing.
+* The first call in a session checks the version of the installed Python
+  package. If it is too old, querytest tells you to rerun
+  `install_querytest(force = TRUE)`; if it is newer than tested, it warns.
