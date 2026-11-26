@@ -1,0 +1,227 @@
+# A testthat expectation for query results (querytest-r#28). testthat and
+# waldo are in Suggests: whoever calls an expectation is already in testthat.
+
+#' Expect a query to return the given rows
+#'
+#' Runs `sql` against `mocks` with [run_mocked()] and compares the rows with
+#' `expected`. A testthat expectation: use it inside `test_that()`.
+#'
+#' @section Comparison:
+#' The comparison is about rows, not containers:
+#'
+#' * Tibbles, data.tables and data frames compare alike; row names are
+#'   ignored.
+#' * Integer and double compare by value, so `COUNT(*)`, which DuckDB returns
+#'   as a double, equals `2L`. Doubles compare with testthat's usual
+#'   tolerance.
+#' * Date-times compare as instants: a different time zone attribute alone
+#'   is not a difference. A `TIMESTAMP` comes back from DuckDB labelled UTC.
+#' * Column names and their order must match, and every other type
+#'   difference (Date against character, factor against character) counts.
+#' * Row order counts, because SQL only promises an order the query asks for
+#'   with `ORDER BY`. Pass `ignore_row_order = TRUE` to compare the rows as a
+#'   set. If the rows match apart from their order, the failure says so.
+#'
+#' On failure it prints the differences, then the rewritten SQL that ran,
+#' pretty-printed and cut to its first 30 lines.
+#'
+#' @section Snapshots:
+#' There is no snapshot expectation. To snapshot the rewritten SQL, use
+#' `testthat::expect_snapshot(cat(render_mocked(..., pretty = TRUE)))`:
+#' `pretty = TRUE` puts each clause and each mock row on lines of its own, so
+#' the snapshot diffs readably.
+#'
+#' @inheritParams run_mocked
+#' @param expected A data frame (or tibble) of the rows you expect.
+#' @param ... Other arguments to [run_mocked()], by name: `target_dialect`,
+#'   `schemas`, `strict_translation`, `select_cte`, `con`.
+#' @param strict As in [run_mocked()]: `TRUE` by default (or the
+#'   `querytest.strict` option), so a mock or `schemas` key that matches
+#'   nothing is an error rather than a test of the wrong table.
+#' @param ignore_row_order If `TRUE`, compare the rows in any order.
+#' @return The result rows, invisibly, so expectations can be chained.
+#' @family testing
+#' @export
+#' @examplesIf querytest_available() && requireNamespace("testthat", quietly = TRUE)
+#' testthat::test_that("revenue is summed by status", {
+#'   expect_query_result(
+#'     "SELECT status, SUM(amount) AS total FROM orders GROUP BY status",
+#'     list(orders = data.frame(
+#'       status = c("paid", "paid", "refunded"),
+#'       amount = c(10L, 15L, 7L)
+#'     )),
+#'     data.frame(status = c("paid", "refunded"), total = c(25, 7)),
+#'     source_dialect = "postgres",
+#'     ignore_row_order = TRUE
+#'   )
+#' })
+expect_query_result <- function(sql,
+                                mocks,
+                                expected,
+                                source_dialect = getOption("querytest.source_dialect"),
+                                ...,
+                                strict = getOption("querytest.strict", TRUE),
+                                ignore_row_order = FALSE) {
+  call <- sys.call()
+  check_expect_installed(call)
+  check_expected(expected, call)
+  check_flag(ignore_row_order, "ignore_row_order", call)
+  dots <- list(...)
+  if (length(dots) && (is.null(names(dots)) || any(names(dots) == ""))) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      paste0(
+        "Arguments in `...` are passed to `run_mocked()` and must be named, ",
+        "e.g. `schemas = list(...)` or `target_dialect = \"duckdb\"`."
+      ),
+      call = call
+    )
+  }
+
+  act <- run_mocked(sql, mocks, source_dialect, ..., strict = strict)
+
+  actual_rows <- comparable_rows(act)
+  expected_rows <- comparable_rows(expected)
+  if (ignore_row_order) {
+    actual_rows <- sort_rows(actual_rows)
+    expected_rows <- sort_rows(expected_rows)
+  }
+  diff <- compare_rows(actual_rows, expected_rows)
+  ok <- length(diff) == 0L
+
+  message <- if (ok) "" else {
+    reordered <- !ignore_row_order &&
+      length(compare_rows(sort_rows(actual_rows), sort_rows(expected_rows))) == 0L
+    rendered <- rendered_for_failure(sql, mocks, source_dialect, dots)
+    paste(
+      c(
+        "The query's rows differ from `expected`.",
+        if (reordered) {
+          paste0(
+            "They are the same rows in a different order. If the query should ",
+            "fix the order, add an `ORDER BY` to it; if the order does not ",
+            "matter, pass `ignore_row_order = TRUE`."
+          )
+        },
+        paste(diff, collapse = "\n\n"),
+        rendered
+      ),
+      collapse = "\n\n"
+    )
+  }
+  testthat::expect(ok, message)
+  invisible(act)
+}
+
+has_namespace <- function(pkg) requireNamespace(pkg, quietly = TRUE)
+
+check_expect_installed <- function(call = NULL) {
+  missing <- c("testthat", "waldo")[!vapply(c("testthat", "waldo"), has_namespace, logical(1))]
+  if (length(missing)) {
+    qt_abort(
+      "querytest_dependency_error",
+      paste0(
+        "`expect_query_result()` needs the ", quoted(missing),
+        " package", if (length(missing) > 1L) "s", ". Install ",
+        if (length(missing) > 1L) "them" else "it",
+        " with `install.packages(", deparse(missing), ")`."
+      ),
+      call = call,
+      packages = missing
+    )
+  }
+  invisible(TRUE)
+}
+
+check_expected <- function(expected, call = NULL) {
+  if (is.data.frame(expected)) {
+    return(invisible(expected))
+  }
+  hint <- if (is.character(expected) && length(expected) == 1L) {
+    paste0(
+      " `expected` comes third, after `mocks`: if \"", expected, "\" is the ",
+      "dialect, pass it as `source_dialect = \"", expected, "\"`, or set it ",
+      "once with `options(querytest.source_dialect = )`."
+    )
+  }
+  qt_abort(
+    "querytest_invalid_argument_error",
+    paste0(
+      "`expected` must be a data frame of the rows you expect, not ",
+      describe_obj(expected), ".", hint
+    ),
+    call = call,
+    argument = "expected"
+  )
+}
+
+# The container and its row names do not matter, nor a date-time's time zone
+# attribute: rows compare as values and date-times as instants.
+comparable_rows <- function(x) {
+  x <- as.data.frame(x, stringsAsFactors = FALSE, optional = TRUE)
+  class(x) <- "data.frame"
+  rownames(x) <- NULL
+  for (i in seq_along(x)) {
+    col <- x[[i]]
+    if (inherits(col, "POSIXlt")) {
+      col <- as.POSIXct(col)
+    }
+    if (inherits(col, "POSIXct")) {
+      attr(col, "tzone") <- "UTC"
+    }
+    x[[i]] <- col
+  }
+  x
+}
+
+sort_rows <- function(x) {
+  if (ncol(x) == 0L || nrow(x) < 2L) {
+    return(x)
+  }
+  out <- x[do.call(order, c(unname(as.list(x)), na.last = TRUE)), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+compare_rows <- function(actual, expected) {
+  waldo::compare(
+    actual, expected,
+    x_arg = "actual", y_arg = "expected",
+    tolerance = testthat::testthat_tolerance()
+  )
+}
+
+# The SQL that ran, for the failure message: as run_mocked() rendered it, but
+# pretty-printed and cut short.
+rendered_for_failure <- function(sql, mocks, source_dialect, dots, max_lines = 30L) {
+  target <- dots$target_dialect
+  if (is.null(target) && is.null(dots$con)) {
+    target <- "duckdb"
+  }
+  rendered <- tryCatch(
+    suppressWarnings(
+      render_mocked(
+        sql, mocks, source_dialect,
+        target_dialect = target, schemas = dots$schemas, strict = FALSE,
+        strict_translation = FALSE, select_cte = dots$select_cte, pretty = TRUE
+      ),
+      classes = "querytest_warning"
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(rendered)) {
+    return(NULL)
+  }
+  lines <- strsplit(rendered, "\n", fixed = TRUE)[[1L]]
+  more <- length(lines) - max_lines
+  paste(
+    c(
+      "The rewritten SQL that ran:",
+      utils::head(lines, max_lines),
+      if (more > 0L) {
+        paste0("... ", more, " more lines: see `render_mocked(..., pretty = TRUE)`.")
+      }
+    ),
+    collapse = "\n"
+  )
+}

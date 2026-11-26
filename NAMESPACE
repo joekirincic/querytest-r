@@ -3,6 +3,7 @@
 S3method(format,querytest_plan)
 S3method(print,querytest_plan)
 export(analyze)
+export(expect_query_result)
 export(install_querytest)
 export(querytest_available)
 export(render_mocked)

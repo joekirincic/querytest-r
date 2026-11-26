@@ -21,6 +21,13 @@ reference:
   - analyze
   - to_sql
   - translation_gaps
+- title: Testing
+  desc: Assert on a query's rows inside testthat.
+  contents:
+  - expect_query_result
+- title: Project defaults
+  contents:
+  - querytest_options
 - title: Errors and warnings
   contents:
   - querytest_error
