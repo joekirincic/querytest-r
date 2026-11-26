@@ -73,7 +73,7 @@ check_git <- function(call = NULL) {
       paste0(
         "`install_querytest()` installs the querytest Python package from ",
         "GitHub, which needs git, and git was not found on the PATH. ",
-        "Install git (https://git-scm.com/downloads), restart R, and rerun ",
+        "Install git (https://git-scm.com/downloads/), restart R, and rerun ",
         "`install_querytest()`."
       ),
       call = call

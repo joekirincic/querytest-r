@@ -31,7 +31,7 @@ querytest_envname <- function() {
 #' and [uv](https://docs.astral.sh/uv/) is on the `PATH`, `install_querytest()`
 #' asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
 #' and tells you how to get one. Installing from GitHub also needs
-#' [git](https://git-scm.com/downloads) on the `PATH`.
+#' [git](https://git-scm.com/downloads/) on the `PATH`.
 #'
 #' @section Versions:
 #' Each version of the R package is tested against one version of the Python

@@ -35,7 +35,7 @@ querytest requires Python 3.14.3 or later. If no such interpreter is found
 and \href{https://docs.astral.sh/uv/}{uv} is on the \code{PATH}, \code{install_querytest()}
 asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
 and tells you how to get one. Installing from GitHub also needs
-\href{https://git-scm.com/downloads}{git} on the \code{PATH}.
+\href{https://git-scm.com/downloads/}{git} on the \code{PATH}.
 }
 \section{Versions}{
 
