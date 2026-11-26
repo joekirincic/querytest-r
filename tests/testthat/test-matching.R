@@ -98,3 +98,56 @@ test_that("analyze() reports unused schemas and prints them", {
   clean <- analyze("SELECT * FROM orders", list(orders = data.frame(id = 1L)), "postgres")
   expect_equal(clean$unused_schemas, character())
 })
+
+test_that("every bare-NA column of a mocked table is reported in one error", {
+  needs <- data.frame(table = c("users", "users", "spare"), column = c("last_seen", "referrer", "x"))
+  m <- fake_match(c("users", "spare", "orders"), "orders", mocked = c("orders", "users"),
+                  unused_mocks = "spare")
+  schemas <- list(orders = c(id = "BIGINT"))
+  err <- expect_error(check_missing_schemas(needs, m, schemas), class = "querytest_missing_schema_error")
+  expect_s3_class(err, "querytest_error")
+  expect_equal(err$missing, data.frame(table = "users", column = c("last_seen", "referrer")))
+  msg <- conditionMessage(err)
+  expect_match(msg, "2 mock columns are entirely NA", fixed = TRUE)
+  expect_match(msg, "* users.last_seen\n  * users.referrer", fixed = TRUE)
+  expect_match(msg, "NA_character_", fixed = TRUE)
+  expect_match(
+    msg,
+    'orders = c(id = "BIGINT"),\n    users = c(last_seen = "<TYPE>", referrer = "<TYPE>")',
+    fixed = TRUE
+  )
+})
+
+test_that("missing entries merge into the user's matching schema key", {
+  needs <- data.frame(table = "users", column = "x")
+  m <- fake_match("users", "USERS", mocked = "users")
+  msg <- conditionMessage(tryCatch(
+    check_missing_schemas(needs, m, list(USERS = c(id = "INT"))),
+    error = identity
+  ))
+  expect_match(msg, "1 mock column is entirely NA, so its type", fixed = TRUE)
+  expect_match(msg, 'schemas = list(USERS = c(id = "INT", x = "<TYPE>"))', fixed = TRUE)
+})
+
+test_that("unused mocks and empty reports raise nothing", {
+  m <- fake_match("spare", mocked = character(), unused_mocks = "spare")
+  expect_silent(check_missing_schemas(data.frame(table = "spare", column = "x"), m, NULL))
+  expect_silent(check_missing_schemas(data.frame(table = character(), column = character()), m, NULL))
+})
+
+test_that("bare-NA columns are reported at once when rendering, never by analyze()", {
+  skip_if_no_querytest()
+  mocks <- list(
+    users = data.frame(id = 1L, last_seen = NA, referrer = NA),
+    orders = data.frame(id = 1L, note = NA),
+    spare = data.frame(x = NA)
+  )
+  sql <- "SELECT * FROM users JOIN orders USING (id)"
+  err <- expect_error(run_mocked(sql, mocks, "duckdb"), class = "querytest_missing_schema_error")
+  expect_equal(err$missing$column, c("last_seen", "referrer", "note"))
+  expect_s3_class(analyze(sql, mocks, "duckdb"), "querytest_plan")
+  out <- run_mocked(sql, mocks, "duckdb", schemas = list(
+    users = c(last_seen = "DATE", referrer = "TEXT"), orders = c(note = "TEXT")
+  ))
+  expect_equal(nrow(out), 1)
+})

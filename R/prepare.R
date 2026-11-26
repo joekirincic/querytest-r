@@ -22,6 +22,9 @@ prepare_inputs <- function(sql, mocks, source_dialect, schemas, call,
   encoded <- encode_inputs(
     mocks, schemas, matching$mock_keys, matching$schema_keys, call
   )
+  if (render) {
+    check_missing_schemas(encoded$needs_schema, matching, schemas, call)
+  }
   if (!is.null(encoded$schemas)) {
     encoded$schemas <- resolve_schema_types(
       encoded$schemas,

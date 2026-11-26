@@ -56,7 +56,9 @@ abort_from_python <- function(result, call = NULL) {
 #'
 #' * `querytest_missing_schema_error`: a column's type cannot be inferred:
 #'   an entirely-`NA` logical column (a bare `NA`) with no schema entry, or a
-#'   mock with no columns at all.
+#'   mock with no columns at all. Every such column of the mocked tables is
+#'   reported at once, and the `missing` field holds them as a data frame of
+#'   `table` and `column`.
 #' * `querytest_ambiguous_type_error`: a value cannot be written as a SQL
 #'   literal (`NaN`, `Inf`).
 #' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,

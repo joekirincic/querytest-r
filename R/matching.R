@@ -87,3 +87,63 @@ near_names <- function(x, candidates) {
   keep <- d <= max_d
   unique(candidates[keep][order(d[keep])])
 }
+
+# All the columns whose type nothing can supply (entirely-NA logical columns
+# with no schema entry, from encode_inputs()), reported at once, but only for
+# mocked tables: querytest-py never builds an unused mock's CTE, so its
+# columns never need a type (querytest-r#31).
+check_missing_schemas <- function(needs_schema, m, schemas, call = NULL) {
+  mocked <- m$mock_keys[needs_schema$table] %in% m$mocked
+  missing <- needs_schema[mocked, , drop = FALSE]
+  rownames(missing) <- NULL
+  if (nrow(missing) == 0L) {
+    return(invisible(NULL))
+  }
+  n <- nrow(missing)
+  qt_abort(
+    "querytest_missing_schema_error",
+    paste0(
+      n, if (n == 1L) " mock column is" else " mock columns are",
+      " entirely NA, so ", if (n == 1L) "its type" else "their type",
+      " cannot be inferred:\n",
+      paste0("  * ", missing$table, ".", missing$column, collapse = "\n"), "\n",
+      "Either type the NA (for example `NA_character_`, `NA_integer_`, ",
+      "`as.Date(NA)`),\nor add schema entries:\n",
+      schemas_snippet(missing, m, schemas)
+    ),
+    call = call,
+    missing = missing
+  )
+}
+
+# A `schemas = list(...)` that replaces the whole argument: the user's
+# entries, with the missing columns added under the key that already holds
+# that table's schema, or under the mock key.
+schemas_snippet <- function(missing, m, schemas) {
+  if (is.null(schemas)) {
+    schemas <- list()
+  }
+  schema_keys <- m$schema_keys
+  for (table in unique(missing$table)) {
+    cols <- missing$column[missing$table == table]
+    keys <- names(schema_keys)[schema_keys == m$mock_keys[[table]]]
+    key <- if (length(keys)) keys[[length(keys)]] else table
+    schemas[[key]] <- c(schemas[[key]], stats::setNames(rep("<TYPE>", length(cols)), cols))
+  }
+  entries <- vapply(names(schemas), function(key) {
+    s <- schemas[[key]]
+    paste0(
+      r_name(key), " = c(",
+      paste0(r_name(names(s)), " = \"", s, "\"", collapse = ", "), ")"
+    )
+  }, character(1))
+  if (length(entries) == 1L) {
+    paste0("  schemas = list(", entries, ")")
+  } else {
+    paste0("  schemas = list(\n", paste0("    ", entries, collapse = ",\n"), "\n  )")
+  }
+}
+
+r_name <- function(x) {
+  ifelse(make.names(x) == x, x, paste0("`", x, "`"))
+}
