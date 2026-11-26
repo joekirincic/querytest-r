@@ -18,8 +18,8 @@ an entirely-\code{NA} logical column (a bare \code{NA}) with no schema entry, or
 mock with no columns at all. Every such column of the mocked tables is
 reported at once, and the \code{missing} field holds them as a data frame of
 \code{table} and \code{column}.
-\item \code{querytest_ambiguous_type_error}: a value cannot be written as a SQL
-literal (\code{NaN}, \code{Inf}).
+\item \code{querytest_ambiguous_type_error}: a value cannot be written in SQL for
+the target: a \code{NaN} with a SQLite \code{target_dialect}.
 \item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree,
 or its column names are empty or duplicated.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key

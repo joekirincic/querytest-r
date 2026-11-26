@@ -85,8 +85,9 @@ rewrite matched without rendering it, see \code{\link[=analyze]{analyze()}}.
 
 One rule: \strong{a column's SQL type comes from its values.} Where there are
 no values to read it from (a zero-row mock, or a column that is entirely
-\code{NA}), or where the values have no literal form (dates and date-times),
-the type comes from the column's R class instead. An entry in \code{schemas}
+\code{NA}), or where a value has no literal form (dates, date-times, 64-bit
+integers, \code{NaN} and infinities), the type comes from the column's R class
+instead. An entry in \code{schemas}
 always wins over both.
 
 Columns with values become bare literals:
@@ -103,6 +104,7 @@ Columns typed from their class:\tabular{ll}{
    \code{Date} \tab \code{DATE} \cr
    \code{POSIXct}, \code{POSIXlt} \tab \code{TIMESTAMP} \cr
    \code{integer64} (bit64) \tab \code{BIGINT} \cr
+   double containing \code{NaN}, \code{Inf} or \code{-Inf} \tab \code{DOUBLE} \cr
    integer, zero rows or all \code{NA} \tab \code{INT} \cr
    double, zero rows or all \code{NA} \tab \code{DOUBLE} \cr
    character or factor, zero rows or all \code{NA} \tab \code{VARCHAR} \cr
@@ -119,8 +121,10 @@ logical column} (a bare \code{NA}), because its class is usually not what you
 meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
 \code{as.Date(NA)}, ...) or add a schema entry.
 
-\code{NaN} and \code{Inf} need a schema entry. Any other column class
-(list-columns, \code{difftime}, \code{hms}, ...) is rejected: convert it first.
+\code{NaN}, \code{Inf} and \code{-Inf} round-trip, with or without a schema entry,
+except that SQLite cannot store \code{NaN} (a \code{querytest_ambiguous_type_error}
+for a SQLite \code{target_dialect}). Any other column class (list-columns,
+\code{difftime}, \code{hms}, ...) is rejected: convert it first.
 }
 
 \section{64-bit integers}{

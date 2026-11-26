@@ -40,7 +40,7 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
     df <- mocks[[table]]
     keys <- names(schema_keys)[schema_keys == mock_keys[[table]]]
     declared <- unique(unlist(lapply(schemas[keys], names), use.names = FALSE))
-    payload[[table]] <- encode_mock(df, table, declared, call)
+    payload[[table]] <- encode_mock(df, table, call)
     if (nrow(df) == 0L) {
       for (key in keys) {
         check_zero_row_shape(df, schemas[[key]], table, call)
@@ -91,8 +91,9 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
 
 # The SQL type R supplies for a column with no schema entry, or NA when its
 # values type it. One rule: a column's type comes from its values; where there
-# are no values to read it from (zero rows, or entirely NA) or the value has
-# no literal form (dates, date-times), it comes from the R class. A bare `NA`
+# are no values to read it from (zero rows, or entirely NA) or a value has
+# no literal form (dates, date-times, integer64, NaN and +-Inf), it comes
+# from the R class. A bare `NA`
 # column is the exception: its class (logical) is usually not what was meant.
 infer_type <- function(x) {
   if (inherits(x, "integer64")) {
@@ -103,6 +104,10 @@ infer_type <- function(x) {
   }
   if (inherits(x, c("POSIXct", "POSIXlt"))) {
     return("TIMESTAMP")
+  }
+  # NaN and +-Inf have no literal form either (querytest-r#30).
+  if (is.double(x) && !is.object(x) && any(is.nan(x) | is.infinite(x))) {
+    return("DOUBLE")
   }
   if (length(x) > 0L && (!all(value_missing(x)) || is_bare_na(x))) {
     return(NA_character_)
@@ -196,14 +201,14 @@ validate_mocks <- function(mocks, call = NULL) {
   invisible(mocks)
 }
 
-encode_mock <- function(df, table, schema_cols, call = NULL) {
+encode_mock <- function(df, table, call = NULL) {
   cols <- lapply(names(df), function(col) {
-    encode_column(df[[col]], col, table, col %in% schema_cols, call)
+    encode_column(df[[col]], col, table, call)
   })
   unname(cols)
 }
 
-encode_column <- function(x, col, table, schemad, call = NULL) {
+encode_column <- function(x, col, table, call = NULL) {
   if (inherits(x, "POSIXlt")) {
     x <- as.POSIXct(x)
   }
@@ -225,18 +230,6 @@ encode_column <- function(x, col, table, schemad, call = NULL) {
              typeof(x) %in% c("logical", "integer", "double", "character")) {
     kind <- "plain"
     values <- x
-    if (is.double(x) && !schemad && any(is.nan(x) | is.infinite(x))) {
-      qt_abort(
-        "querytest_ambiguous_type_error",
-        paste0(
-          "Mock ", quoted(table), " column ", quoted(col),
-          " contains NaN or Inf, which cannot render as a SQL literal ",
-          "without a schema. Add a schema entry for this column, e.g. ",
-          "`schemas = list(", table, " = c(", col, " = \"DOUBLE\"))`."
-        ),
-        call = call
-      )
-    }
   } else {
     qt_abort(
       "querytest_unsupported_column_error",

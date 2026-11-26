@@ -16,8 +16,9 @@
 #' @section Mocks and types:
 #' One rule: **a column's SQL type comes from its values.** Where there are
 #' no values to read it from (a zero-row mock, or a column that is entirely
-#' `NA`), or where the values have no literal form (dates and date-times),
-#' the type comes from the column's R class instead. An entry in `schemas`
+#' `NA`), or where a value has no literal form (dates, date-times, 64-bit
+#' integers, `NaN` and infinities), the type comes from the column's R class
+#' instead. An entry in `schemas`
 #' always wins over both.
 #'
 #' Columns with values become bare literals:
@@ -35,6 +36,7 @@
 #' | `Date` | `DATE` |
 #' | `POSIXct`, `POSIXlt` | `TIMESTAMP` |
 #' | `integer64` (bit64) | `BIGINT` |
+#' | double containing `NaN`, `Inf` or `-Inf` | `DOUBLE` |
 #' | integer, zero rows or all `NA` | `INT` |
 #' | double, zero rows or all `NA` | `DOUBLE` |
 #' | character or factor, zero rows or all `NA` | `VARCHAR` |
@@ -49,8 +51,10 @@
 #' meant. Type the `NA` instead (`NA_integer_`, `NA_character_`,
 #' `as.Date(NA)`, ...) or add a schema entry.
 #'
-#' `NaN` and `Inf` need a schema entry. Any other column class
-#' (list-columns, `difftime`, `hms`, ...) is rejected: convert it first.
+#' `NaN`, `Inf` and `-Inf` round-trip, with or without a schema entry,
+#' except that SQLite cannot store `NaN` (a `querytest_ambiguous_type_error`
+#' for a SQLite `target_dialect`). Any other column class (list-columns,
+#' `difftime`, `hms`, ...) is rejected: convert it first.
 #'
 #' @section 64-bit integers:
 #' An `integer64` column (from the bit64 package) is sent exactly and typed

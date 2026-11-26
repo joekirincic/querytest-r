@@ -5,7 +5,7 @@ test_that("NA of every type becomes NULL, and NaN stays a value", {
   expect_equal(enc(c("a", NA))$values, list("a", NULL))
   expect_equal(enc(c(TRUE, NA))$values, list(TRUE, NULL))
   expect_equal(enc(c(1.5, NA))$values, list(1.5, NULL))
-  expect_equal(enc(c(NaN, NA), schemad = TRUE)$values, list(NaN, NULL))
+  expect_equal(enc(c(NaN, NA))$values, list(NaN, NULL))
 })
 
 test_that("integer and double are sent faithfully, never coerced", {
@@ -13,11 +13,12 @@ test_that("integer and double are sent faithfully, never coerced", {
   expect_type(enc(c(1L, 2L))$values[[1]], "integer")
 })
 
-test_that("NaN and Inf need a schema entry", {
-  expect_error(enc(c(1, NaN)), class = "querytest_ambiguous_type_error")
-  expect_error(enc(c(1, Inf)), class = "querytest_ambiguous_type_error")
-  expect_error(enc(-Inf), class = "querytest_error")
-  expect_equal(enc(c(Inf, -Inf), schemad = TRUE)$values, list(Inf, -Inf))
+test_that("NaN and Inf are sent as values and type their column as DOUBLE", {
+  expect_equal(enc(c(1.5, NaN, Inf, -Inf))$values, list(1.5, NaN, Inf, -Inf))
+  expect_equal(infer_type(c(1.5, NaN)), "DOUBLE")
+  expect_equal(infer_type(c(-Inf, NA)), "DOUBLE")
+  expect_equal(infer_type(NaN), "DOUBLE")
+  expect_equal(infer_type(c(1.5, NA)), NA_character_)
 })
 
 test_that("factors are sent as their labels", {
@@ -115,7 +116,6 @@ test_that("types come from the R class only where values cannot supply them", {
   expect_equal(infer_type(1.5), NA_character_)
   expect_equal(infer_type("a"), NA_character_)
   expect_equal(infer_type(TRUE), NA_character_)
-  expect_equal(infer_type(NaN), NA_character_)
   # A bare NA is the one case left to a schema entry.
   expect_equal(infer_type(c(NA, NA)), NA_character_)
   expect_true(is_bare_na(c(NA, NA)))

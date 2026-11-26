@@ -73,18 +73,6 @@ test_that("schema keys match mocks after normalization", {
   expect_equal(out$ty, "BIGINT")
 })
 
-test_that("the NaN guard sees a schema keyed by a differently-cased name", {
-  skip_if_no_querytest()
-  # With a schema the R guard stands aside, so the failure (if any) is
-  # querytest-py's, not the R guard's ambiguous-type error.
-  err <- tryCatch(
-    render_mocked("SELECT * FROM orders", list(orders = data.frame(x = NaN)), "postgres",
-                  schemas = list(Orders = c(x = "DOUBLE"))),
-    error = identity
-  )
-  expect_false(inherits(err, "querytest_ambiguous_type_error"))
-})
-
 test_that("analyze() reports unused schemas and prints them", {
   skip_if_no_querytest()
   plan <- analyze(

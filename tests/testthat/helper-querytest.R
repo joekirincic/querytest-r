@@ -15,6 +15,6 @@ skip_if_no_querytest <- function() {
 }
 
 # Encode one column the way a mock would be, for marshalling tests.
-enc <- function(x, schemad = FALSE) {
-  encode_column(x, "col", "tbl", schemad)
+enc <- function(x) {
+  encode_column(x, "col", "tbl")
 }

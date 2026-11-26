@@ -130,3 +130,24 @@ test_that("integer64 mock columns are exact BIGINTs end to end", {
   expect_equal(out$s, c("9007199254740993", "1", NA))
   expect_true(bit64::identical.integer64(out$id, ids))
 })
+
+test_that("NaN and Inf need no schema and round-trip (#30)", {
+  skip_if_no_querytest()
+  x <- c(1.5, NaN, Inf, -Inf)
+  out <- run_mocked(
+    "SELECT x, isnan(x) AS nan, typeof(x) AS ty FROM t",
+    list(t = data.frame(x = x)),
+    "duckdb"
+  )
+  expect_identical(out$x, x)
+  expect_equal(out$nan, c(FALSE, TRUE, FALSE, FALSE))
+  expect_equal(unique(out$ty), "DOUBLE")
+  s <- run_mocked("SELECT SUM(x) AS s FROM t", list(t = data.frame(x = c(1, Inf))), "postgres")
+  expect_equal(s$s, Inf)
+  s <- run_mocked("SELECT SUM(x) AS s FROM t", list(t = data.frame(x = c(1, NaN))), "postgres")
+  expect_true(is.nan(s$s))
+  # With a schema, as written.
+  out <- run_mocked("SELECT x FROM t", list(t = data.frame(x = x)), "postgres",
+                    schemas = list(t = c(x = "FLOAT")))
+  expect_identical(out$x, x)
+})

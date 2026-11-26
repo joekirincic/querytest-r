@@ -88,8 +88,8 @@ abort_from_python <- function(result, call = NULL) {
 #'   mock with no columns at all. Every such column of the mocked tables is
 #'   reported at once, and the `missing` field holds them as a data frame of
 #'   `table` and `column`.
-#' * `querytest_ambiguous_type_error`: a value cannot be written as a SQL
-#'   literal (`NaN`, `Inf`).
+#' * `querytest_ambiguous_type_error`: a value cannot be written in SQL for
+#'   the target: a `NaN` with a SQLite `target_dialect`.
 #' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,
 #'   or its column names are empty or duplicated.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
