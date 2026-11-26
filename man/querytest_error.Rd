@@ -36,6 +36,10 @@ data frames.
 cannot send to SQL, such as a list-column or \code{integer64}.
 \item \code{querytest_invalid_schemas_error}: \code{schemas} is malformed or names an
 unknown type.
+\item \code{querytest_unused_schema_error}: with \code{strict = TRUE}, a \code{schemas} key
+matched no mock (usually a typo). Its \code{unused} field holds the keys.
+Without \code{strict}, schemas for tables you did not mock are allowed, so a
+shared schema list can be passed whole.
 \item \code{querytest_invalid_argument_error}: another argument is invalid: of the
 wrong type, an unknown dialect name, or a \code{con} that is not a live DBI
 connection. Dialect and \code{con} errors name the argument in an \code{argument}

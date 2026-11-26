@@ -65,7 +65,9 @@
 #'   `list(orders = c(placed = "DATE", total = "DECIMAL"))`. Type names are
 #'   case-insensitive.
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
-#'   mock key matched no table in the query (usually a typo).
+#'   mock key matched no table in the query, and a
+#'   `querytest_unused_schema_error` when a `schemas` key matched no mock
+#'   (both usually typos).
 #' @param strict_translation If `TRUE`, signal a
 #'   `querytest_unfaithful_translation_error` when translating to
 #'   `target_dialect` leaves a construct that may not keep its meaning.
@@ -213,8 +215,9 @@ run_mocked <- function(sql,
 #'
 #' @inheritParams render_mocked
 #' @return A `querytest_plan`: a list with character vectors `mocked`,
-#'   `passthrough`, `unused_mocks` (all sorted normalized names) and
-#'   `cte_names` (in declaration order), plus the `inputs` it was built from.
+#'   `passthrough`, `unused_mocks`, `unused_schemas` (`schemas` keys that
+#'   matched no mock; all sorted normalized names) and `cte_names` (in
+#'   declaration order), plus the `inputs` it was built from.
 #'   It holds no Python objects, so it can be saved and reloaded. Use
 #'   [to_sql()] and [translation_gaps()] on it.
 #' @family querytest API
@@ -239,6 +242,7 @@ analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
       passthrough = chr(v$passthrough),
       unused_mocks = chr(v$unused_mocks),
       cte_names = chr(v$cte_names),
+      unused_schemas = unused_schema_keys(inputs$matching),
       inputs = list(
         sql = inputs$sql,
         mocks = mocks,
@@ -315,6 +319,21 @@ format.querytest_plan <- function(x, ...) {
   } else {
     "  unused mocks: (none)"
   }
+  if (length(x$unused_schemas)) {
+    keys <- names(x$inputs$mocks)
+    near <- schema_key_suggestions(list(
+      mock_keys = stats::setNames(keys, keys),
+      schema_keys = stats::setNames(x$unused_schemas, x$unused_schemas)
+    ))
+    unused <- c(
+      unused,
+      paste0("! unused schemas: ", show(x$unused_schemas)),
+      "  These `schemas` keys matched no mock, so they do nothing.",
+      paste0("  ", describe_suggestions(x$unused_schemas, near))[
+        lengths(near[x$unused_schemas]) > 0L
+      ]
+    )
+  }
   c(
     header,
     unused,
@@ -338,7 +357,10 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
   check_flag(strict_translation, "strict_translation", call)
   check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
   check_string(select_cte, "select_cte", call, null_ok = TRUE)
-  inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
+  inputs <- prepare_inputs(
+    sql, mocks, source_dialect, schemas, call,
+    strict = strict, render = TRUE
+  )
   check_dialects(source_dialect, target_dialect, call)
   out <- bridge_call(
     "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
@@ -346,26 +368,6 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
     call = call
   )
   list(sql = out$sql, passthrough = chr(out$passthrough))
-}
-
-prepare_inputs <- function(sql, mocks, source_dialect, schemas, call) {
-  sql <- check_sql(sql, call)
-  check_string(source_dialect, "source_dialect", call)
-  encoded <- encode_inputs(mocks, schemas, call)
-  check_dialects(source_dialect, call = call)
-  if (!is.null(encoded$schemas)) {
-    encoded$schemas <- resolve_schema_types(
-      encoded$schemas,
-      resolve_type_names(encoded$schemas, source_dialect, call),
-      sqlglot_type_names(call),
-      call
-    )
-  }
-  list(
-    sql = sql,
-    mocks = encoded$mocks,
-    schemas = schemas_payload(encoded$schemas)
-  )
 }
 
 check_sql <- function(sql, call) {

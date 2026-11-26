@@ -98,7 +98,7 @@ test_that("a zero-row mock's schema must name exactly its columns", {
 
 test_that("encode_inputs reorders a zero-row schema and leaves others alone", {
   mocks <- list(e = data.frame(id = integer(), n = character()), f = data.frame(a = 1L))
-  out <- encode_inputs(mocks, list(e = c(n = "text", id = "int")))
+  out <- encode_inputs(mocks, normalize_schemas(list(e = c(n = "text", id = "int"))))
   expect_equal(out$schemas$e, c(id = "INT", n = "TEXT"))
   expect_length(out$mocks$e[[1]]$values, 0)
   expect_equal(out$mocks$f[[1]]$values, list(1L))

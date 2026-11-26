@@ -10,19 +10,31 @@
 # `kind` is "plain" (sent as-is), "date" or "datetime" (sent as ISO strings and
 # decoded by inst/python/querytest_bridge.py). NA is sent as NULL -> None.
 
-encode_inputs <- function(mocks, schemas, call = NULL) {
-  validate_mocks(mocks, call)
-  schemas <- normalize_schemas(schemas, call)
+# `mock_keys` and `schema_keys` are the normalized keys from the pre-render
+# analysis (named by the keys as written), so a schema keyed `Orders` applies
+# to a mock keyed `orders` exactly when querytest-py would apply it. Without
+# them, keys are compared as written.
+encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
+                          call = NULL) {
+  if (is.null(mock_keys)) {
+    mock_keys <- stats::setNames(names(mocks), names(mocks))
+  }
+  if (is.null(schema_keys)) {
+    schema_keys <- stats::setNames(names(schemas), names(schemas))
+  }
 
   payload <- vector("list", length(mocks))
   names(payload) <- names(mocks)
   for (table in names(mocks)) {
     df <- mocks[[table]]
-    table_schema <- schemas[[table]]
-    if (nrow(df) == 0L && !is.null(table_schema)) {
-      schemas[[table]] <- check_zero_row_shape(df, table_schema, table, call)
+    keys <- names(schema_keys)[schema_keys == mock_keys[[table]]]
+    declared <- unique(unlist(lapply(schemas[keys], names), use.names = FALSE))
+    payload[[table]] <- encode_mock(df, table, declared, call)
+    if (nrow(df) == 0L) {
+      for (key in keys) {
+        schemas[[key]] <- check_zero_row_shape(df, schemas[[key]], table, call)
+      }
     }
-    payload[[table]] <- encode_mock(df, table, names(table_schema), call)
   }
 
   # `schemas` is returned normalized (uppercase types, zero-row mocks reordered)

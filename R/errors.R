@@ -76,6 +76,10 @@ abort_from_python <- function(result, call = NULL) {
 #'   cannot send to SQL, such as a list-column or `integer64`.
 #' * `querytest_invalid_schemas_error`: `schemas` is malformed or names an
 #'   unknown type.
+#' * `querytest_unused_schema_error`: with `strict = TRUE`, a `schemas` key
+#'   matched no mock (usually a typo). Its `unused` field holds the keys.
+#'   Without `strict`, schemas for tables you did not mock are allowed, so a
+#'   shared schema list can be passed whole.
 #' * `querytest_invalid_argument_error`: another argument is invalid: of the
 #'   wrong type, an unknown dialect name, or a `con` that is not a live DBI
 #'   connection. Dialect and `con` errors name the argument in an `argument`

@@ -159,3 +159,45 @@ def dialects() -> list[str]:
     from sqlglot.dialects.dialect import Dialect
 
     return sorted(name for name in Dialect.classes if name)
+
+
+def _key_for(name, dialect):
+    """A mock key that normalizes to the normalized table name `name`: `name`
+    itself when it round-trips, otherwise every part quoted (so a quoted,
+    case-sensitive table such as "Orders" gets the key '"Orders"')."""
+    from querytest.matching import normalize_key
+
+    try:
+        if normalize_key(name, dialect) == name:
+            return name
+    except Exception:
+        pass
+    return ".".join(
+        _exp.to_identifier(part, quoted=True).sql(dialect=dialect)
+        for part in name.split(".")
+    )
+
+
+def _match_tables(sql, mock_keys, schema_keys, dialect):
+    from querytest.matching import normalize_key
+
+    mock_keys = _as_list(mock_keys) if mock_keys else []
+    schema_keys = _as_list(schema_keys) if schema_keys else []
+    plan = _qt.analyze(sql, {k: [] for k in mock_keys}, dialect)
+    passthrough = sorted(plan.passthrough)
+    return {
+        "mock_keys": [normalize_key(k, dialect) for k in mock_keys],
+        "schema_keys": [normalize_key(k, dialect) for k in schema_keys],
+        "mocked": sorted(plan.mocked),
+        "passthrough": passthrough,
+        "unused_mocks": sorted(plan.unused_mocks),
+        "passthrough_keys": {p: _key_for(p, dialect) for p in passthrough},
+    }
+
+
+def match_tables(sql, mock_keys, schema_keys, dialect):
+    """The pre-render analysis R uses to check its inputs (querytest-r#31,
+    #32, #35): normalized mock and schema keys, which tables were mocked or
+    passed through, and a writable mock key for each passthrough table. Only
+    the keys cross: the rows are not needed to match tables."""
+    return _call(_match_tables, sql, mock_keys, schema_keys, dialect)

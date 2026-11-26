@@ -27,8 +27,9 @@ case-insensitive.}
 }
 \value{
 A \code{querytest_plan}: a list with character vectors \code{mocked},
-\code{passthrough}, \code{unused_mocks} (all sorted normalized names) and
-\code{cte_names} (in declaration order), plus the \code{inputs} it was built from.
+\code{passthrough}, \code{unused_mocks}, \code{unused_schemas} (\code{schemas} keys that
+matched no mock; all sorted normalized names) and \code{cte_names} (in
+declaration order), plus the \code{inputs} it was built from.
 It holds no Python objects, so it can be saved and reloaded. Use
 \code{\link[=to_sql]{to_sql()}} and \code{\link[=translation_gaps]{translation_gaps()}} on it.
 }

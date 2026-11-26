@@ -38,7 +38,9 @@ character vector of sqlglot type names, e.g.
 case-insensitive.}
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
-mock key matched no table in the query (usually a typo).}
+mock key matched no table in the query, and a
+\code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
+(both usually typos).}
 
 \item{strict_translation}{If \code{TRUE}, signal a
 \code{querytest_unfaithful_translation_error} when translating to
