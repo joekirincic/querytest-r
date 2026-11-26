@@ -20,10 +20,14 @@ render_mocked(
 \item{sql}{The query under test, as a character vector. A vector longer
 than one is joined with newlines, so \code{readLines("query.sql")} works.}
 
-\item{mocks}{A named list of data frames. Each name is a table name in
-\code{sql}, matched after the dialect's identifier normalization (so
-\code{"Orders"} matches \code{orders} in Postgres); each data frame holds that
-table's mock rows. Tibbles and data.tables work too.}
+\item{mocks}{A named list of data frames, one per table to mock, each
+holding that table's mock rows (tibbles and data.tables work too). Each
+name is matched to the query's tables after the dialect's identifier
+normalization, so in Postgres the name \code{"orders"} matches an unquoted
+\code{Orders} or \code{orders} in \code{sql}. A schema-qualified table needs its
+qualified name (\code{"analytics.orders"}), and a quoted identifier needs its
+quotes in the name (\code{'"Orders"'} for \verb{FROM "Orders"}). A name that
+matches nothing suggests the one that would have.}
 
 \item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
 \code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the

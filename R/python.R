@@ -24,7 +24,7 @@ querytest_envname <- function() {
 #' Install the querytest Python package
 #'
 #' Creates a Python virtual environment and installs the querytest Python
-#' package into it, from GitHub at a pinned tag. Run this once per machine; the
+#' package into it, from GitHub at a pinned commit. Run this once per machine; the
 #' R package finds the environment by name in later sessions.
 #'
 #' querytest requires Python 3.14.3 or later. If no such interpreter is found

@@ -106,10 +106,14 @@
 #'
 #' @param sql The query under test, as a character vector. A vector longer
 #'   than one is joined with newlines, so `readLines("query.sql")` works.
-#' @param mocks A named list of data frames. Each name is a table name in
-#'   `sql`, matched after the dialect's identifier normalization (so
-#'   `"Orders"` matches `orders` in Postgres); each data frame holds that
-#'   table's mock rows. Tibbles and data.tables work too.
+#' @param mocks A named list of data frames, one per table to mock, each
+#'   holding that table's mock rows (tibbles and data.tables work too). Each
+#'   name is matched to the query's tables after the dialect's identifier
+#'   normalization, so in Postgres the name `"orders"` matches an unquoted
+#'   `Orders` or `orders` in `sql`. A schema-qualified table needs its
+#'   qualified name (`"analytics.orders"`), and a quoted identifier needs its
+#'   quotes in the name (`'"Orders"'` for `FROM "Orders"`). A name that
+#'   matches nothing suggests the one that would have.
 #' @param source_dialect The sqlglot dialect `sql` is written in, such as
 #'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`. See the
 #'   Dialects section for every valid name. Defaults to the
@@ -387,10 +391,10 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL,
 #' and what a `querytest_translation_warning` lists otherwise.
 #'
 #' They are querytest's own gaps (an integer division whose operands cannot
-#' be proven integer) and, unlike in Python querytest for now, every warning
-#' sqlglot gives while rendering, such as "EXTRACT from TIMESTAMPTZ /
-#' TIMESTAMPLTZ may produce different results due to timezone handling
-#' differences".
+#' be proven integer) and every warning sqlglot gives while translating, such
+#' as "EXTRACT from TIMESTAMPTZ / TIMESTAMPLTZ may produce different results
+#' due to timezone handling differences", on mocked columns as on passthrough
+#' ones. Rendering in the source dialect itself has none.
 #'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @inheritParams render_mocked

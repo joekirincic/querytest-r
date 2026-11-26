@@ -23,10 +23,10 @@ and what a \code{querytest_translation_warning} lists otherwise.
 }
 \details{
 They are querytest's own gaps (an integer division whose operands cannot
-be proven integer) and, unlike in Python querytest for now, every warning
-sqlglot gives while rendering, such as "EXTRACT from TIMESTAMPTZ /
-TIMESTAMPLTZ may produce different results due to timezone handling
-differences".
+be proven integer) and every warning sqlglot gives while translating, such
+as "EXTRACT from TIMESTAMPTZ / TIMESTAMPLTZ may produce different results
+due to timezone handling differences", on mocked columns as on passthrough
+ones. Rendering in the source dialect itself has none.
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}
