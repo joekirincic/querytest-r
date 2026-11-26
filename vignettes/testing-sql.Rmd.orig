@@ -159,7 +159,11 @@ your mock rows prove both columns are integers:
 
 ```{r}
 test_that("average order value uses integer division, as in Postgres", {
-  orders <- mock_orders(customer_id = c(1L, 1L, 1L, 2L), amount = c(10L, 10L, 11L, 5L))
+  orders <- mock_orders(
+    customer_id = c(1L, 1L, 1L, 2L),
+    amount = c(10L, 10L, 11L, 5L),
+    status = "paid"
+  )
   expect_query_result(
     sql,
     list(orders = orders),

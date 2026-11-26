@@ -7,6 +7,9 @@ side to knit. Edit README.Rmd, then run devtools::build_readme(). -->
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# test_that() celebrates a passing test with a random emoji; fix the seed so
+# rebuilding the README does not churn it.
+set.seed(2024)
 ```
 
 # querytest
