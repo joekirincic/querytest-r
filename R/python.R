@@ -167,12 +167,15 @@ bridge <- function(call = NULL) {
 }
 
 # The single choke point: every Python call goes through here, so every
-# Python failure becomes a classed R condition and no Python object escapes.
-bridge_call <- function(fn, ..., call = NULL) {
+# Python failure becomes a classed R condition, every sqlglot warning a
+# classed R warning, and no Python object escapes. `dialect` names the
+# dialect being rendered, for the warning message.
+bridge_call <- function(fn, ..., call = NULL, dialect = NULL) {
   result <- bridge(call)[[fn]](...)
   if (!isTRUE(result$ok)) {
     abort_from_python(result, call = call)
   }
+  signal_translation_warnings(chr(result$warnings), dialect, call)
   result$value
 }
 

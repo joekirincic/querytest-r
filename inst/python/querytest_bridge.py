@@ -6,12 +6,15 @@ schema type names into ``SqlglotType`` members, and (3) catch every exception
 so it crosses back to R as plain data rather than a Python object.
 
 Every public function returns ``{"ok": True, "value": ...}`` or
-``{"ok": False, "error_class": ..., "message": ..., "traceback": ...}``.
+``{"ok": False, "error_class": ..., "message": ..., "traceback": ...}``, and
+either one carries ``"warnings"``: the distinct messages sqlglot logged during
+the call, in order.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
+import logging as _logging
 import re as _re
 import traceback as _tb
 from importlib import metadata as _metadata
@@ -64,7 +67,36 @@ def _schemas(payload: Any) -> dict[str, dict[str, SqlglotType]] | None:
     }
 
 
+class _Collect(_logging.Handler):
+    """Collects sqlglot's log records (its "unsupported" translation warnings)
+    so they cross to R as data instead of going to Python's stderr, where R
+    can neither see, test nor suppress them (querytest-r#37)."""
+
+    def __init__(self) -> None:
+        super().__init__(level=_logging.WARNING)
+        self.messages: list[str] = []
+
+    def emit(self, record: _logging.LogRecord) -> None:
+        msg = record.getMessage()
+        if msg not in self.messages:  # sqlglot may render, and warn, twice
+            self.messages.append(msg)
+
+
 def _call(fn, *args, **kwargs) -> dict[str, Any]:
+    # A handler on the "sqlglot" logger also stops logging's last-resort
+    # handler from printing the same records to stderr.
+    collect = _Collect()
+    logger = _logging.getLogger("sqlglot")
+    logger.addHandler(collect)
+    try:
+        result = _call_inner(fn, *args, **kwargs)
+    finally:
+        logger.removeHandler(collect)
+    result["warnings"] = collect.messages
+    return result
+
+
+def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
     try:
         return {"ok": True, "value": fn(*args, **kwargs)}
     except QuerytestError as e:

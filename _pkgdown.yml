@@ -21,9 +21,10 @@ reference:
   - analyze
   - to_sql
   - translation_gaps
-- title: Errors
+- title: Errors and warnings
   contents:
   - querytest_error
+  - querytest_warning
 - title: Python setup
   desc: Install and find querytest's Python side.
   contents:

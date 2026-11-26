@@ -299,7 +299,7 @@ analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
   inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
   v <- bridge_call(
     "analyze", inputs$sql, inputs$mocks, source_dialect, inputs$schemas,
-    call = call
+    call = call, dialect = source_dialect
   )
   structure(
     list(
@@ -369,7 +369,8 @@ translation_gaps <- function(plan, target_dialect = NULL) {
   chr(bridge_call(
     "translation_gaps", inputs$sql, inputs$mocks, i$source_dialect,
     inputs$schemas, target_dialect,
-    call = call
+    call = call,
+    dialect = if (is.null(target_dialect)) i$source_dialect else target_dialect
   ))
 }
 
@@ -432,7 +433,8 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
   out <- bridge_call(
     "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
     inputs$schemas, strict, strict_translation, select_cte,
-    call = call
+    call = call,
+    dialect = if (is.null(target_dialect)) source_dialect else target_dialect
   )
   list(sql = out$sql, passthrough = chr(out$passthrough), matching = inputs$matching)
 }

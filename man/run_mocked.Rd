@@ -109,6 +109,7 @@ run_mocked(
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{querytest_error}},
+\code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}}
 }
 \concept{querytest API}
