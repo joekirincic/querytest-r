@@ -9,6 +9,8 @@
 the <- new.env(parent = emptyenv())
 
 querytest_py_repo <- "https://github.com/joekirincic/querytest-py"
+# The querytest-py version install_querytest() installs. The supported range
+# is derived from it (R/version.R): bump this one line to move both.
 querytest_py_ref <- "v0.1.0"
 querytest_python_floor <- ">=3.14.3"
 
@@ -25,7 +27,17 @@ querytest_envname <- function() {
 #' querytest requires Python 3.14.3 or later. If no such interpreter is found
 #' and [uv](https://docs.astral.sh/uv/) is on the `PATH`, `install_querytest()`
 #' asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
-#' and tells you how to get one.
+#' and tells you how to get one. Installing from GitHub also needs
+#' [git](https://git-scm.com/downloads) on the `PATH`.
+#'
+#' @section Versions:
+#' Each version of the R package is tested against one version of the Python
+#' package, the default `ref`, and supports it up to the next minor release:
+#' for `ref = "v0.1.0"`, versions 0.1.0 up to (not including) 0.2.0. The
+#' first call that needs Python checks the installed version. An older one is
+#' a `querytest_python_version_error`; a newer one, a
+#' `querytest_python_version_warning`. Either way, `force = TRUE` installs
+#' the tested version.
 #'
 #' @param envname Name of the virtual environment, created under
 #'   [reticulate::virtualenv_root()]. If you change it, also set
@@ -44,14 +56,17 @@ install_querytest <- function(envname = querytest_envname(),
                               ref = querytest_py_ref,
                               python_version = querytest_python_floor,
                               force = FALSE) {
-  if (reticulate::virtualenv_exists(envname)) {
-    if (!isTRUE(force)) {
-      message(
-        "Virtual environment '", envname, "' already exists. ",
-        "Use `force = TRUE` to recreate it."
-      )
-      return(invisible(reticulate::virtualenv_python(envname)))
-    }
+  exists <- reticulate::virtualenv_exists(envname)
+  if (exists && !isTRUE(force)) {
+    message(
+      "Virtual environment '", envname, "' already exists. ",
+      "Use `force = TRUE` to recreate it."
+    )
+    return(invisible(reticulate::virtualenv_python(envname)))
+  }
+  # Checked before an existing environment is removed (querytest-r#11).
+  check_git()
+  if (exists) {
     reticulate::virtualenv_remove(envname, confirm = FALSE)
   }
 
@@ -158,6 +173,7 @@ bridge <- function(call = NULL) {
       call = call
     )
   }
+  check_querytest_version(installed_querytest_version(), call = call)
   the$bridge <- reticulate::import_from_path(
     "querytest_bridge",
     path = system.file("python", package = "querytest"),
@@ -167,15 +183,13 @@ bridge <- function(call = NULL) {
 }
 
 # The single choke point: every Python call goes through here, so every
-# Python failure becomes a classed R condition, every sqlglot warning a
-# classed R warning, and no Python object escapes. `dialect` names the
-# dialect being rendered, for the warning message.
-bridge_call <- function(fn, ..., call = NULL, dialect = NULL) {
+# Python failure becomes a classed R condition and no Python object escapes.
+# sqlglot's warnings arrive inside the value, as Translation gaps (#37).
+bridge_call <- function(fn, ..., call = NULL) {
   result <- bridge(call)[[fn]](...)
   if (!isTRUE(result$ok)) {
     abort_from_python(result, call = call)
   }
-  signal_translation_warnings(chr(result$warnings), dialect, call)
   result$value
 }
 

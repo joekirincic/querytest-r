@@ -34,8 +34,20 @@ R package finds the environment by name in later sessions.
 querytest requires Python 3.14.3 or later. If no such interpreter is found
 and \href{https://docs.astral.sh/uv/}{uv} is on the \code{PATH}, \code{install_querytest()}
 asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
-and tells you how to get one.
+and tells you how to get one. Installing from GitHub also needs
+\href{https://git-scm.com/downloads}{git} on the \code{PATH}.
 }
+\section{Versions}{
+
+Each version of the R package is tested against one version of the Python
+package, the default \code{ref}, and supports it up to the next minor release:
+for \code{ref = "v0.1.0"}, versions 0.1.0 up to (not including) 0.2.0. The
+first call that needs Python checks the installed version. An older one is
+a \code{querytest_python_version_error}; a newer one, a
+\code{querytest_python_version_warning}. Either way, \code{force = TRUE} installs
+the tested version.
+}
+
 \examples{
 \dontrun{
 install_querytest()
