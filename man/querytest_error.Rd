@@ -23,7 +23,8 @@ literal (\code{NaN}, \code{Inf}).
 \item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree,
 or its column names are empty or duplicated.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key
-matched no table.
+matched no table (an \emph{unused mock}). The message suggests the table it
+was probably meant for, such as \code{analytics.orders} for \code{orders}.
 \item \code{querytest_unknown_cte_error}: \code{select_cte} names no top-level CTE.
 \item \code{querytest_unfaithful_translation_error}: with
 \code{strict_translation = TRUE}, a construct may not keep its meaning in

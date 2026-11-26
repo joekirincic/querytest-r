@@ -16,6 +16,7 @@ prepare_inputs <- function(sql, mocks, source_dialect, schemas, call,
 
   matching <- match_tables(sql, mocks, schemas, source_dialect, call)
   if (isTRUE(strict)) {
+    check_unused_mocks(matching, call)
     check_unused_schemas(matching, call)
   }
 

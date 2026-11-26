@@ -151,3 +151,68 @@ test_that("bare-NA columns are reported at once when rendering, never by analyze
   ))
   expect_equal(nrow(out), 1)
 })
+
+test_that("an unused mock suggests the passthrough table it was probably meant for", {
+  m <- fake_match(
+    passthrough = c("Orders", "analytics.orders", "customers", "raw.events", "staging.events"),
+    unused_mocks = c("orders", "custmers", "events", "abc", "zzz"),
+    passthrough_keys = c(Orders = '"Orders"', analytics.orders = "analytics.orders",
+                         customers = "customers", raw.events = "raw.events",
+                         staging.events = "staging.events")
+  )
+  s <- mock_suggestions(m)
+  # (i) same last name part wins over (ii) a case-only match.
+  expect_equal(s$orders, "analytics.orders")
+  # (iii) a typo.
+  expect_equal(s$custmers, "customers")
+  expect_equal(mock_suggestions(fake_match(passthrough = "raw.orders", unused_mocks = "ordrs")),
+               list(ordrs = "raw.orders"))
+  # Every candidate in the winning tier.
+  expect_equal(s$events, c("raw.events", "staging.events"))
+  expect_null(s$abc)
+  expect_null(s$zzz)
+})
+
+test_that("a case-only match suggests the quoted key that matches it", {
+  m <- fake_match(passthrough = "Orders", unused_mocks = "orders",
+                  passthrough_keys = c(Orders = '"Orders"'))
+  expect_equal(mock_suggestions(m), list(orders = '"Orders"'))
+  expect_equal(
+    describe_mock_suggestions(mock_suggestions(m)),
+    'mock `orders` matched no table; did you mean `"Orders"`?'
+  )
+  expect_length(mock_suggestions(fake_match(passthrough = "x")), 0)
+})
+
+test_that("strict raises querytest_unmocked_table_error with the suggestion", {
+  m <- fake_match(passthrough = "analytics.orders", unused_mocks = "orders")
+  err <- expect_error(check_unused_mocks(m), class = "querytest_unmocked_table_error")
+  expect_equal(err$python_class, "UnmockedTableError")
+  expect_equal(err$unused, "orders")
+  expect_match(conditionMessage(err), "strict mode: mock keys that matched no table: orders", fixed = TRUE)
+  expect_match(conditionMessage(err), "did you mean `analytics.orders`?", fixed = TRUE)
+  expect_match(conditionMessage(err), "strict = FALSE", fixed = TRUE)
+  expect_silent(check_unused_mocks(fake_match(mocked = "a")))
+})
+
+test_that("suggestions appear in analyze(), strict and the passthrough error", {
+  skip_if_no_querytest()
+  orders <- data.frame(id = 1:2)
+  q <- "SELECT COUNT(*) AS n FROM analytics.orders"
+  plan <- analyze(q, list(orders = orders), "postgres")
+  expect_equal(plan$suggestions, list(orders = "analytics.orders"))
+  expect_output(print(plan), "mock `orders` matched no table; did you mean `analytics.orders`?", fixed = TRUE)
+  expect_error(
+    render_mocked(q, list(orders = orders), "postgres", strict = TRUE),
+    "did you mean `analytics.orders`", class = "querytest_unmocked_table_error"
+  )
+  err <- expect_error(run_mocked(q, list(orders = orders), "postgres"),
+                      class = "querytest_passthrough_error")
+  expect_match(conditionMessage(err), "did you mean `analytics.orders`?", fixed = TRUE)
+
+  quoted <- analyze('SELECT * FROM "Orders"', list(orders = orders), "postgres")
+  expect_equal(quoted$suggestions, list(orders = '"Orders"'))
+  out <- run_mocked('SELECT COUNT(*) AS n FROM "Orders"', list(`"Orders"` = orders), "postgres")
+  expect_equal(as.integer(out$n), 2L)
+  expect_length(analyze(q, list(analytics.orders = orders), "postgres")$suggestions, 0)
+})

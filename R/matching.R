@@ -147,3 +147,69 @@ schemas_snippet <- function(missing, m, schemas) {
 r_name <- function(x) {
   ifelse(make.names(x) == x, x, paste0("`", x, "`"))
 }
+
+# For each unused mock, the passthrough tables it was probably meant for
+# (querytest-r#35), as keys that would match them. Tried in order, and the
+# first tier with a hit wins: (i) the same last name part (`orders` for
+# `analytics.orders`); (ii) the same, ignoring case (`orders` for a quoted
+# `"Orders"`); (iii) a near miss in the last name part, by edit distance
+# (`ordres` for `orders`, or `ordrs` for `raw.orders`).
+# Suggestions only: nothing is ever matched automatically. Unused mocks with
+# no suggestion are left out.
+mock_suggestions <- function(m) {
+  last <- function(x) sub("^.*\\.", "", x)
+  p <- m$passthrough
+  out <- lapply(m$unused_mocks, function(u) {
+    tiers <- list(
+      p[last(p) == last(u)],
+      p[tolower(last(p)) == tolower(last(u))],
+      p[last(p) %in% near_names(last(u), unique(last(p)))]
+    )
+    hit <- Find(function(t) length(t) > 0L, tiers)
+    if (is.null(hit)) {
+      return(character())
+    }
+    keys <- m$passthrough_keys[hit]
+    unname(ifelse(is.na(keys), hit, keys))
+  })
+  names(out) <- m$unused_mocks
+  out[lengths(out) > 0L]
+}
+
+describe_mock_suggestions <- function(suggestions) {
+  vapply(names(suggestions), function(u) {
+    paste0(
+      "mock `", u, "` matched no table; did you mean ",
+      quoted_or(suggestions[[u]]), "?"
+    )
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# R raises querytest-py's strict error itself, from the pre-render analysis,
+# so it can carry the suggestions. Same class, same python_class, and the
+# same first line as the Python message.
+check_unused_mocks <- function(m, call = NULL) {
+  unused <- m$unused_mocks
+  if (length(unused) == 0L) {
+    return(invisible(m))
+  }
+  hints <- describe_mock_suggestions(mock_suggestions(m))
+  qt_abort(
+    "querytest_unmocked_table_error",
+    paste0(
+      "strict mode: mock keys that matched no table: ",
+      paste(sort(unused), collapse = ", "),
+      if (length(hints)) paste0("\n", paste(hints, collapse = "\n")),
+      "\nWith `strict = FALSE` (or `options(querytest.strict = FALSE)`), ",
+      "unused mocks are allowed, so a shared fixture list can be passed whole."
+    ),
+    call = call,
+    python_class = "UnmockedTableError",
+    unused = unused
+  )
+}
+
+# "" or each line prefixed with a newline, for appending to a message.
+lines_after <- function(lines) {
+  if (length(lines)) paste0("\n", lines, collapse = "") else ""
+}

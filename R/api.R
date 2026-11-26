@@ -245,7 +245,8 @@ run_mocked <- function(sql,
           "The query reads table(s) with no mock: ",
           quoted(rendered$passthrough), ". With `con = NULL` the query runs ",
           "on an empty in-memory DuckDB database, so every table must be ",
-          "mocked. Add a mock, or pass a `con` where the table exists."
+          "mocked. Add a mock, or pass a `con` where the table exists.",
+          lines_after(describe_mock_suggestions(mock_suggestions(rendered$matching)))
         ),
         call = call,
         passthrough = rendered$passthrough
@@ -275,7 +276,10 @@ run_mocked <- function(sql,
 #' @return A `querytest_plan`: a list with character vectors `mocked`,
 #'   `passthrough`, `unused_mocks`, `unused_schemas` (`schemas` keys that
 #'   matched no mock; all sorted normalized names) and `cte_names` (in
-#'   declaration order), plus the `inputs` it was built from.
+#'   declaration order); `suggestions`, a named list giving, for each unused
+#'   mock that was probably meant for a passthrough table (same table name,
+#'   different case, or a near-miss typo), the key(s) that would match it;
+#'   plus the `inputs` it was built from.
 #'   It holds no Python objects, so it can be saved and reloaded. Use
 #'   [to_sql()] and [translation_gaps()] on it.
 #' @family querytest API
@@ -301,6 +305,7 @@ analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
       unused_mocks = chr(v$unused_mocks),
       cte_names = chr(v$cte_names),
       unused_schemas = unused_schema_keys(inputs$matching),
+      suggestions = mock_suggestions(inputs$matching),
       inputs = list(
         sql = inputs$sql,
         mocks = mocks,
@@ -372,7 +377,8 @@ format.querytest_plan <- function(x, ...) {
   unused <- if (length(x$unused_mocks)) {
     c(
       paste0("! unused mocks: ", show(x$unused_mocks)),
-      "  These mock keys matched no table in the query. Usually a typo."
+      "  These mock keys matched no table in the query. Usually a typo.",
+      paste0("  ", describe_mock_suggestions(x$suggestions))[length(x$suggestions) > 0L]
     )
   } else {
     "  unused mocks: (none)"
@@ -425,7 +431,7 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
     inputs$schemas, strict, strict_translation, select_cte,
     call = call
   )
-  list(sql = out$sql, passthrough = chr(out$passthrough))
+  list(sql = out$sql, passthrough = chr(out$passthrough), matching = inputs$matching)
 }
 
 check_sql <- function(sql, call) {

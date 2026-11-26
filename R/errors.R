@@ -64,7 +64,8 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,
 #'   or its column names are empty or duplicated.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
-#'   matched no table.
+#'   matched no table (an *unused mock*). The message suggests the table it
+#'   was probably meant for, such as `analytics.orders` for `orders`.
 #' * `querytest_unknown_cte_error`: `select_cte` names no top-level CTE.
 #' * `querytest_unfaithful_translation_error`: with
 #'   `strict_translation = TRUE`, a construct may not keep its meaning in
