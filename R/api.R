@@ -116,9 +116,13 @@
 #' @param schemas Column types that override the ones querytest infers (see
 #'   Mocks and types): a named list keyed by table name like `mocks` (and
 #'   matched to them the same way), each element a named character vector of
-#'   sqlglot type names, e.g.
-#'   `list(orders = c(placed = "TIMESTAMPTZ", total = "DOUBLE"))`. Type names
-#'   are case-insensitive.
+#'   SQL types written in `source_dialect`, e.g.
+#'   `list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))`.
+#'   Parameterized and nested types (`"VARCHAR(10)"`, `"TIMESTAMP(3)"`,
+#'   `"INT[]"`, `"STRUCT(a INT)"`) are rendered as written. Type names are
+#'   case-insensitive. A bare `"DECIMAL"` takes the engine's default
+#'   precision, which on DuckDB is `DECIMAL(18,3)` and rounds `0.0001` to
+#'   `0`: give the precision and scale for money.
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
 #'   mock key matched no table in the query, and a
 #'   `querytest_unused_schema_error` when a `schemas` key matched no mock

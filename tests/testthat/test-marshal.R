@@ -148,7 +148,7 @@ test_that("a zero-row mock needs no schema, and a partial one is fine", {
     c(id = "INT", n = "VARCHAR", d = "DATE")
   )
   out <- encode_inputs(list(e = df), normalize_schemas(list(e = c(d = "timestamp", id = "bigint"))))
-  expect_equal(out$schemas$e, c(id = "BIGINT", n = "VARCHAR", d = "TIMESTAMP"))
+  expect_equal(out$schemas$e, c(id = "bigint", n = "VARCHAR", d = "timestamp"))
   expect_length(out$mocks$e[[1]]$values, 0)
 })
 
@@ -165,15 +165,15 @@ test_that("bare-NA columns with no schema entry are reported, by table", {
 test_that("encode_inputs reorders a zero-row schema and leaves others alone", {
   mocks <- list(e = data.frame(id = integer(), n = character()), f = data.frame(a = 1L))
   out <- encode_inputs(mocks, normalize_schemas(list(e = c(n = "text", id = "int"))))
-  expect_equal(out$schemas$e, c(id = "INT", n = "TEXT"))
+  expect_equal(out$schemas$e, c(id = "int", n = "text"))
   expect_length(out$mocks$e[[1]]$values, 0)
   expect_equal(out$mocks$f[[1]]$values, list(1L))
 })
 
-test_that("schemas accept named vectors or named lists, case-insensitively", {
+test_that("schemas accept named vectors or named lists, kept as written", {
   expect_equal(
-    normalize_schemas(list(t = c(a = "int"), u = list(b = "date"))),
-    list(t = c(a = "INT"), u = c(b = "DATE"))
+    normalize_schemas(list(t = c(a = "int"), u = list(b = "STRUCT<Ab INT>"))),
+    list(t = c(a = "int"), u = c(b = "STRUCT<Ab INT>"))
   )
   expect_null(normalize_schemas(NULL))
   expect_null(normalize_schemas(list()))
@@ -183,19 +183,20 @@ test_that("schemas accept named vectors or named lists, case-insensitively", {
   expect_error(normalize_schemas(list(c(a = "INT"))), class = "querytest_invalid_schemas_error")
 })
 
-test_that("schema types resolve through the parser's map, with good errors", {
-  schemas <- list(t = c(a = "INTEGER", b = "DATE"))
-  resolved <- c(INTEGER = "INT", DATE = "DATE")
-  expect_equal(resolve_schema_types(schemas, resolved, c("INT", "DATE"))$t, c(a = "INT", b = "DATE"))
+test_that("schema types are checked by the parser and sent as written", {
+  schemas <- list(t = c(a = "integer", b = "DECIMAL(18, 4)", c = "INT[]"))
+  resolved <- c(integer = TRUE, "DECIMAL(18, 4)" = TRUE, "INT[]" = TRUE)
+  expect_equal(resolve_schema_types(schemas, resolved, c("INT", "DECIMAL")), schemas)
 
-  expect_error(
-    resolve_schema_types(list(t = c(a = "INTEGR")), c(INTEGR = NA), c("INT", "TEXT")),
+  err <- expect_error(
+    resolve_schema_types(list(t = c(a = "INTEGR")), c(INTEGR = FALSE), c("INT", "TEXT")),
     "Did you mean `INT`",
-    class = "querytest_invalid_schemas_error"
+    class = "querytest_schema_type_error"
   )
+  expect_s3_class(err, "querytest_invalid_schemas_error")
   expect_error(
-    resolve_schema_types(list(t = c(a = "DECIMAL(10,2)")), c("DECIMAL(10,2)" = ""), "DECIMAL"),
-    "use `DECIMAL`",
+    resolve_schema_types(list(t = c(a = "decimla(18,2)")), c("decimla(18,2)" = FALSE), "DECIMAL"),
+    "Did you mean `DECIMAL`",
     class = "querytest_invalid_schemas_error"
   )
 })

@@ -1,8 +1,8 @@
 """Bridge between the querytest R package and the querytest Python package.
 
 This module is transport only. R has already validated and typed every mock
-column; here we (1) zip columns into the row dicts querytest expects, (2) turn
-schema type names into ``SqlglotType`` members, and (3) catch every exception
+column; here we (1) zip columns into the row dicts querytest expects, (2) pass
+schema type strings through as written, and (3) catch every exception
 so it crosses back to R as plain data rather than a Python object.
 
 Every public function returns ``{"ok": True, "value": ...}`` or
@@ -61,13 +61,12 @@ def _mocks(payload: Any) -> dict[str, list[dict[str, Any]]]:
     return {name: _rows(_as_list(cols)) for name, cols in payload.items()}
 
 
-def _schemas(payload: Any) -> dict[str, dict[str, SqlglotType]] | None:
+def _schemas(payload: Any) -> dict[str, dict[str, str]] | None:
+    # Type strings go to querytest as the user wrote them; it parses them in
+    # the source dialect and renders them verbatim (querytest-r#27).
     if not payload:
         return None
-    return {
-        table: {col: SqlglotType[type_name] for col, type_name in cols.items()}
-        for table, cols in payload.items()
-    }
+    return {table: dict(cols) for table, cols in payload.items()}
 
 
 class _Collect(_logging.Handler):
@@ -204,23 +203,18 @@ def type_names() -> list[str]:
 
 
 def resolve_types(names, dialect):
-    """Map user-written type names to SqlglotType member names, using
-    sqlglot's own type parser so aliases (INTEGER, STRING, TIMESTAMP WITH TIME
-    ZONE) work. Each result is a member name, "" for a parameterized type
-    (whose parameters SqlglotType would drop), or None for an unknown name."""
+    """Whether each user-written type string is a SQL type in `dialect`, by
+    the rule querytest applies to schema strings: sqlglot's own type parser
+    accepts it. Parameterized and nested types (DECIMAL(18, 2), INT[],
+    STRUCT<a INT>) and aliases (INTEGER, character varying) all pass. The
+    strings themselves go to querytest unchanged (querytest-r#27)."""
     out = {}
     for name in _as_list(names):
         try:
-            dt = _exp.DataType.build(name, dialect=dialect)
+            ok = bool(name.strip()) and _exp.DataType.build(name, dialect=dialect) is not None
         except Exception:
-            out[name] = None
-            continue
-        if dt.expressions:
-            out[name] = ""
-        elif dt.this.name in SqlglotType.__members__:
-            out[name] = dt.this.name
-        else:
-            out[name] = None
+            ok = False
+        out[name] = ok
     return out
 
 

@@ -37,9 +37,13 @@ means the same as \code{source_dialect}.}
 \item{schemas}{Column types that override the ones querytest infers (see
 Mocks and types): a named list keyed by table name like \code{mocks} (and
 matched to them the same way), each element a named character vector of
-sqlglot type names, e.g.
-\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DOUBLE"))}. Type names
-are case-insensitive.}
+SQL types written in \code{source_dialect}, e.g.
+\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))}.
+Parameterized and nested types (\code{"VARCHAR(10)"}, \code{"TIMESTAMP(3)"},
+\code{"INT[]"}, \code{"STRUCT(a INT)"}) are rendered as written. Type names are
+case-insensitive. A bare \code{"DECIMAL"} takes the engine's default
+precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
+\code{0}: give the precision and scale for money.}
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a

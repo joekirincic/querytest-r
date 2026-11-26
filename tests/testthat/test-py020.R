@@ -83,3 +83,52 @@ test_that("execution errors translate suffixed mock CTE names", {
   )
   expect_no_match(conditionMessage(err), "__qt_mock__")
 })
+
+test_that("parameterized and nested schema types are sent as written (#27)", {
+  skip_if_no_querytest()
+  # The money case: a bare DECIMAL is DuckDB's DECIMAL(18,3) and rounds.
+  fx <- data.frame(rate = c(1.2345, 0.0001), amt = c(100L, 100L))
+  sql <- "SELECT rate, amt * rate AS converted, typeof(rate) AS ty FROM fx"
+  out <- run_mocked(sql, list(fx = fx), "postgres", schemas = list(fx = c(rate = "DECIMAL(18,4)")))
+  expect_equal(as.numeric(out$rate), c(1.2345, 0.0001))
+  expect_equal(as.numeric(out$converted), c(123.45, 0.01))
+  expect_equal(out$ty[[1]], "DECIMAL(18,4)")
+  bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = list(fx = c(rate = "decimal")))
+  expect_equal(bare$ty[[1]], "DECIMAL(18,3)")
+
+  out <- run_mocked(
+    "SELECT typeof(a) AS a, typeof(b) AS b, typeof(c) AS c, typeof(d) AS d FROM t",
+    list(t = data.frame(a = "x", b = NA_character_, c = "2024-01-01 12:00:00.123", d = NA)),
+    "postgres",
+    schemas = list(t = c(a = "varchar(10)", b = "INT[]", c = "TIMESTAMP(3)", d = "STRUCT(Ab INT)"))
+  )
+  expect_equal(out$a, "VARCHAR")
+  expect_equal(out$b, "INTEGER[]")
+  expect_match(out$c, "^TIMESTAMP")
+  # Field-name case survives: R no longer upper-cases type strings.
+  expect_match(out$d, "Ab", fixed = TRUE)
+})
+
+test_that("an unknown schema type is an R error with a suggestion", {
+  skip_if_no_querytest()
+  err <- expect_error(
+    render_mocked("SELECT * FROM t", list(t = data.frame(x = 1L)), "duckdb",
+                  schemas = list(t = c(x = "DECIMLA(18,2)"))),
+    "Did you mean `DECIMAL`",
+    class = "querytest_schema_type_error"
+  )
+  expect_s3_class(err, "querytest_invalid_schemas_error")
+})
+
+test_that("Python's SchemaTypeError maps through the bridge", {
+  skip_if_no_querytest()
+  # R checks types before calling Python, so call the bridge directly.
+  mocks <- list(t = list(list(name = "id", kind = "plain", values = list(1L))))
+  err <- tryCatch(
+    bridge_call("analyze", "SELECT * FROM t", mocks, "duckdb", list(t = list(id = "INTEGR"))),
+    error = identity
+  )
+  expect_s3_class(err, "querytest_schema_type_error")
+  expect_s3_class(err, "querytest_invalid_schemas_error")
+  expect_equal(err$python_class, "SchemaTypeError")
+})

@@ -199,7 +199,7 @@ bridge_call <- function(fn, ..., call = NULL) {
 resolve_type_names <- function(schemas, dialect, call = NULL) {
   types <- unique(unlist(schemas, use.names = FALSE))
   res <- bridge(call)$resolve_types(as.list(types), dialect)
-  vapply(res, function(v) if (is.null(v)) NA_character_ else v, character(1))
+  vapply(res, isTRUE, logical(1))
 }
 
 sqlglot_type_names <- function(call = NULL) {

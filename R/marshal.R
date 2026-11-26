@@ -314,7 +314,7 @@ check_zero_row_shape <- function(df, table_schema, table, call = NULL) {
 
 # `schemas` is a named list keyed by table name; each element is a named
 # character vector (or named list of strings) mapping column -> sqlglot type
-# name. Type names are case-insensitive and stored uppercase. Returns NULL or a
+# name, kept as written (the parser is case-insensitive). Returns NULL or a
 # named list of named character vectors.
 normalize_schemas <- function(schemas, call = NULL) {
   if (is.null(schemas)) {
@@ -351,46 +351,39 @@ normalize_schemas <- function(schemas, call = NULL) {
         "`c(id = \"INT\", placed = \"DATE\")`."
       ))
     }
-    stats::setNames(toupper(unname(s)), cols)
+    stats::setNames(unname(s), cols)
   })
   names(out) <- keys
   out
 }
 
-# Replace each user-written type name with its SqlglotType member name.
-# `resolved` maps name -> member name, "" (a parameterized type such as
-# DECIMAL(10,2), whose parameters SqlglotType cannot carry) or NA (unknown).
-# It comes from sqlglot's own type parser at call time, so aliases like
-# INTEGER work and the list never drifts from the installed sqlglot. `valid`
-# (every member name) is only used to suggest near misses.
+# Check every type string, as written, against sqlglot's type parser in the
+# source dialect (querytest-r#27). `resolved` maps each string to TRUE when
+# the parser accepts it, so parameterized and nested types (DECIMAL(18, 2),
+# INT[], STRUCT<a INT>) pass and are sent unchanged, as are aliases such as
+# INTEGER. An unknown name gets a near-miss suggestion from `valid` (sqlglot's
+# type names), and the classes Python's SchemaTypeError maps to.
 resolve_schema_types <- function(schemas, resolved, valid, call = NULL) {
   for (table in names(schemas)) {
     types <- schemas[[table]]
-    out <- unname(resolved[types])
-    bad <- is.na(out) | out == ""
+    ok <- unname(resolved[types])
+    bad <- is.na(ok) | !ok
     if (any(bad)) {
       i <- which(bad)[[1L]]
       col <- names(types)[[i]]
       type <- types[[i]]
-      msg <- if (is.na(out[[i]])) {
-        near <- suggest(type, valid)
-        paste0(
-          "has unknown type ", quoted(type), ".",
-          if (length(near)) paste0(" Did you mean ", quoted(near), "?")
-        )
-      } else {
-        paste0(
-          "has parameterized type ", quoted(type), ". querytest schemas take ",
-          "base types only; use ", quoted(sub("\\s*\\(.*$", "", type)), "."
-        )
-      }
+      base <- trimws(sub("[(<\\[].*$", "", type))
+      near <- if (nzchar(base)) suggest(toupper(base), valid) else character()
       qt_abort(
-        "querytest_invalid_schemas_error",
-        paste0("Schema ", quoted(table), " column ", quoted(col), " ", msg),
+        c("querytest_schema_type_error", "querytest_invalid_schemas_error"),
+        paste0(
+          "Schema ", quoted(table), " column ", quoted(col), " has unknown type ",
+          quoted(type), ".",
+          if (length(near)) paste0(" Did you mean ", quoted(near), "?")
+        ),
         call = call
       )
     }
-    schemas[[table]] <- stats::setNames(out, names(types))
   }
   schemas
 }
