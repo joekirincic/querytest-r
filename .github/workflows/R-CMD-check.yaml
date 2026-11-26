@@ -52,7 +52,7 @@ jobs:
           fi
 
   check:
-    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }}, no Python)
+    name: no Python ${{ matrix.config.os }} (R ${{ matrix.config.r }})
     runs-on: ${{ matrix.config.os }}
     strategy:
       fail-fast: false
@@ -84,7 +84,7 @@ jobs:
           upload-snapshots: true
 
   check-python:
-    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }}, with Python)
+    name: with Python ${{ matrix.config.os }} (R ${{ matrix.config.r }})
     needs: python-gate
     if: needs.python-gate.outputs.available == 'true'
     runs-on: ${{ matrix.config.os }}
