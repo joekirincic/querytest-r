@@ -74,7 +74,8 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list of
 #'   data frames.
 #' * `querytest_unsupported_column_error`: a mock column has a class querytest
-#'   cannot send to SQL, such as a list-column or `integer64`.
+#'   cannot send to SQL, such as a list-column or `difftime` (or an
+#'   `integer64` column when bit64 is not installed).
 #' * `querytest_invalid_schemas_error`: `schemas` is malformed or names an
 #'   unknown type.
 #' * `querytest_unused_schema_error`: with `strict = TRUE`, a `schemas` key

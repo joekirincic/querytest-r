@@ -86,6 +86,7 @@ Columns typed from their class:\tabular{ll}{
    R class \tab SQL type \cr
    \code{Date} \tab \code{DATE} \cr
    \code{POSIXct}, \code{POSIXlt} \tab \code{TIMESTAMP} \cr
+   \code{integer64} (bit64) \tab \code{BIGINT} \cr
    integer, zero rows or all \code{NA} \tab \code{INT} \cr
    double, zero rows or all \code{NA} \tab \code{DOUBLE} \cr
    character or factor, zero rows or all \code{NA} \tab \code{VARCHAR} \cr
@@ -103,7 +104,22 @@ meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
 \code{as.Date(NA)}, ...) or add a schema entry.
 
 \code{NaN} and \code{Inf} need a schema entry. Any other column class
-(list-columns, \code{difftime}, \code{integer64}, ...) is rejected: convert it first.
+(list-columns, \code{difftime}, \code{hms}, ...) is rejected: convert it first.
+}
+
+\section{64-bit integers}{
+
+An \code{integer64} column (from the bit64 package) is sent exactly and typed
+\code{BIGINT}, so ids beyond \code{2^53} survive. A double column is not treated
+specially, however large its whole numbers: \code{3000000000} is a decimal
+literal (\code{3000000000.0}), so \verb{CAST(id AS VARCHAR)} gives
+\code{"3000000000.0"}. Use \code{bit64::as.integer64()} or a \code{BIGINT} schema entry
+for ids.
+
+Results come back as the DBI driver returns them. The default DuckDB
+connection of \code{\link[=run_mocked]{run_mocked()}} returns \code{BIGINT} values (including
+\verb{COUNT(*)}) as doubles, which are exact only up to \code{2^53}; see that
+function for an exact connection.
 }
 
 \section{Timestamps and time zones}{

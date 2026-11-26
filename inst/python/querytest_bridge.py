@@ -26,6 +26,7 @@ _ANSI = _re.compile(r"\x1b\[[0-9;]*m")
 _DECODERS = {
     "date": _dt.date.fromisoformat,
     "datetime": _dt.datetime.fromisoformat,
+    "int64": int,
 }
 
 

@@ -7,8 +7,9 @@
 #
 # Payload shape, per mock:
 #   list(list(name = "id", kind = "plain", values = list(1L, NULL, 3L)), ...)
-# `kind` is "plain" (sent as-is), "date" or "datetime" (sent as ISO strings and
-# decoded by inst/python/querytest_bridge.py). NA is sent as NULL -> None.
+# `kind` is "plain" (sent as-is), "date" or "datetime" (sent as ISO strings),
+# or "int64" (sent as decimal strings); the non-plain kinds are decoded by
+# inst/python/querytest_bridge.py. NA is sent as NULL -> None.
 
 # `mock_keys` and `schema_keys` are the normalized keys from the pre-render
 # analysis (named by the keys as written), so a schema keyed `Orders` applies
@@ -94,6 +95,9 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
 # no literal form (dates, date-times), it comes from the R class. A bare `NA`
 # column is the exception: its class (logical) is usually not what was meant.
 infer_type <- function(x) {
+  if (inherits(x, "integer64")) {
+    return("BIGINT")
+  }
   if (inherits(x, "Date")) {
     return("DATE")
   }
@@ -204,6 +208,10 @@ encode_column <- function(x, col, table, schemad, call = NULL) {
     x <- as.POSIXct(x)
   }
 
+  if (inherits(x, "integer64") && is.null(dim(x))) {
+    return(encode_integer64(x, col, table, call))
+  }
+
   if (is.factor(x)) {
     kind <- "plain"
     values <- as.character(x)
@@ -252,6 +260,30 @@ encode_column <- function(x, col, table, schemad, call = NULL) {
 
   list(name = col, kind = kind, values = values)
 }
+
+# integer64 (bit64) is sent as exact decimal strings, which the bridge turns
+# into Python ints (querytest-r#26); its type is inferred as BIGINT. Its S3
+# methods for as.character() and is.na() live in bit64, which must be
+# installed for such a column to exist at all.
+encode_integer64 <- function(x, col, table, call = NULL) {
+  if (!has_bit64()) {
+    qt_abort(
+      "querytest_unsupported_column_error",
+      paste0(
+        "Mock ", quoted(table), " column ", quoted(col), " is an integer64 ",
+        "column, which needs the bit64 package: `install.packages(\"bit64\")`."
+      ),
+      call = call,
+      column = col,
+      column_class = class(x)
+    )
+  }
+  values <- as.list(unname(as.character(x)))
+  values[is.na(x)] <- list(NULL)
+  list(name = col, kind = "int64", values = values)
+}
+
+has_bit64 <- function() requireNamespace("bit64", quietly = TRUE)
 
 # A POSIXct is an instant, and SQL sees it on the UTC clock (querytest-r#24):
 # the same text on every machine, correct for TIMESTAMPTZ, and a TIMESTAMP

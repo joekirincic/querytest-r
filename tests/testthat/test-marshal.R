@@ -59,7 +59,6 @@ test_that("column classes outside the allowlist are rejected", {
   expect_error(enc(I(list(1, 2))), class = "querytest_unsupported_column_error")
   expect_error(enc(as.difftime(3, units = "mins")), class = "querytest_unsupported_column_error")
   expect_error(enc(complex(real = 1, imaginary = 1)), class = "querytest_unsupported_column_error")
-  expect_error(enc(structure(1, class = "integer64")), class = "querytest_unsupported_column_error")
   expect_error(enc(as.raw(1)), class = "querytest_unsupported_column_error")
 })
 
@@ -198,5 +197,25 @@ test_that("schema types resolve through the parser's map, with good errors", {
     resolve_schema_types(list(t = c(a = "DECIMAL(10,2)")), c("DECIMAL(10,2)" = ""), "DECIMAL"),
     "use `DECIMAL`",
     class = "querytest_invalid_schemas_error"
+  )
+})
+
+test_that("integer64 is sent exactly, as decimal strings, and types as BIGINT", {
+  skip_if_not_installed("bit64")
+  x <- bit64::as.integer64(c("9007199254740993", NA, "-5"))
+  out <- enc(x)
+  expect_equal(out$kind, "int64")
+  expect_equal(out$values, list("9007199254740993", NULL, "-5"))
+  expect_equal(infer_type(x), "BIGINT")
+  expect_equal(infer_type(bit64::as.integer64(1)), "BIGINT")
+  expect_equal(infer_type(bit64::integer64()), "BIGINT")
+})
+
+test_that("integer64 without bit64 is a classed error", {
+  local_mocked_bindings(has_bit64 = function() FALSE)
+  expect_error(
+    enc(structure(1, class = "integer64")),
+    "bit64",
+    class = "querytest_unsupported_column_error"
   )
 })

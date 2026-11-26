@@ -34,7 +34,8 @@ matched no table.
 \item \code{querytest_invalid_mocks_error}: \code{mocks} is not a uniquely named list of
 data frames.
 \item \code{querytest_unsupported_column_error}: a mock column has a class querytest
-cannot send to SQL, such as a list-column or \code{integer64}.
+cannot send to SQL, such as a list-column or \code{difftime} (or an
+\code{integer64} column when bit64 is not installed).
 \item \code{querytest_invalid_schemas_error}: \code{schemas} is malformed or names an
 unknown type.
 \item \code{querytest_unused_schema_error}: with \code{strict = TRUE}, a \code{schemas} key

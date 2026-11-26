@@ -34,6 +34,7 @@
 #' | --- | --- |
 #' | `Date` | `DATE` |
 #' | `POSIXct`, `POSIXlt` | `TIMESTAMP` |
+#' | `integer64` (bit64) | `BIGINT` |
 #' | integer, zero rows or all `NA` | `INT` |
 #' | double, zero rows or all `NA` | `DOUBLE` |
 #' | character or factor, zero rows or all `NA` | `VARCHAR` |
@@ -49,7 +50,20 @@
 #' `as.Date(NA)`, ...) or add a schema entry.
 #'
 #' `NaN` and `Inf` need a schema entry. Any other column class
-#' (list-columns, `difftime`, `integer64`, ...) is rejected: convert it first.
+#' (list-columns, `difftime`, `hms`, ...) is rejected: convert it first.
+#'
+#' @section 64-bit integers:
+#' An `integer64` column (from the bit64 package) is sent exactly and typed
+#' `BIGINT`, so ids beyond `2^53` survive. A double column is not treated
+#' specially, however large its whole numbers: `3000000000` is a decimal
+#' literal (`3000000000.0`), so `CAST(id AS VARCHAR)` gives
+#' `"3000000000.0"`. Use `bit64::as.integer64()` or a `BIGINT` schema entry
+#' for ids.
+#'
+#' Results come back as the DBI driver returns them. The default DuckDB
+#' connection of [run_mocked()] returns `BIGINT` values (including
+#' `COUNT(*)`) as doubles, which are exact only up to `2^53`; see that
+#' function for an exact connection.
 #'
 #' @section Timestamps and time zones:
 #' A `POSIXct` is an instant, and **SQL sees it on the UTC clock**: it is
@@ -162,6 +176,11 @@ render_mocked <- function(sql,
 #' must be mocked. If one is not, you get a `querytest_passthrough_error`
 #' naming it. Pass your own `con` to let unmocked tables resolve against a
 #' real database.
+#'
+#' The default connection returns `BIGINT` results as doubles. For exact
+#' 64-bit results, pass
+#' `con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`, or set a
+#' project-wide default connection with the `querytest.con` option.
 #'
 #' When you supply `con`, you own the dialect: `target_dialect = NULL` renders
 #' in `source_dialect`. For a DuckDB connection with a non-DuckDB

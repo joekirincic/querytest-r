@@ -79,6 +79,11 @@ must be mocked. If one is not, you get a \code{querytest_passthrough_error}
 naming it. Pass your own \code{con} to let unmocked tables resolve against a
 real database.
 
+The default connection returns \code{BIGINT} results as doubles. For exact
+64-bit results, pass
+\code{con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or set a
+project-wide default connection with the \code{querytest.con} option.
+
 When you supply \code{con}, you own the dialect: \code{target_dialect = NULL} renders
 in \code{source_dialect}. For a DuckDB connection with a non-DuckDB
 \code{source_dialect}, that is almost certainly a mistake, so it signals a

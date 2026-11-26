@@ -113,3 +113,20 @@ test_that("rendered SQL does not depend on the machine's time zone", {
   expect_equal(render("America/Los_Angeles"), render("Asia/Kolkata"))
   expect_match(render("UTC"), "2024-03-10 06:00:00+00:00", fixed = TRUE)
 })
+
+test_that("integer64 mock columns are exact BIGINTs end to end", {
+  skip_if_no_querytest()
+  skip_if_not_installed("bit64")
+  ids <- bit64::as.integer64(c("9007199254740993", "1", NA))
+  con <- DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  out <- run_mocked(
+    "SELECT id, typeof(id) AS ty, CAST(id AS VARCHAR) AS s FROM t",
+    list(t = data.frame(id = ids)),
+    "duckdb",
+    con = con
+  )
+  expect_equal(unique(out$ty), "BIGINT")
+  expect_equal(out$s, c("9007199254740993", "1", NA))
+  expect_true(bit64::identical.integer64(out$id, ids))
+})
