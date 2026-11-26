@@ -25,8 +25,7 @@ from importlib import metadata as _metadata
 from typing import Any
 
 import querytest as _qt
-from querytest import QuerytestError, SqlglotType
-from querytest.api import _guard_translation
+from querytest import QuerytestError, SqlglotType, UnfaithfulTranslationError
 from sqlglot import exp as _exp
 
 _ANSI = _re.compile(r"\x1b\[[0-9;]*m")
@@ -130,17 +129,28 @@ def _render(sql, mocks, source_dialect, target_dialect, schemas,
             strict_translation, select_cte, pretty=False):
     # querytest's render_mocked() is analyze -> strict check -> to_sql ->
     # translation check. The strict check is R's: it runs, with suggestions,
-    # in the pre-render analysis (R/prepare.R) before this is called. The rest
-    # is querytest's own pieces, in its order, so one plan yields both the SQL
-    # and the gaps (memoized), and the translation check raises querytest's
-    # own exception with its own message.
-    plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
+    # in the pre-render analysis (R/prepare.R) before this is called. One plan
+    # then yields both the SQL and the gaps (memoized).
+    m, s = _mocks(mocks), _schemas(schemas)
+    plan = _qt.analyze(sql, m, source_dialect, schemas=s)
     rendered = plan.to_sql(target_dialect, select_cte=select_cte, pretty=pretty)
-    _guard_translation(plan, target_dialect, strict_translation)
+    gaps = sorted(plan.translation_gaps(target_dialect))
+    if strict_translation and gaps:
+        # Let querytest's public API raise its own error, with its own
+        # message. This renders a second time, but only on the way to an
+        # error.
+        _qt.render_mocked(
+            sql, m, source_dialect, target_dialect=target_dialect, schemas=s,
+            strict_translation=True, select_cte=select_cte,
+        )
+        raise UnfaithfulTranslationError(  # unreachable unless querytest changes
+            "strict translation: constructs not provably faithful to "
+            f"{target_dialect or source_dialect}: " + "; ".join(gaps)
+        )
     return {
         "sql": rendered,
         "passthrough": sorted(plan.passthrough),
-        "gaps": sorted(plan.translation_gaps(target_dialect)),
+        "gaps": gaps,
     }
 
 
