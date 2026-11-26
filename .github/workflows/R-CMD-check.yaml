@@ -18,8 +18,9 @@
 # * narrow, on every push to main and every pull request: ubuntu R release,
 #   once without and once with Python.
 # * wide, monthly and on a manual run with `wide` ticked: without Python on
-#   ubuntu (devel, release, oldrel-1), Windows and macOS (release); with
-#   Python on ubuntu, Windows and macOS (release).
+#   ubuntu (release, oldrel-1), Windows and macOS (release); with Python on
+#   ubuntu, Windows and macOS (release). R-devel is left out: it has no
+#   binary packages, so installing the dependencies alone takes ~50 minutes.
 
 name: R-CMD-check
 
@@ -57,7 +58,7 @@ jobs:
           WIDE: ${{ github.event_name == 'schedule' || inputs.wide == true }}
         run: |
           if [ "$WIDE" = "true" ]; then
-            echo 'plain=[{"os":"ubuntu-latest","r":"devel"},{"os":"ubuntu-latest","r":"release"},{"os":"ubuntu-latest","r":"oldrel-1"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+            echo 'plain=[{"os":"ubuntu-latest","r":"release"},{"os":"ubuntu-latest","r":"oldrel-1"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
             echo 'with-python=[{"os":"ubuntu-latest","r":"release"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
           else
             echo 'plain=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
