@@ -91,6 +91,14 @@ abort_from_python <- function(result, call = NULL) {
 #'   field.
 #' * `querytest_passthrough_error`: `run_mocked()` with `con = NULL` on a
 #'   query that reads an unmocked table.
+#' * `querytest_execution_error`: the database rejected the rewritten query
+#'   in [run_mocked()], on any `con`. The message is the database's own, with
+#'   the internal mock CTE names translated back to your table names, plus a
+#'   hint where querytest can give one (a column no mock has, a function
+#'   from another dialect, a missing passthrough table, a value that cannot
+#'   be cast). Fields: `sql` (the rewritten SQL that failed), `parent` (the
+#'   driver's original condition) and `hint` (a character vector, possibly
+#'   empty).
 #' * `querytest_dialect_mismatch_error`: `run_mocked()` on a DuckDB `con` with
 #'   a non-DuckDB `source_dialect` and no `target_dialect`.
 #' * `querytest_not_installed_error`: the Python side is not available; run

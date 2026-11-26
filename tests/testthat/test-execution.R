@@ -1,0 +1,118 @@
+# Errors raised while executing the rewritten SQL (querytest-r#33).
+
+info <- list(
+  mock_columns = list(raw.orders = c("id", "amount"), customers = c("id", "currency")),
+  passthrough = c("analytics.fx"),
+  source_dialect = "postgres",
+  target_dialect = "duckdb"
+)
+
+test_that("internal mock CTE names are translated back to table names", {
+  msg <- 'Values list "x" ... FROM __qt_mock__raw__orders AS o JOIN __qt_mock__customers'
+  expect_equal(
+    translate_mock_names(msg, c("raw.orders", "customers")),
+    'Values list "x" ... FROM raw.orders AS o JOIN customers'
+  )
+  expect_equal(translate_mock_names("FROM __qt_mock__a__b", character()), "FROM a.b")
+})
+
+test_that("a column that no mock has gets a hint naming the mocks", {
+  for (msg in c(
+    'Binder Error: Referenced column "colour" not found in FROM clause!',
+    'Binder Error: Values list "o" does not have a column named "colour"',
+    'ERROR: column "colour" does not exist',
+    "ERROR: column o.colour does not exist"
+  )) {
+    h <- execution_hints(msg, info)
+    expect_length(h, 1)
+    expect_match(h, "No mock has a column `colour`", fixed = TRUE)
+    expect_match(h, "`raw.orders` (`id`, `amount`)", fixed = TRUE)
+  }
+})
+
+test_that("no column hint when some mock has the column, or nothing is mocked", {
+  expect_length(execution_hints('Referenced column "currency" not found', info), 0)
+  expect_length(execution_hints('Referenced column "CURRENCY" not found', info), 0)
+  none <- info
+  none$mock_columns <- list()
+  expect_length(execution_hints('Referenced column "colour" not found', none), 0)
+})
+
+test_that("an unknown function points at source_dialect", {
+  for (msg in c(
+    "Catalog Error: Scalar Function with name iff does not exist!",
+    "ERROR: function iff(boolean, unknown, unknown) does not exist"
+  )) {
+    h <- execution_hints(msg, info)
+    expect_length(h, 1)
+    expect_match(h, "`iff` is not a function", fixed = TRUE)
+    expect_match(h, '`source_dialect`', fixed = TRUE)
+    expect_match(h, '"postgres"', fixed = TRUE)
+  }
+})
+
+test_that("a missing table gets a hint only when it is a passthrough table", {
+  h <- execution_hints("Catalog Error: Table with name fx does not exist!", info)
+  expect_match(h, "`fx` is a passthrough table", fixed = TRUE)
+  h <- execution_hints('ERROR: relation "analytics.fx" does not exist', info)
+  expect_length(h, 1)
+  expect_length(execution_hints("Catalog Error: Table with name nope does not exist!", info), 0)
+})
+
+test_that("a conversion error gets a hint about mock values", {
+  for (msg in c(
+    "Conversion Error: Could not convert string 'x' to INT32",
+    'ERROR: invalid input syntax for type integer: "x"'
+  )) {
+    expect_match(execution_hints(msg, info), "could not be converted", fixed = TRUE)
+  }
+})
+
+test_that("an unrecognised error gets no hint", {
+  expect_length(execution_hints("Something else went wrong", info), 0)
+})
+
+test_that("an execution error is classed, carries the SQL and the parent", {
+  skip_if_no_querytest()
+  o <- data.frame(id = 1:2, amount = c(10L, 20L))
+  err <- expect_error(
+    run_mocked("SELECT o.currency FROM raw.orders o", list(raw.orders = o), "postgres"),
+    class = "querytest_execution_error"
+  )
+  expect_s3_class(err, "querytest_error")
+  expect_false(inherits(err, "rlang_error"))
+  expect_match(err$sql, "__qt_mock__")
+  expect_s3_class(err$parent, "error")
+  expect_match(err$hint, "No mock has a column `currency`", fixed = TRUE)
+  msg <- conditionMessage(err)
+  expect_match(msg, "^The database could not run the rewritten query")
+  expect_no_match(msg, "__qt_mock__")
+  expect_match(msg, "raw.orders", fixed = TRUE)
+  expect_match(msg, "`sql` field", fixed = TRUE)
+
+  caught <- tryCatch(
+    run_mocked("SELECT IFF(amount > 10, 'a', 'b') AS x FROM orders", list(orders = o), "postgres"),
+    querytest_error = function(e) e
+  )
+  expect_s3_class(caught, "querytest_execution_error")
+  expect_match(caught$hint, "`iff` is not a function", fixed = TRUE)
+
+  err <- expect_error(
+    run_mocked("SELECT id FROM t", list(t = data.frame(id = c("12", "x"))), "duckdb",
+               schemas = list(t = c(id = "INT"))),
+    class = "querytest_execution_error"
+  )
+  expect_match(err$hint, "could not be converted", fixed = TRUE)
+})
+
+test_that("execution errors are wrapped on a supplied connection too", {
+  skip_if_no_querytest()
+  con <- DBI::dbConnect(duckdb::duckdb())
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  err <- expect_error(
+    run_mocked("SELECT * FROM orders JOIN fx USING (id)", list(orders = data.frame(id = 1L)),
+               "duckdb", con = con),
+    class = "querytest_execution_error"
+  )
+  expect_match(err$hint, "`fx` is a passthrough table", fixed = TRUE)
+})

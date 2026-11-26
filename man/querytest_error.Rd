@@ -51,6 +51,14 @@ connection. Dialect and \code{con} errors name the argument in an \code{argument
 field.
 \item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{con = NULL} on a
 query that reads an unmocked table.
+\item \code{querytest_execution_error}: the database rejected the rewritten query
+in \code{\link[=run_mocked]{run_mocked()}}, on any \code{con}. The message is the database's own, with
+the internal mock CTE names translated back to your table names, plus a
+hint where querytest can give one (a column no mock has, a function
+from another dialect, a missing passthrough table, a value that cannot
+be cast). Fields: \code{sql} (the rewritten SQL that failed), \code{parent} (the
+driver's original condition) and \code{hint} (a character vector, possibly
+empty).
 \item \code{querytest_dialect_mismatch_error}: \code{run_mocked()} on a DuckDB \code{con} with
 a non-DuckDB \code{source_dialect} and no \code{target_dialect}.
 \item \code{querytest_not_installed_error}: the Python side is not available; run

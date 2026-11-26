@@ -55,7 +55,10 @@ of the query's final \code{SELECT}.}
 \code{NULL} for a fresh in-memory DuckDB database.}
 }
 \value{
-A data frame of result rows, as returned by the DBI driver.
+A data frame of result rows, as returned by the DBI driver. If the
+database rejects the query, a \code{querytest_execution_error} carries the
+rewritten SQL in its \code{sql} field and the driver's error in \code{parent} (see
+\link{querytest_error}).
 }
 \description{
 Rewrites \code{sql} with \code{\link[=render_mocked]{render_mocked()}}, then runs the result with

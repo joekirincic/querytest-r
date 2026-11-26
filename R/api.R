@@ -190,7 +190,10 @@ render_mocked <- function(sql,
 #' @inheritParams render_mocked
 #' @param con A [DBI][DBI::DBI] connection to run the rewritten query on, or
 #'   `NULL` for a fresh in-memory DuckDB database.
-#' @return A data frame of result rows, as returned by the DBI driver.
+#' @return A data frame of result rows, as returned by the DBI driver. If the
+#'   database rejects the query, a `querytest_execution_error` carries the
+#'   rewritten SQL in its `sql` field and the driver's error in `parent` (see
+#'   [querytest_error]).
 #' @family querytest API
 #' @export
 #' @examplesIf querytest_available()
@@ -256,7 +259,7 @@ run_mocked <- function(sql,
     on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   }
 
-  DBI::dbGetQuery(con, rendered$sql)
+  run_query(con, rendered, mocks, source_dialect, target_dialect, call)
 }
 
 #' Analyse a query against a set of mocks without rendering it
