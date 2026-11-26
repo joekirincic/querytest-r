@@ -1,0 +1,120 @@
+# Build the pkgdown site (querytest-r#19).
+#
+# * The site builds to pkgdown-site/ (set in _pkgdown.yml), not docs/.
+# * Vignettes are precomputed (vignettes/*.Rmd hold only static output), so
+#   building them needs no Python and nothing here re-knits the .Rmd.orig
+#   sources.
+# * Reference examples use @examplesIf querytest_available(): they show
+#   output only when querytest-py can be installed (see R-CMD-check.yaml for
+#   the QUERYTEST_PY_TOKEN secret); otherwise they show code alone.
+# * pkgdown renders every top-level .md, CLAUDE.md included. That page and its
+#   search and sitemap entries are removed after the build.
+# * The site is always uploaded as the `pkgdown-site` workflow artifact.
+#   Deploying to GitHub Pages is gated on the repository variable
+#   PKGDOWN_DEPLOY being "true", because Pages on a private repository needs
+#   a paid plan. Turning it on also needs Settings > Pages > Source set to
+#   "GitHub Actions".
+
+name: pkgdown
+
+on:
+  push:
+    branches: [main, poc, "poc-*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pkgdown-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgdown, local::.
+          needs: website
+
+      - name: Can CI fetch querytest-py?
+        id: gate
+        env:
+          QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+        shell: bash
+        run: |
+          if [ -n "$QUERYTEST_PY_TOKEN" ]; then
+            git config --global \
+              url."https://x-access-token:${QUERYTEST_PY_TOKEN}@github.com/joekirincic/querytest-py".insteadOf \
+              "https://github.com/joekirincic/querytest-py"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif git ls-remote https://github.com/joekirincic/querytest-py HEAD > /dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Examples built without output::querytest-py cannot be fetched (private, and no QUERYTEST_PY_TOKEN secret), so reference examples show code only."
+          fi
+
+      - uses: astral-sh/setup-uv@v7
+        if: steps.gate.outputs.available == 'true'
+
+      - name: Install querytest's Python side
+        if: steps.gate.outputs.available == 'true'
+        shell: Rscript {0}
+        run: |
+          querytest::install_querytest()
+          stopifnot(querytest::querytest_available())
+
+      - name: Build site
+        shell: Rscript {0}
+        run: pkgdown::build_site(new_process = FALSE, install = FALSE)
+
+      - name: Remove the CLAUDE.md page
+        shell: bash
+        run: |
+          rm -f pkgdown-site/CLAUDE.*
+          jq -c '[.[] | select((.path | tostring) | test("CLAUDE\\.html") | not)]' \
+            pkgdown-site/search.json > search.json.tmp
+          mv search.json.tmp pkgdown-site/search.json
+          sed -i '/CLAUDE\.html/d' pkgdown-site/sitemap.xml
+          if grep -rl -e 'CLAUDE\.html' -e 'CLAUDE\.md' pkgdown-site; then
+            echo "::error::The built site still refers to CLAUDE.md."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pkgdown-site
+          path: pkgdown-site
+
+      - uses: actions/upload-pages-artifact@v4
+        if: vars.PKGDOWN_DEPLOY == 'true' && github.event_name != 'pull_request'
+        with:
+          path: pkgdown-site
+
+  deploy:
+    needs: build
+    if: vars.PKGDOWN_DEPLOY == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
