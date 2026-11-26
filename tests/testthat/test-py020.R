@@ -42,15 +42,17 @@ test_that("multi-statement SQL is a classed error; a trailing semicolon is fine"
   expect_equal(as.integer(out$n), 2L)
 })
 
-test_that("Python's UnusedSchemaError maps through the bridge", {
+test_that("Python's UnusedSchemaError maps through the bridge's choke point", {
   skip_if_no_querytest()
-  # R checks this before calling Python, so call the bridge directly.
-  mocks <- list(t = list(list(name = "id", kind = "plain", values = list(1L))))
-  err <- tryCatch(
-    bridge_call("render", "SELECT * FROM t", mocks, "duckdb", NULL,
-                list(u = list(id = "INT")), TRUE, FALSE, NULL),
-    error = identity
+  # R raises this itself before calling Python, and the bridge's render no
+  # longer runs querytest's strict check, so call querytest's render_mocked()
+  # through the bridge's error capture directly.
+  qt <- reticulate::import("querytest", convert = TRUE)
+  result <- bridge()$`_call`(
+    qt$render_mocked, "SELECT * FROM t", reticulate::dict(t = list(reticulate::dict(id = 1L))),
+    "duckdb", schemas = reticulate::dict(u = reticulate::dict(id = "INT")), strict = TRUE
   )
+  err <- tryCatch(abort_from_python(result), error = identity)
   expect_s3_class(err, "querytest_unused_schema_error")
   expect_equal(err$python_class, "UnusedSchemaError")
 })
@@ -131,4 +133,46 @@ test_that("Python's SchemaTypeError maps through the bridge", {
   expect_s3_class(err, "querytest_schema_type_error")
   expect_s3_class(err, "querytest_invalid_schemas_error")
   expect_equal(err$python_class, "SchemaTypeError")
+})
+
+test_that("a bare DECIMAL or NUMERIC schema type works in every dialect", {
+  skip_if_no_querytest()
+  # The pre-0.2.0 R path rejected these as parameterized under duckdb and
+  # snowflake.
+  for (dialect in c("duckdb", "snowflake", "postgres")) {
+    for (type in c("DECIMAL", "NUMERIC", "decimal")) {
+      expect_type(
+        render_mocked("SELECT x FROM t", list(t = data.frame(x = 1.5)), dialect,
+                      schemas = list(t = c(x = type))),
+        "character"
+      )
+    }
+  }
+})
+
+test_that("the translation warning lists exactly translation_gaps()", {
+  skip_if_no_querytest()
+  sql <- "SELECT EXTRACT(epoch FROM ts) AS e, a / b AS r FROM t"
+  mocks <- list(t = data.frame(ts = as.POSIXct("2024-01-01", tz = "UTC"), a = 1, b = 2))
+  schemas <- list(t = c(ts = "TIMESTAMPTZ"))
+  plan <- analyze(sql, mocks, "postgres", schemas = schemas)
+  gaps <- translation_gaps(plan, "duckdb")
+  # 0.2.0 sees mocked column types: the TIMESTAMPTZ gap is on a mock column.
+  expect_true(any(grepl("TIMESTAMPTZ", gaps)))
+  w <- expect_warning(
+    render_mocked(sql, mocks, "postgres", "duckdb", schemas = schemas),
+    class = "querytest_translation_warning"
+  )
+  expect_equal(w$gaps, gaps)
+  err <- expect_error(
+    render_mocked(sql, mocks, "postgres", "duckdb", schemas = schemas, strict_translation = TRUE),
+    class = "querytest_unfaithful_translation_error"
+  )
+  # querytest-py's own message.
+  expect_equal(
+    conditionMessage(err),
+    paste0("strict translation: constructs not provably faithful to duckdb: ",
+           paste(gaps, collapse = "; "))
+  )
+  expect_no_warning(render_mocked(sql, mocks, "postgres", schemas = schemas))
 })

@@ -24,17 +24,18 @@ python_error_classes <- c(
 # Each condition also carries the R class for that kind of mistake, so
 # callers need not know which side of the bridge caught it: a bad `mocks`
 # key is an invalid `mocks` argument, a bad `schemas` key or type an invalid
-# `schemas` argument. Python's MockKeyError message names the argument first
-# ("mocks key ..." or "schemas keys ...").
-python_condition_classes <- function(py_class, message) {
+# `schemas` argument. MockKeyError says which in its `argument` attribute
+# ("mocks" or "schemas"), passed back by the bridge.
+python_condition_classes <- function(py_class, argument = NULL) {
   class <- unname(python_error_classes[py_class])
   extra <- switch(
     py_class,
-    MockKeyError = if (grepl("^schemas keys? ", message)) {
-      "querytest_invalid_schemas_error"
-    } else {
-      "querytest_invalid_mocks_error"
-    },
+    MockKeyError = switch(
+      if (is.null(argument)) "" else argument,
+      mocks = "querytest_invalid_mocks_error",
+      schemas = "querytest_invalid_schemas_error",
+      NULL
+    ),
     SchemaTypeError = "querytest_invalid_schemas_error",
     NULL
   )
@@ -67,7 +68,7 @@ abort_from_python <- function(result, call = NULL) {
     )
   }
   qt_abort(
-    python_condition_classes(py_class, result$message),
+    python_condition_classes(py_class, result$argument),
     result$message,
     call = call,
     python_class = py_class

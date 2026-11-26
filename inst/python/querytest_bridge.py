@@ -6,10 +6,12 @@ schema type strings through as written, and (3) catch every exception
 so it crosses back to R as plain data rather than a Python object.
 
 Every public function returns ``{"ok": True, "value": ...}`` or
-``{"ok": False, "error_class": ..., "message": ..., "traceback": ...}``, and
-either one carries ``"warnings"``: the distinct messages sqlglot logged during
-the call that the function did not fold into its own value. Rendering folds
-them into the Translation gaps (querytest-r#37).
+``{"ok": False, "error_class": ..., "message": ..., "traceback": ...,
+"argument": ...}`` (``argument`` is MockKeyError's: "mocks" or "schemas").
+
+Translation gaps come from querytest itself (``RewritePlan.translation_gaps``),
+which since 0.2.0 includes sqlglot's "unsupported" messages. Anything sqlglot
+still logs is kept off Python's stderr and discarded: it is not a gap.
 """
 
 from __future__ import annotations
@@ -23,8 +25,8 @@ from importlib import metadata as _metadata
 from typing import Any
 
 import querytest as _qt
-import sqlglot as _sqlglot
-from querytest import QuerytestError, SqlglotType, UnfaithfulTranslationError
+from querytest import QuerytestError, SqlglotType
+from querytest.api import _guard_translation
 from sqlglot import exp as _exp
 
 _ANSI = _re.compile(r"\x1b\[[0-9;]*m")
@@ -69,41 +71,25 @@ def _schemas(payload: Any) -> dict[str, dict[str, str]] | None:
     return {table: dict(cols) for table, cols in payload.items()}
 
 
-class _Collect(_logging.Handler):
-    """Collects sqlglot's log records (its "unsupported" translation warnings)
-    so they cross to R as data instead of going to Python's stderr, where R
-    can neither see, test nor suppress them (querytest-r#37)."""
-
-    def __init__(self) -> None:
-        super().__init__(level=_logging.WARNING)
-        self.messages: list[str] = []
-
-    def emit(self, record: _logging.LogRecord) -> None:
-        msg = record.getMessage()
-        if msg not in self.messages:  # sqlglot may render, and warn, twice
-            self.messages.append(msg)
-
-
 @_contextlib.contextmanager
-def _capture():
-    """Collect what sqlglot logs inside the block. A handler on the "sqlglot"
-    logger also stops logging's last-resort handler printing it to stderr."""
-    collect = _Collect()
+def _quiet_sqlglot():
+    """Swallow what sqlglot logs inside the block. A handler on the "sqlglot"
+    logger stops logging's last-resort handler printing it to stderr, where R
+    can neither see, test nor suppress it (querytest-r#37). querytest 0.2.0
+    returns sqlglot's translation messages as gaps instead of logging them, so
+    what is left here (a same-dialect render, say) is not a gap."""
+    handler = _logging.NullHandler()
     logger = _logging.getLogger("sqlglot")
-    logger.addHandler(collect)
+    logger.addHandler(handler)
     try:
-        yield collect.messages
+        yield
     finally:
-        logger.removeHandler(collect)
+        logger.removeHandler(handler)
 
 
 def _call(fn, *args, **kwargs) -> dict[str, Any]:
-    # Anything sqlglot logs outside a function's own _capture() (while
-    # matching tables, say) is kept off stderr and returned, unused by R.
-    with _capture() as logged:
-        result = _call_inner(fn, *args, **kwargs)
-    result["warnings"] = list(logged)
-    return result
+    with _quiet_sqlglot():
+        return _call_inner(fn, *args, **kwargs)
 
 
 def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
@@ -115,6 +101,7 @@ def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
             "error_class": type(e).__name__,
             "message": str(e),
             "traceback": "",
+            "argument": getattr(e, "argument", None),
         }
     except Exception as e:  # sqlglot parse errors, and bugs in this bridge
         return {
@@ -126,16 +113,12 @@ def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
 
 
 def _analyze(sql, mocks, source_dialect, schemas):
-    with _capture() as logged:
-        plan = _qt.analyze(
-            sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas)
-        )
+    plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
     return {
         "mocked": sorted(plan.mocked),
         "passthrough": sorted(plan.passthrough),
         "unused_mocks": sorted(plan.unused_mocks),
         "cte_names": list(plan.cte_names),
-        "warnings": list(logged),
     }
 
 
@@ -143,44 +126,22 @@ def analyze(sql, mocks, source_dialect, schemas=None):
     return _call(_analyze, sql, mocks, source_dialect, schemas)
 
 
-def _plan_gaps(plan, target_dialect, select_cte=None):
-    """Render `plan` and collect its Translation gaps: querytest's own
-    (integer division) plus every warning sqlglot logged while rendering, as
-    one sorted list (querytest-r#37). Returns (sql, gaps)."""
-    with _capture() as logged:
-        sql = plan.to_sql(target_dialect, select_cte=select_cte)
-        # Memoized by the plan: free unless select_cte forced a second render.
-        gaps = set(plan.translation_gaps(target_dialect))
-    return sql, sorted(gaps | set(logged))
-
-
-def _pretty(sql, dialect):
-    # Re-parse in the dialect it was rendered in and print one clause per
-    # line: a same-dialect round trip of sqlglot's own output.
-    return ";\n".join(
-        _sqlglot.transpile(sql, read=dialect, write=dialect, pretty=True)
-    )
-
-
 def _render(sql, mocks, source_dialect, target_dialect, schemas,
             strict_translation, select_cte, pretty=False):
     # querytest's render_mocked() is analyze -> strict check -> to_sql ->
     # translation check. The strict check is R's: it runs, with suggestions,
-    # in the pre-render analysis (R/prepare.R) before this is called. The
-    # rest is composed here from querytest's public pieces, so that one render
-    # yields both the SQL and the gaps, and so the gaps include sqlglot's
-    # warnings. The translation check raises querytest's own exception, with
-    # its message.
+    # in the pre-render analysis (R/prepare.R) before this is called. The rest
+    # is querytest's own pieces, in its order, so one plan yields both the SQL
+    # and the gaps (memoized), and the translation check raises querytest's
+    # own exception with its own message.
     plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
-    rendered, gaps = _plan_gaps(plan, target_dialect, select_cte)
-    if strict_translation and gaps:
-        raise UnfaithfulTranslationError(
-            "strict translation: constructs not provably faithful to "
-            f"{target_dialect or source_dialect}: " + "; ".join(gaps)
-        )
-    if pretty:
-        rendered = _pretty(rendered, target_dialect or source_dialect)
-    return {"sql": rendered, "passthrough": sorted(plan.passthrough), "gaps": gaps}
+    rendered = plan.to_sql(target_dialect, select_cte=select_cte, pretty=pretty)
+    _guard_translation(plan, target_dialect, strict_translation)
+    return {
+        "sql": rendered,
+        "passthrough": sorted(plan.passthrough),
+        "gaps": sorted(plan.translation_gaps(target_dialect)),
+    }
 
 
 def render(sql, mocks, source_dialect, target_dialect=None, schemas=None,
@@ -191,7 +152,7 @@ def render(sql, mocks, source_dialect, target_dialect=None, schemas=None,
 
 def _gaps(sql, mocks, source_dialect, schemas, target_dialect):
     plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
-    return _plan_gaps(plan, target_dialect)[1]
+    return sorted(plan.translation_gaps(target_dialect))
 
 
 def translation_gaps(sql, mocks, source_dialect, schemas=None, target_dialect=None):

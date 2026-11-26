@@ -13,9 +13,9 @@ qt_warn <- function(class, message, call = NULL, ...) {
   warning(cnd)
 }
 
-# One warning per call listing every Translation gap: querytest's own
-# (integer division) and sqlglot's warnings, which the bridge folds in
-# (querytest-r#25, #37).
+# One warning per call listing every Translation gap, exactly as
+# querytest-py's translation_gaps() reports them: its own (integer division)
+# and sqlglot's "unsupported" messages (querytest-r#25, #37).
 signal_translation_gaps <- function(gaps, dialect, call = NULL) {
   if (length(gaps) == 0L) {
     return(invisible(gaps))

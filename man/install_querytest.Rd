@@ -41,7 +41,7 @@ and tells you how to get one. Installing from GitHub also needs
 
 Each version of the R package is tested against one version of the Python
 package, the default \code{ref}, and supports it up to the next minor release:
-for \code{ref = "v0.1.0"}, versions 0.1.0 up to (not including) 0.2.0. The
+for version 0.2.0, versions 0.2.0 up to (not including) 0.3.0. The
 first call that needs Python checks the installed version. An older one is
 a \code{querytest_python_version_error}; a newer one, a
 \code{querytest_python_version_warning}. Either way, \code{force = TRUE} installs

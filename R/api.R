@@ -332,7 +332,6 @@ analyze <- function(sql,
     "analyze", inputs$sql, inputs$mocks, source_dialect, inputs$schemas,
     call = call
   )
-  signal_translation_gaps(chr(v$warnings), source_dialect, call)
   structure(
     list(
       mocked = chr(v$mocked),

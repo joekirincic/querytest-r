@@ -56,13 +56,15 @@ test_that("the type names the docs use resolve against the live sqlglot", {
     "INT", "INTEGER", "BIGINT", "DOUBLE", "DECIMAL", "NUMERIC", "TEXT",
     "VARCHAR", "BOOLEAN", "DATE", "TIMESTAMP", "TIMESTAMPTZ"
   )
-  # Postgres, because in DuckDB and Snowflake sqlglot expands a bare DECIMAL
-  # to DECIMAL(18,3), which the schema check rejects as parameterized: a
-  # separate, known problem (reported with querytest-r#27), not drift.
-  resolved <- resolve_type_names(list(t = stats::setNames(documented, documented)), "postgres")
-  expect_false(anyNA(resolved))
-  expect_true(all(nzchar(resolved)))
-  expect_true(all(resolved %in% sqlglot_type_names()))
+  # Every dialect the docs lean on: since #27 a bare DECIMAL (which sqlglot
+  # expands to DECIMAL(18,3) in DuckDB and Snowflake) is accepted everywhere.
+  for (dialect in c("postgres", "duckdb", "snowflake")) {
+    resolved <- resolve_type_names(list(t = stats::setNames(documented, documented)), dialect)
+    expect_equal(unname(resolved[documented]), rep(TRUE, length(documented)), label = dialect)
+  }
+  # The base names the "did you mean" suggestions draw on are live too.
+  expect_true(all(c("INT", "BIGINT", "DOUBLE", "DECIMAL", "TEXT", "VARCHAR",
+                    "BOOLEAN", "DATE", "TIMESTAMP", "TIMESTAMPTZ") %in% sqlglot_type_names()))
 })
 
 test_that("install_querytest() needs git, and says so", {

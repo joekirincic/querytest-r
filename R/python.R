@@ -187,7 +187,7 @@ bridge <- function(call = NULL) {
 
 # The single choke point: every Python call goes through here, so every
 # Python failure becomes a classed R condition and no Python object escapes.
-# sqlglot's warnings arrive inside the value, as Translation gaps (#37).
+# Translation gaps, sqlglot's included, arrive inside the value (#37).
 bridge_call <- function(fn, ..., call = NULL) {
   result <- bridge(call)[[fn]](...)
   if (!isTRUE(result$ok)) {
