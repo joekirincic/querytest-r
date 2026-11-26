@@ -1,0 +1,87 @@
+# End-to-end typing of mock columns: inference from R classes (querytest-r#23),
+# POSIXct rendering (#24) and integer64 (#26). Assertions use DuckDB's
+# typeof() and the returned R values, never the SQL text.
+
+test_that("Date and POSIXct columns need no schema", {
+  skip_if_no_querytest()
+  # The analyst's two-table query that needed three failed runs.
+  users <- data.frame(
+    user_id = 1:2,
+    signup_date = as.Date(c("2024-01-01", "2024-01-05")),
+    last_login = as.POSIXct(c("2024-02-01 10:00:00", "2024-02-02 11:00:00"), tz = "UTC")
+  )
+  orders <- data.frame(order_id = 1:2, user_id = 1:2, order_date = as.Date(c("2024-01-02", "2024-01-09")))
+  out <- run_mocked(
+    "SELECT u.user_id, o.order_date - u.signup_date AS days_to_first,
+            typeof(u.signup_date) AS td, typeof(u.last_login) AS tt
+     FROM users u JOIN orders o USING (user_id) ORDER BY 1",
+    list(users = users, orders = orders),
+    "postgres"
+  )
+  expect_equal(as.numeric(out$days_to_first), c(1, 4))
+  expect_equal(unique(out$td), "DATE")
+  expect_equal(unique(out$tt), "TIMESTAMP")
+})
+
+test_that("an explicit schema entry beats inference", {
+  skip_if_no_querytest()
+  out <- run_mocked(
+    "SELECT typeof(d) AS td FROM t",
+    list(t = data.frame(d = as.Date("2024-01-01"))),
+    "duckdb",
+    schemas = list(t = c(d = "VARCHAR"))
+  )
+  expect_equal(out$td, "VARCHAR")
+})
+
+test_that("a zero-row mock needs no schema and keeps its column classes", {
+  skip_if_no_querytest()
+  df <- data.frame(
+    id = integer(), amount = double(), status = character(), paid = logical(),
+    day = as.Date(character()), at = as.POSIXct(character(), tz = "UTC")
+  )
+  out <- run_mocked("SELECT * FROM t", list(t = df), "duckdb")
+  expect_equal(nrow(out), 0)
+  expect_equal(names(out), names(df))
+  expect_type(out$id, "integer")
+  expect_type(out$amount, "double")
+  expect_type(out$status, "character")
+  expect_type(out$paid, "logical")
+  expect_s3_class(out$day, "Date")
+  expect_s3_class(out$at, "POSIXct")
+})
+
+test_that("a partial schema for a zero-row mock is fine, in data frame order", {
+  skip_if_no_querytest()
+  df <- data.frame(id = integer(), name = character())
+  out <- run_mocked(
+    "SELECT * FROM t", list(t = df), "duckdb",
+    schemas = list(t = c(name = "TEXT"))
+  )
+  expect_equal(names(out), c("id", "name"))
+})
+
+test_that("typed NA columns are inferred; a bare NA still needs a schema", {
+  skip_if_no_querytest()
+  out <- run_mocked(
+    "SELECT typeof(a) AS ta, typeof(b) AS tb, typeof(c) AS tc FROM t",
+    list(t = data.frame(a = NA_integer_, b = NA_character_, c = as.Date(NA))),
+    "duckdb"
+  )
+  expect_equal(c(out$ta, out$tb, out$tc), c("INTEGER", "VARCHAR", "DATE"))
+  expect_error(
+    run_mocked("SELECT * FROM t", list(t = data.frame(x = NA)), "duckdb"),
+    class = "querytest_missing_schema_error"
+  )
+})
+
+test_that("inference merges with a differently-cased schema key", {
+  skip_if_no_querytest()
+  out <- run_mocked(
+    "SELECT typeof(id) AS ti, typeof(d) AS td FROM orders",
+    list(orders = data.frame(id = 1L, d = as.Date("2024-01-01"))),
+    "postgres",
+    schemas = list(Orders = c(id = "BIGINT"))
+  )
+  expect_equal(c(out$ti, out$td), c("BIGINT", "DATE"))
+})

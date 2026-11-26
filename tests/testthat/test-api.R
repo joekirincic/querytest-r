@@ -163,11 +163,14 @@ test_that("to_sql() and translation_gaps() work on a plan", {
 test_that("every Python-side error arrives as its classed R condition", {
   skip_if_no_querytest()
   one <- list(t = data.frame(x = 1L))
-  expect_error(render_mocked("SELECT * FROM t", list(t = data.frame(d = Sys.Date())), "duckdb"),
+  # Dates are typed by inference now (#23), so querytest-py's own
+  # AmbiguousTypeError is unreachable from R; the R-raised NaN guard keeps
+  # the class.
+  expect_error(render_mocked("SELECT * FROM t", list(t = data.frame(x = NaN)), "duckdb"),
                class = "querytest_ambiguous_type_error")
   expect_error(render_mocked("SELECT * FROM t", list(t = data.frame(x = NA)), "duckdb"),
                class = "querytest_missing_schema_error")
-  expect_error(render_mocked("SELECT * FROM t", list(t = data.frame(x = integer())), "duckdb"),
+  expect_error(render_mocked("SELECT * FROM t", list(t = data.frame()), "duckdb"),
                class = "querytest_missing_schema_error")
   expect_error(render_mocked("SELECT * FROM t", one, "duckdb", schemas = list(t = c(y = "INT"))),
                class = "querytest_mock_shape_error")

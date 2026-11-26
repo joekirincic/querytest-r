@@ -14,6 +14,12 @@
 # analysis (named by the keys as written), so a schema keyed `Orders` applies
 # to a mock keyed `orders` exactly when querytest-py would apply it. Without
 # them, keys are compared as written.
+#
+# Type inference (querytest-r#23): a column with no schema entry gets one
+# from its R class when its values cannot type it (see infer_type()). The
+# inferred entries are merged into the user's matching schema entry, or into
+# a new entry keyed like the mock, so querytest-py sees one schema per table.
+# The user's own entries always win.
 encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
                           call = NULL) {
   if (is.null(mock_keys)) {
@@ -22,9 +28,13 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
   if (is.null(schema_keys)) {
     schema_keys <- stats::setNames(names(schemas), names(schemas))
   }
+  if (is.null(schemas)) {
+    schemas <- list()
+  }
 
   payload <- vector("list", length(mocks))
   names(payload) <- names(mocks)
+  needs_schema <- list()
   for (table in names(mocks)) {
     df <- mocks[[table]]
     keys <- names(schema_keys)[schema_keys == mock_keys[[table]]]
@@ -32,14 +42,94 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
     payload[[table]] <- encode_mock(df, table, declared, call)
     if (nrow(df) == 0L) {
       for (key in keys) {
-        schemas[[key]] <- check_zero_row_shape(df, schemas[[key]], table, call)
+        check_zero_row_shape(df, schemas[[key]], table, call)
+      }
+    }
+
+    undeclared <- setdiff(names(df), declared)
+    inferred <- vapply(df[undeclared], infer_type, character(1))
+    inferred <- inferred[!is.na(inferred)]
+    bare_na <- undeclared[vapply(df[undeclared], is_bare_na, logical(1))]
+    if (length(bare_na)) {
+      needs_schema[[table]] <- data.frame(table = table, column = bare_na)
+    }
+
+    if (length(inferred)) {
+      if (length(keys) == 0L) {
+        keys <- table
+        schemas[[table]] <- inferred
+      } else {
+        for (key in keys) {
+          schemas[[key]] <- c(schemas[[key]], inferred)
+        }
+      }
+    }
+    # Python takes a zero-row mock's columns from its schema, so its order
+    # must follow the data frame.
+    if (nrow(df) == 0L) {
+      for (key in keys) {
+        s <- schemas[[key]]
+        schemas[[key]] <- s[intersect(names(df), names(s))]
       }
     }
   }
 
-  # `schemas` is returned normalized (uppercase types, zero-row mocks reordered)
-  # but not yet converted: type names are validated against Python first.
-  list(mocks = payload, schemas = schemas)
+  # `schemas` is returned normalized (uppercase types, inferred entries added,
+  # zero-row mocks reordered) but not yet converted: type names are validated
+  # against Python first. `needs_schema` lists the columns whose type nothing
+  # can supply: entirely-NA logical columns with no schema entry.
+  list(
+    mocks = payload,
+    schemas = if (length(schemas)) schemas else NULL,
+    needs_schema = do.call(
+      rbind,
+      c(list(data.frame(table = character(), column = character())), unname(needs_schema))
+    )
+  )
+}
+
+# The SQL type R supplies for a column with no schema entry, or NA when its
+# values type it. One rule: a column's type comes from its values; where there
+# are no values to read it from (zero rows, or entirely NA) or the value has
+# no literal form (dates, date-times), it comes from the R class. A bare `NA`
+# column is the exception: its class (logical) is usually not what was meant.
+infer_type <- function(x) {
+  if (inherits(x, "Date")) {
+    return("DATE")
+  }
+  if (inherits(x, c("POSIXct", "POSIXlt"))) {
+    return("TIMESTAMP")
+  }
+  if (length(x) > 0L && (!all(value_missing(x)) || is_bare_na(x))) {
+    return(NA_character_)
+  }
+  class_type(x)
+}
+
+class_type <- function(x) {
+  if (is.factor(x)) {
+    return("VARCHAR")
+  }
+  if (is.object(x) || !is.null(dim(x))) {
+    return(NA_character_)
+  }
+  switch(
+    typeof(x),
+    logical = "BOOLEAN",
+    integer = "INT",
+    double = "DOUBLE",
+    character = "VARCHAR",
+    NA_character_
+  )
+}
+
+# NA of every type, but not NaN: NaN is a value.
+value_missing <- function(x) {
+  if (is.double(x)) is.na(x) & !is.nan(x) else is.na(x)
+}
+
+is_bare_na <- function(x) {
+  length(x) > 0L && is.logical(x) && !is.object(x) && all(is.na(x))
 }
 
 validate_mocks <- function(mocks, call = NULL) {
@@ -156,7 +246,7 @@ encode_column <- function(x, col, table, schemad, call = NULL) {
   }
 
   # NA of every type becomes NULL -> None. NaN is not NA here: it is a value.
-  missing <- if (is.double(x)) is.na(x) & !is.nan(x) else is.na(x)
+  missing <- value_missing(x)
   values <- as.list(unname(values))
   values[missing] <- list(NULL)
 
@@ -175,26 +265,22 @@ format_posixct <- function(x) {
 }
 
 # For a zero-row mock, Python takes the columns from the schema alone, so the
-# data frame's own column names never reach it. Check them here, and order the
-# schema like the data frame so the CTE's column order always follows the df.
+# data frame's own column names never reach it. A schema column the data
+# frame lacks would silently add a column, so it is an error. Columns the
+# schema leaves out are inferred from their class.
 check_zero_row_shape <- function(df, table_schema, table, call = NULL) {
-  df_cols <- names(df)
-  schema_cols <- names(table_schema)
-  missing <- setdiff(df_cols, schema_cols)
-  extra <- setdiff(schema_cols, df_cols)
-  if (length(missing) > 0L || length(extra) > 0L) {
+  extra <- setdiff(names(table_schema), names(df))
+  if (length(extra) > 0L) {
     qt_abort(
       "querytest_mock_shape_error",
       paste0(
-        "Mock ", quoted(table), " has zero rows, so its schema must name ",
-        "exactly its columns.",
-        if (length(missing)) paste0(" Missing from schema: ", quoted(missing), "."),
-        if (length(extra)) paste0(" In schema but not the data frame: ", quoted(extra), ".")
+        "Mock ", quoted(table), " has zero rows, and its schema names ",
+        "column(s) the data frame does not have: ", quoted(extra), "."
       ),
       call = call
     )
   }
-  table_schema[df_cols]
+  invisible(table_schema)
 }
 
 # `schemas` is a named list keyed by table name; each element is a named

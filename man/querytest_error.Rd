@@ -13,10 +13,11 @@ one. The more specific classes are:
 \details{
 \strong{From querytest's own checks} (the names of the Python exceptions):
 \itemize{
-\item \code{querytest_missing_schema_error}: a column's type cannot be inferred: a
-zero-row mock or an all-\code{NA} column with no schema entry.
+\item \code{querytest_missing_schema_error}: a column's type cannot be inferred:
+an entirely-\code{NA} logical column (a bare \code{NA}) with no schema entry, or a
+mock with no columns at all.
 \item \code{querytest_ambiguous_type_error}: a value cannot be written as a SQL
-literal without a schema entry (a date, \code{NaN}, \code{Inf}).
+literal (\code{NaN}, \code{Inf}).
 \item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree,
 or its column names are empty or duplicated.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key

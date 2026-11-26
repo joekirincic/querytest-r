@@ -19,11 +19,12 @@ table's mock rows. Tibbles and data.tables work too.}
 \code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
 Dialects section for every valid name.}
 
-\item{schemas}{Column types for columns whose type cannot be inferred from
-the rows: a named list keyed by table name, each element a named
-character vector of sqlglot type names, e.g.
-\code{list(orders = c(placed = "DATE", total = "DECIMAL"))}. Type names are
-case-insensitive.}
+\item{schemas}{Column types that override the ones querytest infers (see
+Mocks and types): a named list keyed by table name like \code{mocks} (and
+matched to them the same way), each element a named character vector of
+sqlglot type names, e.g.
+\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DOUBLE"))}. Type names
+are case-insensitive.}
 }
 \value{
 A \code{querytest_plan}: a list with character vectors \code{mocked},

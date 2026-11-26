@@ -53,8 +53,9 @@ check_unused_schemas <- function(m, call = NULL) {
     paste0(
       "strict mode: `schemas` keys that matched no mock: ",
       paste(describe_suggestions(unused, near), collapse = ", "), ". ",
-      "With `strict = FALSE`, schemas for tables you did not mock are ",
-      "allowed, so one shared schema list can be passed whole."
+      "With `strict = FALSE` (or `options(querytest.strict = FALSE)`), ",
+      "schemas for tables you did not mock are allowed, so one shared ",
+      "schema list can be passed whole."
     ),
     call = call,
     unused = unused

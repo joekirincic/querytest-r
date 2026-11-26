@@ -31,11 +31,12 @@ Dialects section for every valid name.}
 \item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
 means the same as \code{source_dialect}.}
 
-\item{schemas}{Column types for columns whose type cannot be inferred from
-the rows: a named list keyed by table name, each element a named
-character vector of sqlglot type names, e.g.
-\code{list(orders = c(placed = "DATE", total = "DECIMAL"))}. Type names are
-case-insensitive.}
+\item{schemas}{Column types that override the ones querytest infers (see
+Mocks and types): a named list keyed by table name like \code{mocks} (and
+matched to them the same way), each element a named character vector of
+sqlglot type names, e.g.
+\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DOUBLE"))}. Type names
+are case-insensitive.}
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a
@@ -66,22 +67,45 @@ rewrite matched without rendering it, see \code{\link[=analyze]{analyze()}}.
 }
 \section{Mocks and types}{
 
-Each mock column is sent to SQL according to its R type:
+One rule: \strong{a column's SQL type comes from its values.} Where there are
+no values to read it from (a zero-row mock, or a column that is entirely
+\code{NA}), or where the values have no literal form (dates and date-times),
+the type comes from the column's R class instead. An entry in \code{schemas}
+always wins over both.
+
+Columns with values become bare literals:
 \itemize{
 \item integer becomes an integer literal, double a decimal literal. In R, \code{1} is
 a double: write \code{1L} (or \code{1:3}) for an integer column, or pin the type
 with \code{schemas}.
 \item character and factor (its labels) become strings; logical becomes
 \code{TRUE}/\code{FALSE}; \code{NA} of every type becomes \code{NULL}.
-\item \code{Date} and \code{POSIXct}/\code{POSIXlt} columns \strong{need a schema entry}, just as
-dates do in Python querytest. A \code{POSIXct} is sent as the wall-clock time
-R prints for it, with its UTC offset, to microsecond precision.
-\item \code{NaN} and \code{Inf} need a schema entry too.
-\item Any other column class (list-columns, \code{difftime}, \code{integer64}, ...) is
-rejected: convert it first.
 }
 
-A zero-row data frame needs a schema entry naming exactly its columns.
+Columns typed from their class:\tabular{ll}{
+   R class \tab SQL type \cr
+   \code{Date} \tab \code{DATE} \cr
+   \code{POSIXct}, \code{POSIXlt} \tab \code{TIMESTAMP} \cr
+   integer, zero rows or all \code{NA} \tab \code{INT} \cr
+   double, zero rows or all \code{NA} \tab \code{DOUBLE} \cr
+   character or factor, zero rows or all \code{NA} \tab \code{VARCHAR} \cr
+   logical, zero rows \tab \code{BOOLEAN} \cr
+}
+
+
+So a zero-row mock needs no schema, and a partial one is fine. A zero-row
+double column is \code{DOUBLE} while a double column with values renders as a
+decimal literal; both bind the same way.
+
+The one column that still needs a schema entry is an \strong{entirely \code{NA}
+logical column} (a bare \code{NA}), because its class is usually not what you
+meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
+\code{as.Date(NA)}, ...) or add a schema entry.
+
+A \code{POSIXct} is sent as the wall-clock time R prints for it, with its UTC
+offset, to microsecond precision. \code{NaN} and \code{Inf} need a schema entry.
+Any other column class (list-columns, \code{difftime}, \code{integer64}, ...) is
+rejected: convert it first.
 }
 
 \section{Dialects}{

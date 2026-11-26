@@ -83,17 +83,82 @@ test_that("tibble-like data frames are accepted", {
   expect_silent(validate_mocks(list(a = df)))
 })
 
-test_that("a zero-row mock's schema must name exactly its columns", {
+test_that("a zero-row mock's schema may not name columns the data frame lacks", {
   df <- data.frame(id = integer(), name = character())
-  expect_equal(
-    check_zero_row_shape(df, c(name = "TEXT", id = "INT"), "t"),
-    c(id = "INT", name = "TEXT")
-  )
-  expect_error(check_zero_row_shape(df, c(id = "INT"), "t"), class = "querytest_mock_shape_error")
+  expect_silent(check_zero_row_shape(df, c(name = "TEXT"), "t"))
   expect_error(
     check_zero_row_shape(df, c(id = "INT", name = "TEXT", x = "INT"), "t"),
     class = "querytest_mock_shape_error"
   )
+})
+
+test_that("types come from the R class only where values cannot supply them", {
+  # Classes whose values have no literal form, at any row count.
+  expect_equal(infer_type(as.Date(c("2024-01-01", NA))), "DATE")
+  expect_equal(infer_type(as.POSIXct("2024-01-01", tz = "UTC")), "TIMESTAMP")
+  expect_equal(infer_type(as.POSIXlt("2024-01-01", tz = "UTC")), "TIMESTAMP")
+  # Zero rows: every supported class.
+  expect_equal(infer_type(integer()), "INT")
+  expect_equal(infer_type(double()), "DOUBLE")
+  expect_equal(infer_type(character()), "VARCHAR")
+  expect_equal(infer_type(factor(character())), "VARCHAR")
+  expect_equal(infer_type(logical()), "BOOLEAN")
+  expect_equal(infer_type(as.Date(character())), "DATE")
+  # Entirely NA, with a typed NA.
+  expect_equal(infer_type(c(NA_integer_, NA)), "INT")
+  expect_equal(infer_type(NA_real_), "DOUBLE")
+  expect_equal(infer_type(NA_character_), "VARCHAR")
+  expect_equal(infer_type(factor(NA)), "VARCHAR")
+  # Values type the column: no inference.
+  expect_equal(infer_type(c(1L, NA)), NA_character_)
+  expect_equal(infer_type(1.5), NA_character_)
+  expect_equal(infer_type("a"), NA_character_)
+  expect_equal(infer_type(TRUE), NA_character_)
+  expect_equal(infer_type(NaN), NA_character_)
+  # A bare NA is the one case left to a schema entry.
+  expect_equal(infer_type(c(NA, NA)), NA_character_)
+  expect_true(is_bare_na(c(NA, NA)))
+  expect_false(is_bare_na(logical()))
+  expect_false(is_bare_na(NA_integer_))
+})
+
+test_that("inferred types fill a schema without overriding the user's entries", {
+  mocks <- list(e = data.frame(d = as.Date("2024-01-01"), x = 1L, s = as.Date("2024-01-01")))
+  out <- encode_inputs(mocks, NULL)
+  expect_equal(out$schemas, list(e = c(d = "DATE", s = "DATE")))
+  out <- encode_inputs(mocks, list(e = c(s = "VARCHAR")))
+  expect_equal(out$schemas, list(e = c(s = "VARCHAR", d = "DATE")))
+  expect_null(encode_inputs(list(e = data.frame(x = 1L)), NULL)$schemas)
+})
+
+test_that("inferred types merge into the schema entry the mock normalizes to", {
+  mocks <- list(orders = data.frame(d = as.Date("2024-01-01"), x = 1L))
+  out <- encode_inputs(
+    mocks, list(ORDERS = c(x = "BIGINT")),
+    mock_keys = c(orders = "orders"), schema_keys = c(ORDERS = "orders")
+  )
+  expect_equal(out$schemas, list(ORDERS = c(x = "BIGINT", d = "DATE")))
+})
+
+test_that("a zero-row mock needs no schema, and a partial one is fine", {
+  df <- data.frame(id = integer(), n = character(), d = as.Date(character()))
+  expect_equal(
+    encode_inputs(list(e = df), NULL)$schemas$e,
+    c(id = "INT", n = "VARCHAR", d = "DATE")
+  )
+  out <- encode_inputs(list(e = df), normalize_schemas(list(e = c(d = "timestamp", id = "bigint"))))
+  expect_equal(out$schemas$e, c(id = "BIGINT", n = "VARCHAR", d = "TIMESTAMP"))
+  expect_length(out$mocks$e[[1]]$values, 0)
+})
+
+test_that("bare-NA columns with no schema entry are reported, by table", {
+  mocks <- list(
+    u = data.frame(a = NA, b = NA, c = NA_character_),
+    v = data.frame(x = NA)
+  )
+  out <- encode_inputs(mocks, list(u = c(b = "INT")))
+  expect_equal(out$needs_schema, data.frame(table = c("u", "v"), column = c("a", "x")))
+  expect_equal(nrow(encode_inputs(list(t = data.frame(x = 1L)), NULL)$needs_schema), 0L)
 })
 
 test_that("encode_inputs reorders a zero-row schema and leaves others alone", {

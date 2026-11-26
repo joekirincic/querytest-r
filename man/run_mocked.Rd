@@ -32,11 +32,12 @@ Dialects section for every valid name.}
 \item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
 means the same as \code{source_dialect}.}
 
-\item{schemas}{Column types for columns whose type cannot be inferred from
-the rows: a named list keyed by table name, each element a named
-character vector of sqlglot type names, e.g.
-\code{list(orders = c(placed = "DATE", total = "DECIMAL"))}. Type names are
-case-insensitive.}
+\item{schemas}{Column types that override the ones querytest infers (see
+Mocks and types): a named list keyed by table name like \code{mocks} (and
+matched to them the same way), each element a named character vector of
+sqlglot type names, e.g.
+\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DOUBLE"))}. Type names
+are case-insensitive.}
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a

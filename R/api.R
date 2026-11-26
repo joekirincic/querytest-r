@@ -14,21 +14,44 @@
 #' rewrite matched without rendering it, see [analyze()].
 #'
 #' @section Mocks and types:
-#' Each mock column is sent to SQL according to its R type:
+#' One rule: **a column's SQL type comes from its values.** Where there are
+#' no values to read it from (a zero-row mock, or a column that is entirely
+#' `NA`), or where the values have no literal form (dates and date-times),
+#' the type comes from the column's R class instead. An entry in `schemas`
+#' always wins over both.
+#'
+#' Columns with values become bare literals:
 #'
 #' * integer becomes an integer literal, double a decimal literal. In R, `1` is
 #'   a double: write `1L` (or `1:3`) for an integer column, or pin the type
 #'   with `schemas`.
 #' * character and factor (its labels) become strings; logical becomes
 #'   `TRUE`/`FALSE`; `NA` of every type becomes `NULL`.
-#' * `Date` and `POSIXct`/`POSIXlt` columns **need a schema entry**, just as
-#'   dates do in Python querytest. A `POSIXct` is sent as the wall-clock time
-#'   R prints for it, with its UTC offset, to microsecond precision.
-#' * `NaN` and `Inf` need a schema entry too.
-#' * Any other column class (list-columns, `difftime`, `integer64`, ...) is
-#'   rejected: convert it first.
 #'
-#' A zero-row data frame needs a schema entry naming exactly its columns.
+#' Columns typed from their class:
+#'
+#' | R class | SQL type |
+#' | --- | --- |
+#' | `Date` | `DATE` |
+#' | `POSIXct`, `POSIXlt` | `TIMESTAMP` |
+#' | integer, zero rows or all `NA` | `INT` |
+#' | double, zero rows or all `NA` | `DOUBLE` |
+#' | character or factor, zero rows or all `NA` | `VARCHAR` |
+#' | logical, zero rows | `BOOLEAN` |
+#'
+#' So a zero-row mock needs no schema, and a partial one is fine. A zero-row
+#' double column is `DOUBLE` while a double column with values renders as a
+#' decimal literal; both bind the same way.
+#'
+#' The one column that still needs a schema entry is an **entirely `NA`
+#' logical column** (a bare `NA`), because its class is usually not what you
+#' meant. Type the `NA` instead (`NA_integer_`, `NA_character_`,
+#' `as.Date(NA)`, ...) or add a schema entry.
+#'
+#' A `POSIXct` is sent as the wall-clock time R prints for it, with its UTC
+#' offset, to microsecond precision. `NaN` and `Inf` need a schema entry.
+#' Any other column class (list-columns, `difftime`, `integer64`, ...) is
+#' rejected: convert it first.
 #'
 #' @section Dialects:
 #' `source_dialect` and `target_dialect` take the dialect names of the
@@ -59,11 +82,12 @@
 #'   Dialects section for every valid name.
 #' @param target_dialect The dialect to render the rewritten query in. `NULL`
 #'   means the same as `source_dialect`.
-#' @param schemas Column types for columns whose type cannot be inferred from
-#'   the rows: a named list keyed by table name, each element a named
-#'   character vector of sqlglot type names, e.g.
-#'   `list(orders = c(placed = "DATE", total = "DECIMAL"))`. Type names are
-#'   case-insensitive.
+#' @param schemas Column types that override the ones querytest infers (see
+#'   Mocks and types): a named list keyed by table name like `mocks` (and
+#'   matched to them the same way), each element a named character vector of
+#'   sqlglot type names, e.g.
+#'   `list(orders = c(placed = "TIMESTAMPTZ", total = "DOUBLE"))`. Type names
+#'   are case-insensitive.
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
 #'   mock key matched no table in the query, and a
 #'   `querytest_unused_schema_error` when a `schemas` key matched no mock
