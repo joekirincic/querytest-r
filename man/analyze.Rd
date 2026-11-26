@@ -4,7 +4,12 @@
 \alias{analyze}
 \title{Analyse a query against a set of mocks without rendering it}
 \usage{
-analyze(sql, mocks, source_dialect, schemas = NULL)
+analyze(
+  sql,
+  mocks,
+  source_dialect = getOption("querytest.source_dialect"),
+  schemas = NULL
+)
 }
 \arguments{
 \item{sql}{The query under test, as a character vector. A vector longer
@@ -17,7 +22,9 @@ table's mock rows. Tibbles and data.tables work too.}
 
 \item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
 \code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name.}
+Dialects section for every valid name. Defaults to the
+\code{querytest.source_dialect} option; with neither, it is an error (see
+\link{querytest_options}).}
 
 \item{schemas}{Column types that override the ones querytest infers (see
 Mocks and types): a named list keyed by table name like \code{mocks} (and
@@ -63,6 +70,7 @@ plan
 \seealso{
 Other querytest API:
 \code{\link{querytest_error}},
+\code{\link{querytest_options}},
 \code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}},
 \code{\link[=run_mocked]{run_mocked()}}

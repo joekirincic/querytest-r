@@ -157,7 +157,8 @@ test_that("to_sql() and translation_gaps() work on a plan", {
   expect_equal(plan$cte_names, character())
   expect_length(translation_gaps(plan, "duckdb"), 1)
   expect_length(translation_gaps(plan), 0)
-  expect_type(to_sql(plan, target_dialect = "duckdb"), "character")
+  expect_warning(sql <- to_sql(plan, target_dialect = "duckdb"), class = "querytest_translation_warning")
+  expect_type(sql, "character")
 })
 
 test_that("every Python-side error arrives as its classed R condition", {

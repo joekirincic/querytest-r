@@ -108,7 +108,9 @@
 #'   table's mock rows. Tibbles and data.tables work too.
 #' @param source_dialect The sqlglot dialect `sql` is written in, such as
 #'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`. See the
-#'   Dialects section for every valid name.
+#'   Dialects section for every valid name. Defaults to the
+#'   `querytest.source_dialect` option; with neither, it is an error (see
+#'   [querytest_options]).
 #' @param target_dialect The dialect to render the rewritten query in. `NULL`
 #'   means the same as `source_dialect`.
 #' @param schemas Column types that override the ones querytest infers (see
@@ -120,12 +122,20 @@
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
 #'   mock key matched no table in the query, and a
 #'   `querytest_unused_schema_error` when a `schemas` key matched no mock
-#'   (both usually typos).
+#'   (both usually typos). **`TRUE` by default in R**, unlike Python
+#'   querytest; the `querytest.strict` option changes the default. Pass
+#'   `FALSE` when one shared fixture list is meant to cover several queries.
 #' @param strict_translation If `TRUE`, signal a
-#'   `querytest_unfaithful_translation_error` when translating to
-#'   `target_dialect` leaves a construct that may not keep its meaning.
+#'   `querytest_unfaithful_translation_error` when rendering for
+#'   `target_dialect` leaves a translation gap, a construct that may not keep
+#'   its meaning. If `FALSE` (the default, or the
+#'   `querytest.strict_translation` option), the gaps are reported as one
+#'   `querytest_translation_warning`. See [translation_gaps()].
 #' @param select_cte The name of a top-level CTE whose rows to return instead
 #'   of the query's final `SELECT`.
+#' @param pretty If `TRUE`, format the rewritten SQL one clause per line,
+#'   with each mock row on lines of its own, so a snapshot of it diffs
+#'   readably. The query is the same either way.
 #' @return A single string: the rewritten query.
 #'
 #' @section Errors:
@@ -143,16 +153,19 @@
 #' ))
 render_mocked <- function(sql,
                           mocks,
-                          source_dialect,
+                          source_dialect = getOption("querytest.source_dialect"),
                           target_dialect = NULL,
                           schemas = NULL,
-                          strict = FALSE,
-                          strict_translation = FALSE,
-                          select_cte = NULL) {
+                          strict = getOption("querytest.strict", TRUE),
+                          strict_translation = getOption("querytest.strict_translation", FALSE),
+                          select_cte = NULL,
+                          pretty = FALSE) {
   call <- sys.call()
+  check_source_dialect(source_dialect, call)
   render_impl(
     sql, mocks, source_dialect, target_dialect, schemas, strict,
-    strict_translation, select_cte, call
+    strict_translation, select_cte, call,
+    pretty = pretty
   )$sql
 }
 
@@ -179,8 +192,9 @@ render_mocked <- function(sql,
 #'
 #' The default connection returns `BIGINT` results as doubles. For exact
 #' 64-bit results, pass
-#' `con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`, or set a
-#' project-wide default connection with the `querytest.con` option.
+#' `con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`, or configure
+#' the default connection project-wide with the `querytest.con` option (see
+#' [querytest_options]).
 #'
 #' When you supply `con`, you own the dialect: `target_dialect = NULL` renders
 #' in `source_dialect`. For a DuckDB connection with a non-DuckDB
@@ -188,8 +202,11 @@ render_mocked <- function(sql,
 #' `querytest_dialect_mismatch_error`.
 #'
 #' @inheritParams render_mocked
+#' @param pretty Passed to [render_mocked()]: format the SQL that is run one
+#'   clause per line. Only the text sent to the database changes.
 #' @param con A [DBI][DBI::DBI] connection to run the rewritten query on, or
-#'   `NULL` for a fresh in-memory DuckDB database.
+#'   `NULL` for a fresh in-memory DuckDB database, configured by the
+#'   `querytest.con` option if it is set (see [querytest_options]).
 #' @return A data frame of result rows, as returned by the DBI driver. If the
 #'   database rejects the query, a `querytest_execution_error` carries the
 #'   rewritten SQL in its `sql` field and the driver's error in `parent` (see
@@ -207,16 +224,17 @@ render_mocked <- function(sql,
 #' )
 run_mocked <- function(sql,
                        mocks,
-                       source_dialect,
+                       source_dialect = getOption("querytest.source_dialect"),
                        target_dialect = NULL,
                        schemas = NULL,
-                       strict = FALSE,
-                       strict_translation = FALSE,
+                       strict = getOption("querytest.strict", TRUE),
+                       strict_translation = getOption("querytest.strict_translation", FALSE),
                        select_cte = NULL,
+                       pretty = FALSE,
                        con = NULL) {
   call <- sys.call()
   check_con(con, call)
-  check_string(source_dialect, "source_dialect", call)
+  check_source_dialect(source_dialect, call)
 
   if (is.null(con)) {
     if (is.null(target_dialect)) {
@@ -237,7 +255,8 @@ run_mocked <- function(sql,
 
   rendered <- render_impl(
     sql, mocks, source_dialect, target_dialect, schemas, strict,
-    strict_translation, select_cte, call
+    strict_translation, select_cte, call,
+    pretty = pretty
   )
 
   if (is.null(con)) {
@@ -255,7 +274,7 @@ run_mocked <- function(sql,
         passthrough = rendered$passthrough
       )
     }
-    con <- DBI::dbConnect(duckdb::duckdb())
+    con <- default_con(call)
     on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
   }
 
@@ -294,13 +313,18 @@ run_mocked <- function(sql,
 #'   source_dialect = "duckdb"
 #' )
 #' plan
-analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
+analyze <- function(sql,
+                    mocks,
+                    source_dialect = getOption("querytest.source_dialect"),
+                    schemas = NULL) {
   call <- sys.call()
+  check_source_dialect(source_dialect, call)
   inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
   v <- bridge_call(
     "analyze", inputs$sql, inputs$mocks, source_dialect, inputs$schemas,
-    call = call, dialect = source_dialect
+    call = call
   )
+  signal_translation_gaps(chr(v$warnings), source_dialect, call)
   structure(
     list(
       mocked = chr(v$mocked),
@@ -325,6 +349,9 @@ analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
 #' The R counterpart of Python's `RewritePlan.to_sql()`: renders the query
 #' that [analyze()] analysed, with its mocks injected as CTEs.
 #'
+#' Translation gaps are reported as one `querytest_translation_warning`,
+#' as in [render_mocked()] with `strict_translation = FALSE`.
+#'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @inheritParams render_mocked
 #' @return A single string.
@@ -333,14 +360,15 @@ analyze <- function(sql, mocks, source_dialect, schemas = NULL) {
 #' @examplesIf querytest_available()
 #' plan <- analyze("SELECT * FROM t", list(t = data.frame(x = 1L)), "duckdb")
 #' cat(to_sql(plan, target_dialect = "postgres"))
-to_sql <- function(plan, target_dialect = NULL, select_cte = NULL) {
+to_sql <- function(plan, target_dialect = NULL, select_cte = NULL,
+                   pretty = FALSE) {
   call <- sys.call()
   check_plan(plan, call)
   i <- plan$inputs
   render_impl(
     i$sql, i$mocks, i$source_dialect, target_dialect, i$schemas,
     strict = FALSE, strict_translation = FALSE, select_cte = select_cte,
-    call = call
+    call = call, pretty = pretty
   )$sql
 }
 
@@ -348,8 +376,14 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL) {
 #'
 #' The R counterpart of Python's `RewritePlan.translation_gaps()`: the
 #' constructs that translating the plan's query to `target_dialect` could not
-#' render faithfully (for example an integer division whose operands cannot
-#' be proven integer). These are what `strict_translation = TRUE` errors on.
+#' render faithfully. These are what `strict_translation = TRUE` errors on,
+#' and what a `querytest_translation_warning` lists otherwise.
+#'
+#' They are querytest's own gaps (an integer division whose operands cannot
+#' be proven integer) and, unlike in Python querytest for now, every warning
+#' sqlglot gives while rendering, such as "EXTRACT from TIMESTAMPTZ /
+#' TIMESTAMPLTZ may produce different results due to timezone handling
+#' differences".
 #'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @inheritParams render_mocked
@@ -369,8 +403,7 @@ translation_gaps <- function(plan, target_dialect = NULL) {
   chr(bridge_call(
     "translation_gaps", inputs$sql, inputs$mocks, i$source_dialect,
     inputs$schemas, target_dialect,
-    call = call,
-    dialect = if (is.null(target_dialect)) i$source_dialect else target_dialect
+    call = call
   ))
 }
 
@@ -420,9 +453,11 @@ print.querytest_plan <- function(x, ...) {
 # --- internals ---------------------------------------------------------------
 
 render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
-                        strict, strict_translation, select_cte, call) {
+                        strict, strict_translation, select_cte, call,
+                        pretty = FALSE) {
   check_flag(strict, "strict", call)
   check_flag(strict_translation, "strict_translation", call)
+  check_flag(pretty, "pretty", call)
   check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
   check_string(select_cte, "select_cte", call, null_ok = TRUE)
   inputs <- prepare_inputs(
@@ -432,11 +467,17 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
   check_dialects(source_dialect, target_dialect, call)
   out <- bridge_call(
     "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
-    inputs$schemas, strict, strict_translation, select_cte,
-    call = call,
-    dialect = if (is.null(target_dialect)) source_dialect else target_dialect
+    inputs$schemas, strict_translation, select_cte, pretty,
+    call = call
   )
-  list(sql = out$sql, passthrough = chr(out$passthrough), matching = inputs$matching)
+  gaps <- chr(out$gaps)
+  signal_translation_gaps(
+    gaps, if (is.null(target_dialect)) source_dialect else target_dialect, call
+  )
+  list(
+    sql = out$sql, passthrough = chr(out$passthrough), gaps = gaps,
+    matching = inputs$matching
+  )
 }
 
 check_sql <- function(sql, call) {

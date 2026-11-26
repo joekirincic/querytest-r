@@ -7,12 +7,13 @@
 render_mocked(
   sql,
   mocks,
-  source_dialect,
+  source_dialect = getOption("querytest.source_dialect"),
   target_dialect = NULL,
   schemas = NULL,
-  strict = FALSE,
-  strict_translation = FALSE,
-  select_cte = NULL
+  strict = getOption("querytest.strict", TRUE),
+  strict_translation = getOption("querytest.strict_translation", FALSE),
+  select_cte = NULL,
+  pretty = FALSE
 )
 }
 \arguments{
@@ -26,7 +27,9 @@ table's mock rows. Tibbles and data.tables work too.}
 
 \item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
 \code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name.}
+Dialects section for every valid name. Defaults to the
+\code{querytest.source_dialect} option; with neither, it is an error (see
+\link{querytest_options}).}
 
 \item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
 means the same as \code{source_dialect}.}
@@ -41,14 +44,23 @@ are case-insensitive.}
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a
 \code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
-(both usually typos).}
+(both usually typos). \strong{\code{TRUE} by default in R}, unlike Python
+querytest; the \code{querytest.strict} option changes the default. Pass
+\code{FALSE} when one shared fixture list is meant to cover several queries.}
 
 \item{strict_translation}{If \code{TRUE}, signal a
-\code{querytest_unfaithful_translation_error} when translating to
-\code{target_dialect} leaves a construct that may not keep its meaning.}
+\code{querytest_unfaithful_translation_error} when rendering for
+\code{target_dialect} leaves a translation gap, a construct that may not keep
+its meaning. If \code{FALSE} (the default, or the
+\code{querytest.strict_translation} option), the gaps are reported as one
+\code{querytest_translation_warning}. See \code{\link[=translation_gaps]{translation_gaps()}}.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
+
+\item{pretty}{If \code{TRUE}, format the rewritten SQL one clause per line,
+with each mock row on lines of its own, so a snapshot of it diffs
+readably. The query is the same either way.}
 }
 \value{
 A single string: the rewritten query.
@@ -181,6 +193,7 @@ cat(render_mocked(
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{querytest_error}},
+\code{\link{querytest_options}},
 \code{\link{querytest_warning}},
 \code{\link[=run_mocked]{run_mocked()}}
 }

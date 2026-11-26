@@ -11,12 +11,19 @@ tests for one. The more specific classes are:
 }
 \details{
 \itemize{
-\item \code{querytest_translation_warning}: sqlglot, the SQL engine behind
-querytest, reported that it could not render a construct faithfully in
-the target dialect, for example \verb{EXTRACT(epoch FROM <timestamptz>)} from
-Postgres to DuckDB. The condition's \code{sqlglot_message} field holds
-sqlglot's own message and \code{dialect} the dialect being rendered. Each
-distinct message is signalled once per call.
+\item \code{querytest_translation_warning}: rendering for the target dialect left
+one or more \emph{translation gaps}, constructs that may not keep their
+meaning. These are querytest's own (an integer division whose operands
+cannot be proven integer) and the warnings of sqlglot, the SQL engine
+behind querytest (for example \verb{EXTRACT(epoch FROM <timestamptz>)} from
+Postgres to DuckDB). One warning is signalled per call, listing every
+gap; its \code{gaps} field holds them as a character vector and \code{dialect}
+the dialect rendered. They are the same gaps \code{\link[=translation_gaps]{translation_gaps()}}
+returns, and with \code{strict_translation = TRUE} they are an error instead.
+\item \code{querytest_python_version_warning}: the installed querytest Python
+package is newer than this version of the R package was tested with.
+It probably works; \code{\link[=install_querytest]{install_querytest()}} with \code{force = TRUE} installs
+the tested version.
 }
 }
 \seealso{
@@ -25,6 +32,7 @@ distinct message is signalled once per call.
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{querytest_error}},
+\code{\link{querytest_options}},
 \code{\link[=render_mocked]{render_mocked()}},
 \code{\link[=run_mocked]{run_mocked()}}
 }

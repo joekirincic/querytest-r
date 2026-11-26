@@ -7,12 +7,13 @@
 run_mocked(
   sql,
   mocks,
-  source_dialect,
+  source_dialect = getOption("querytest.source_dialect"),
   target_dialect = NULL,
   schemas = NULL,
-  strict = FALSE,
-  strict_translation = FALSE,
+  strict = getOption("querytest.strict", TRUE),
+  strict_translation = getOption("querytest.strict_translation", FALSE),
   select_cte = NULL,
+  pretty = FALSE,
   con = NULL
 )
 }
@@ -27,7 +28,9 @@ table's mock rows. Tibbles and data.tables work too.}
 
 \item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
 \code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name.}
+Dialects section for every valid name. Defaults to the
+\code{querytest.source_dialect} option; with neither, it is an error (see
+\link{querytest_options}).}
 
 \item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
 means the same as \code{source_dialect}.}
@@ -42,17 +45,26 @@ are case-insensitive.}
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a
 \code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
-(both usually typos).}
+(both usually typos). \strong{\code{TRUE} by default in R}, unlike Python
+querytest; the \code{querytest.strict} option changes the default. Pass
+\code{FALSE} when one shared fixture list is meant to cover several queries.}
 
 \item{strict_translation}{If \code{TRUE}, signal a
-\code{querytest_unfaithful_translation_error} when translating to
-\code{target_dialect} leaves a construct that may not keep its meaning.}
+\code{querytest_unfaithful_translation_error} when rendering for
+\code{target_dialect} leaves a translation gap, a construct that may not keep
+its meaning. If \code{FALSE} (the default, or the
+\code{querytest.strict_translation} option), the gaps are reported as one
+\code{querytest_translation_warning}. See \code{\link[=translation_gaps]{translation_gaps()}}.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
 
+\item{pretty}{Passed to \code{\link[=render_mocked]{render_mocked()}}: format the SQL that is run one
+clause per line. Only the text sent to the database changes.}
+
 \item{con}{A \link[DBI:DBI]{DBI} connection to run the rewritten query on, or
-\code{NULL} for a fresh in-memory DuckDB database.}
+\code{NULL} for a fresh in-memory DuckDB database, configured by the
+\code{querytest.con} option if it is set (see \link{querytest_options}).}
 }
 \value{
 A data frame of result rows, as returned by the DBI driver. If the
@@ -84,8 +96,9 @@ real database.
 
 The default connection returns \code{BIGINT} results as doubles. For exact
 64-bit results, pass
-\code{con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or set a
-project-wide default connection with the \code{querytest.con} option.
+\code{con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or configure
+the default connection project-wide with the \code{querytest.con} option (see
+\link{querytest_options}).
 
 When you supply \code{con}, you own the dialect: \code{target_dialect = NULL} renders
 in \code{source_dialect}. For a DuckDB connection with a non-DuckDB
@@ -109,6 +122,7 @@ run_mocked(
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{querytest_error}},
+\code{\link{querytest_options}},
 \code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}}
 }

@@ -4,7 +4,7 @@
 \alias{to_sql}
 \title{Render a plan's rewritten SQL}
 \usage{
-to_sql(plan, target_dialect = NULL, select_cte = NULL)
+to_sql(plan, target_dialect = NULL, select_cte = NULL, pretty = FALSE)
 }
 \arguments{
 \item{plan}{A \code{querytest_plan} from \code{\link[=analyze]{analyze()}}.}
@@ -14,6 +14,10 @@ means the same as \code{source_dialect}.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
+
+\item{pretty}{If \code{TRUE}, format the rewritten SQL one clause per line,
+with each mock row on lines of its own, so a snapshot of it diffs
+readably. The query is the same either way.}
 }
 \value{
 A single string.
@@ -21,6 +25,10 @@ A single string.
 \description{
 The R counterpart of Python's \code{RewritePlan.to_sql()}: renders the query
 that \code{\link[=analyze]{analyze()}} analysed, with its mocks injected as CTEs.
+}
+\details{
+Translation gaps are reported as one \code{querytest_translation_warning},
+as in \code{\link[=render_mocked]{render_mocked()}} with \code{strict_translation = FALSE}.
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}

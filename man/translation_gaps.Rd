@@ -18,8 +18,15 @@ A sorted character vector, empty when there are no gaps.
 \description{
 The R counterpart of Python's \code{RewritePlan.translation_gaps()}: the
 constructs that translating the plan's query to \code{target_dialect} could not
-render faithfully (for example an integer division whose operands cannot
-be proven integer). These are what \code{strict_translation = TRUE} errors on.
+render faithfully. These are what \code{strict_translation = TRUE} errors on,
+and what a \code{querytest_translation_warning} lists otherwise.
+}
+\details{
+They are querytest's own gaps (an integer division whose operands cannot
+be proven integer) and, unlike in Python querytest for now, every warning
+sqlglot gives while rendering, such as "EXTRACT from TIMESTAMPTZ /
+TIMESTAMPLTZ may produce different results due to timezone handling
+differences".
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}

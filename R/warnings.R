@@ -13,19 +13,28 @@ qt_warn <- function(class, message, call = NULL, ...) {
   warning(cnd)
 }
 
-# Re-signal what sqlglot logged while rendering (querytest-r#37). The bridge
-# has already de-duplicated the messages within the call.
-signal_translation_warnings <- function(messages, dialect, call = NULL) {
-  for (msg in messages) {
-    qt_warn(
-      "querytest_translation_warning",
-      paste0("sqlglot, rendering for ", dialect, ": ", msg),
-      call = call,
-      sqlglot_message = msg,
-      dialect = dialect
-    )
+# One warning per call listing every Translation gap: querytest's own
+# (integer division) and sqlglot's warnings, which the bridge folds in
+# (querytest-r#25, #37).
+signal_translation_gaps <- function(gaps, dialect, call = NULL) {
+  if (length(gaps) == 0L) {
+    return(invisible(gaps))
   }
-  invisible(messages)
+  n <- length(gaps)
+  qt_warn(
+    "querytest_translation_warning",
+    paste0(
+      n, " translation gap", if (n > 1L) "s", " for ", dialect, ": ",
+      if (n > 1L) "constructs that" else "a construct that",
+      " may not keep ", if (n > 1L) "their" else "its", " meaning.\n",
+      paste0("* ", gaps, collapse = "\n"),
+      "\nSet `strict_translation = TRUE` to make this an error."
+    ),
+    call = call,
+    gaps = gaps,
+    dialect = dialect
+  )
+  invisible(gaps)
 }
 
 #' Warnings signalled by querytest
@@ -35,12 +44,19 @@ signal_translation_warnings <- function(messages, dialect, call = NULL) {
 #' `testthat::expect_warning(expr, class = "querytest_translation_warning")`
 #' tests for one. The more specific classes are:
 #'
-#' * `querytest_translation_warning`: sqlglot, the SQL engine behind
-#'   querytest, reported that it could not render a construct faithfully in
-#'   the target dialect, for example `EXTRACT(epoch FROM <timestamptz>)` from
-#'   Postgres to DuckDB. The condition's `sqlglot_message` field holds
-#'   sqlglot's own message and `dialect` the dialect being rendered. Each
-#'   distinct message is signalled once per call.
+#' * `querytest_translation_warning`: rendering for the target dialect left
+#'   one or more *translation gaps*, constructs that may not keep their
+#'   meaning. These are querytest's own (an integer division whose operands
+#'   cannot be proven integer) and the warnings of sqlglot, the SQL engine
+#'   behind querytest (for example `EXTRACT(epoch FROM <timestamptz>)` from
+#'   Postgres to DuckDB). One warning is signalled per call, listing every
+#'   gap; its `gaps` field holds them as a character vector and `dialect`
+#'   the dialect rendered. They are the same gaps [translation_gaps()]
+#'   returns, and with `strict_translation = TRUE` they are an error instead.
+#' * `querytest_python_version_warning`: the installed querytest Python
+#'   package is newer than this version of the R package was tested with.
+#'   It probably works; [install_querytest()] with `force = TRUE` installs
+#'   the tested version.
 #'
 #' @seealso [querytest_error] for the errors.
 #' @name querytest_warning

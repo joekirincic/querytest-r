@@ -56,7 +56,8 @@ test_that("a schemas key typo is an error under strict, and allowed without", {
     "did you mean `orders`",
     class = "querytest_unused_schema_error"
   )
-  out <- run_mocked(sql, m, "postgres", schemas = list(ordrs = c(id = "BIGINT"), other = c(x = "INT")))
+  out <- run_mocked(sql, m, "postgres", schemas = list(ordrs = c(id = "BIGINT"), other = c(x = "INT")),
+                    strict = FALSE)
   expect_equal(out$ty, "INTEGER")
 })
 
@@ -143,10 +144,12 @@ test_that("bare-NA columns are reported at once when rendering, never by analyze
     spare = data.frame(x = NA)
   )
   sql <- "SELECT * FROM users JOIN orders USING (id)"
-  err <- expect_error(run_mocked(sql, mocks, "duckdb"), class = "querytest_missing_schema_error")
+  # `spare` is unused on purpose: strict = FALSE lets it through.
+  err <- expect_error(run_mocked(sql, mocks, "duckdb", strict = FALSE),
+                      class = "querytest_missing_schema_error")
   expect_equal(err$missing$column, c("last_seen", "referrer", "note"))
   expect_s3_class(analyze(sql, mocks, "duckdb"), "querytest_plan")
-  out <- run_mocked(sql, mocks, "duckdb", schemas = list(
+  out <- run_mocked(sql, mocks, "duckdb", strict = FALSE, schemas = list(
     users = c(last_seen = "DATE", referrer = "TEXT"), orders = c(note = "TEXT")
   ))
   expect_equal(nrow(out), 1)
@@ -206,7 +209,7 @@ test_that("suggestions appear in analyze(), strict and the passthrough error", {
     render_mocked(q, list(orders = orders), "postgres", strict = TRUE),
     "did you mean `analytics.orders`", class = "querytest_unmocked_table_error"
   )
-  err <- expect_error(run_mocked(q, list(orders = orders), "postgres"),
+  err <- expect_error(run_mocked(q, list(orders = orders), "postgres", strict = FALSE),
                       class = "querytest_passthrough_error")
   expect_match(conditionMessage(err), "did you mean `analytics.orders`?", fixed = TRUE)
 
