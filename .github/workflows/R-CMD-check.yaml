@@ -12,14 +12,29 @@
 #   QUERYTEST_PY_TOKEN is set (a fine-grained token with read access to
 #   joekirincic/querytest-py's contents), or querytest-py is public. When
 #   neither holds it is skipped, not failed.
+#
+# Two widths, to keep Actions minutes down (macOS bills at 10x, Windows 2x):
+#
+# * narrow, on every push to main and every pull request: ubuntu R release,
+#   once without and once with Python.
+# * wide, monthly and on a manual run with `wide` ticked: without Python on
+#   ubuntu (devel, release, oldrel-1), Windows and macOS (release); with
+#   Python on ubuntu, Windows and macOS (release).
 
 name: R-CMD-check
 
 on:
   push:
-    branches: [main, poc, "poc-*"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      wide:
+        description: "Run the wide matrix (Windows and macOS too)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 7 3 * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,12 +44,26 @@ permissions:
   contents: read
 
 jobs:
-  python-gate:
-    name: Can CI fetch querytest-py?
+  setup:
+    name: Choose the matrix; can CI fetch querytest-py?
     runs-on: ubuntu-latest
     outputs:
-      available: ${{ steps.gate.outputs.available }}
+      python: ${{ steps.gate.outputs.available }}
+      plain: ${{ steps.matrix.outputs.plain }}
+      with-python: ${{ steps.matrix.outputs.with-python }}
     steps:
+      - id: matrix
+        env:
+          WIDE: ${{ github.event_name == 'schedule' || inputs.wide == true }}
+        run: |
+          if [ "$WIDE" = "true" ]; then
+            echo 'plain=[{"os":"ubuntu-latest","r":"devel"},{"os":"ubuntu-latest","r":"release"},{"os":"ubuntu-latest","r":"oldrel-1"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+            echo 'with-python=[{"os":"ubuntu-latest","r":"release"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'plain=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+            echo 'with-python=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+          fi
+
       - id: gate
         env:
           QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
@@ -52,13 +81,13 @@ jobs:
           fi
 
   check:
-    name: no Python ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    name: no Python, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    needs: setup
     runs-on: ${{ matrix.config.os }}
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - { os: ubuntu-latest, r: release }
+        config: ${{ fromJSON(needs.setup.outputs.plain) }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -84,15 +113,14 @@ jobs:
           upload-snapshots: true
 
   check-python:
-    name: with Python ${{ matrix.config.os }} (R ${{ matrix.config.r }})
-    needs: python-gate
-    if: needs.python-gate.outputs.available == 'true'
+    name: with Python, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    needs: setup
+    if: needs.setup.outputs.python == 'true'
     runs-on: ${{ matrix.config.os }}
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - { os: ubuntu-latest, r: release }
+        config: ${{ fromJSON(needs.setup.outputs.with-python) }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes

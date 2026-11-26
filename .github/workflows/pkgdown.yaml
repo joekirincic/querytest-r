@@ -19,7 +19,7 @@ name: pkgdown
 
 on:
   push:
-    branches: [main, poc, "poc-*"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
