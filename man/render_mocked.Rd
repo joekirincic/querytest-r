@@ -102,10 +102,27 @@ logical column} (a bare \code{NA}), because its class is usually not what you
 meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
 \code{as.Date(NA)}, ...) or add a schema entry.
 
-A \code{POSIXct} is sent as the wall-clock time R prints for it, with its UTC
-offset, to microsecond precision. \code{NaN} and \code{Inf} need a schema entry.
-Any other column class (list-columns, \code{difftime}, \code{integer64}, ...) is
-rejected: convert it first.
+\code{NaN} and \code{Inf} need a schema entry. Any other column class
+(list-columns, \code{difftime}, \code{integer64}, ...) is rejected: convert it first.
+}
+
+\section{Timestamps and time zones}{
+
+A \code{POSIXct} is an instant, and \strong{SQL sees it on the UTC clock}: it is
+written as UTC with a \code{+00:00} offset, to microsecond precision, whatever
+its \code{tzone} attribute and whatever the machine's time zone. So the
+rendered SQL is the same on every machine, and values come back from
+DuckDB as the same instant you put in.
+
+A \code{TIMESTAMP} column (the inferred type) holds that UTC wall clock: a New
+York \verb{2024-01-31 23:30} is \verb{2024-02-01 04:30} in SQL, and falls in
+February for \code{DATE_TRUNC('month', ...)}. When the wall clock matters,
+build the timestamps in UTC: \code{as.POSIXct("2024-01-31 23:30", tz = "UTC")}.
+
+For a \code{TIMESTAMPTZ} column, add a schema entry. DuckDB's time-zone-aware
+functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its ICU extension,
+which DuckDB downloads on first use; on a machine without network access
+they fail with an "Extension Autoloading Error".
 }
 
 \section{Dialects}{

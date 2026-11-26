@@ -32,20 +32,22 @@ test_that("Dates are tagged and sent as ISO strings", {
   expect_equal(out$values, list("2024-01-31", NULL))
 })
 
-test_that("POSIXct is sent as R prints it, with its offset", {
+test_that("POSIXct is sent as an instant on the UTC clock", {
   x <- as.POSIXct("2024-01-01 12:00:00", tz = "America/New_York")
   out <- enc(x)
   expect_equal(out$kind, "datetime")
-  expect_equal(out$values[[1]], "2024-01-01T12:00:00.000000-05:00")
+  expect_equal(out$values[[1]], "2024-01-01T17:00:00.000000+00:00")
 
-  utc <- as.POSIXct("2024-07-01 08:30:00", tz = "UTC")
-  expect_equal(enc(utc)$values[[1]], "2024-07-01T08:30:00.000000+00:00")
+  utc <- as.POSIXct("2024-07-01 08:30:00.25", tz = "UTC")
+  expect_equal(enc(utc)$values[[1]], "2024-07-01T08:30:00.250000+00:00")
 })
 
-test_that("a tz-less POSIXct round-trips the typed wall clock", {
-  withr::local_timezone("Asia/Tokyo")
-  x <- as.POSIXct("2024-03-05 09:15:00")
-  expect_match(enc(x)$values[[1]], "^2024-03-05T09:15:00\\.000000\\+09:00$")
+test_that("a tz-less POSIXct renders the same on every machine", {
+  x <- withr::with_timezone("Asia/Tokyo", as.POSIXct("2024-03-05 09:15:00"))
+  tokyo <- withr::with_timezone("Asia/Tokyo", enc(x)$values[[1]])
+  la <- withr::with_timezone("America/Los_Angeles", enc(x)$values[[1]])
+  expect_equal(tokyo, "2024-03-05T00:15:00.000000+00:00")
+  expect_equal(la, tokyo)
 })
 
 test_that("POSIXlt is treated as POSIXct", {

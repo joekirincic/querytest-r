@@ -253,15 +253,12 @@ encode_column <- function(x, col, table, schemad, call = NULL) {
   list(name = col, kind = kind, values = values)
 }
 
-# "What R prints": the wall clock in the column's own tzone (or the session
-# zone when it has none), with its UTC offset. A TIMESTAMP mock gets the time
-# the user typed; a TIMESTAMPTZ mock gets the right instant. Microseconds is
-# Python datetime's precision limit.
+# A POSIXct is an instant, and SQL sees it on the UTC clock (querytest-r#24):
+# the same text on every machine, correct for TIMESTAMPTZ, and a TIMESTAMP
+# mock holds the UTC wall clock, which DuckDB's R driver returns as the same
+# instant. Microseconds is Python datetime's precision limit.
 format_posixct <- function(x) {
-  tz <- attr(x, "tzone")
-  tz <- if (is.null(tz)) "" else tz[[1L]]
-  out <- format(x, "%Y-%m-%dT%H:%M:%OS6%z", tz = tz)
-  sub("([+-][0-9]{2})([0-9]{2})$", "\\1:\\2", out)
+  format(x, "%Y-%m-%dT%H:%M:%OS6+00:00", tz = "UTC")
 }
 
 # For a zero-row mock, Python takes the columns from the schema alone, so the

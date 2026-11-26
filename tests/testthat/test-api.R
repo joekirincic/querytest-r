@@ -77,7 +77,7 @@ test_that("dates and timestamps work with a schema", {
   expect_equal(as.numeric(out$span, units = "mins"), 90)
 })
 
-test_that("a TIMESTAMP mock keeps the wall clock R prints", {
+test_that("a TIMESTAMP mock sees the UTC clock", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT CAST(ts AS VARCHAR) AS s FROM ev",
@@ -85,7 +85,7 @@ test_that("a TIMESTAMP mock keeps the wall clock R prints", {
     "duckdb",
     schemas = list(ev = c(ts = "TIMESTAMP"))
   )
-  expect_equal(out$s, "2024-01-01 12:00:00")
+  expect_equal(out$s, "2024-01-01 17:00:00")
 })
 
 test_that("schema type names accept SQL aliases", {

@@ -85,3 +85,31 @@ test_that("inference merges with a differently-cased schema key", {
   )
   expect_equal(c(out$ti, out$td), c("BIGINT", "DATE"))
 })
+
+test_that("POSIXct values round-trip as the same instant", {
+  skip_if_no_querytest()
+  tzless <- withr::with_timezone("America/New_York", as.POSIXct("2024-03-10 06:00:00"))
+  cols <- list(
+    tzless = tzless,
+    utc = as.POSIXct("2024-01-31 23:30:00", tz = "UTC"),
+    ny = as.POSIXct("2024-01-31 23:30:00", tz = "America/New_York")
+  )
+  for (name in names(cols)) {
+    ts <- cols[[name]]
+    out <- run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb")
+    expect_equal(as.numeric(out$ts), as.numeric(ts), label = name)
+    out <- run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb",
+                      schemas = list(t = c(ts = "TIMESTAMPTZ")))
+    expect_equal(as.numeric(out$ts), as.numeric(ts), label = paste(name, "TIMESTAMPTZ"))
+  }
+})
+
+test_that("rendered SQL does not depend on the machine's time zone", {
+  skip_if_no_querytest()
+  ts <- as.POSIXct("2024-03-10 06:00:00", tz = "UTC")
+  render <- function(tz) withr::with_timezone(tz, render_mocked(
+    "SELECT * FROM t", list(t = data.frame(ts = ts)), "duckdb"
+  ))
+  expect_equal(render("America/Los_Angeles"), render("Asia/Kolkata"))
+  expect_match(render("UTC"), "2024-03-10 06:00:00+00:00", fixed = TRUE)
+})

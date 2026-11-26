@@ -48,10 +48,25 @@
 #' meant. Type the `NA` instead (`NA_integer_`, `NA_character_`,
 #' `as.Date(NA)`, ...) or add a schema entry.
 #'
-#' A `POSIXct` is sent as the wall-clock time R prints for it, with its UTC
-#' offset, to microsecond precision. `NaN` and `Inf` need a schema entry.
-#' Any other column class (list-columns, `difftime`, `integer64`, ...) is
-#' rejected: convert it first.
+#' `NaN` and `Inf` need a schema entry. Any other column class
+#' (list-columns, `difftime`, `integer64`, ...) is rejected: convert it first.
+#'
+#' @section Timestamps and time zones:
+#' A `POSIXct` is an instant, and **SQL sees it on the UTC clock**: it is
+#' written as UTC with a `+00:00` offset, to microsecond precision, whatever
+#' its `tzone` attribute and whatever the machine's time zone. So the
+#' rendered SQL is the same on every machine, and values come back from
+#' DuckDB as the same instant you put in.
+#'
+#' A `TIMESTAMP` column (the inferred type) holds that UTC wall clock: a New
+#' York `2024-01-31 23:30` is `2024-02-01 04:30` in SQL, and falls in
+#' February for `DATE_TRUNC('month', ...)`. When the wall clock matters,
+#' build the timestamps in UTC: `as.POSIXct("2024-01-31 23:30", tz = "UTC")`.
+#'
+#' For a `TIMESTAMPTZ` column, add a schema entry. DuckDB's time-zone-aware
+#' functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its ICU extension,
+#' which DuckDB downloads on first use; on a machine without network access
+#' they fail with an "Extension Autoloading Error".
 #'
 #' @section Dialects:
 #' `source_dialect` and `target_dialect` take the dialect names of the
