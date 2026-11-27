@@ -282,8 +282,29 @@ has_bit64 <- function() requireNamespace("bit64", quietly = TRUE)
 # the same text on every machine, correct for TIMESTAMPTZ, and a TIMESTAMP
 # mock holds the UTC wall clock, which DuckDB's R driver returns as the same
 # instant. Microseconds is Python datetime's precision limit.
+#
+# The fraction is rounded to the nearest microsecond, where `%OS6` truncates
+# (querytest-r#39): the double nearest to 21.674775 lies just below it, so
+# truncation sent .674774 for about half of all values. Splitting off the
+# whole seconds first keeps the subtraction exact; a fraction that rounds up
+# to a full second carries.
 format_posixct <- function(x) {
-  format(x, "%Y-%m-%dT%H:%M:%OS6+00:00", tz = "UTC")
+  if (length(x) == 0L) {
+    return(character())
+  }
+  secs <- as.numeric(x)
+  whole <- floor(secs)
+  micros <- round((secs - whole) * 1e6)
+  carry <- !is.na(micros) & micros >= 1e6
+  whole[carry] <- whole[carry] + 1
+  micros[carry] <- 0
+  out <- paste0(
+    format(.POSIXct(whole, tz = "UTC"), "%Y-%m-%dT%H:%M:%S"),
+    sprintf(".%06.0f", micros),
+    "+00:00"
+  )
+  out[!is.finite(secs)] <- NA_character_
+  out
 }
 
 # For a zero-row mock, Python takes the columns from the schema alone, so the

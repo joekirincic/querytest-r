@@ -43,6 +43,33 @@ test_that("POSIXct is sent as an instant on the UTC clock", {
   expect_equal(enc(utc)$values[[1]], "2024-07-01T08:30:00.250000+00:00")
 })
 
+test_that("POSIXct microseconds are rounded, not truncated (#39)", {
+  # The double nearest to .674775 lies just below it; truncating gave .674774.
+  x <- as.POSIXct("2015-01-20 22:26:21.674775", tz = "UTC")
+  expect_equal(enc(x)$values[[1]], "2015-01-20T22:26:21.674775+00:00")
+
+  # Random six-digit fractions, on both sides of 1970, keep their digits.
+  set.seed(39)
+  n <- 2000
+  stamp <- sprintf(
+    "%04d-%02d-%02dT%02d:%02d:%02d.%06d",
+    sample(1905:2090, n, TRUE), sample(1:12, n, TRUE), sample(1:28, n, TRUE),
+    sample(0:23, n, TRUE), sample(0:59, n, TRUE), sample(0:59, n, TRUE),
+    sample(0:999999, n, TRUE)
+  )
+  x <- as.POSIXct(stamp, tz = "UTC", format = "%Y-%m-%dT%H:%M:%OS")
+  expect_equal(unlist(enc(x)$values), paste0(stamp, "+00:00"))
+})
+
+test_that("rounding a POSIXct carries into the next second, and NA stays NULL", {
+  x <- as.POSIXct("2024-12-31 23:59:59", tz = "UTC") + c(0.9999996, 0.9999994, NA)
+  expect_equal(
+    enc(x)$values,
+    list("2025-01-01T00:00:00.000000+00:00", "2024-12-31T23:59:59.999999+00:00", NULL)
+  )
+  expect_equal(enc(as.POSIXct(character(), tz = "UTC"))$values, list())
+})
+
 test_that("a tz-less POSIXct renders the same on every machine", {
   x <- withr::with_timezone("Asia/Tokyo", as.POSIXct("2024-03-05 09:15:00"))
   tokyo <- withr::with_timezone("Asia/Tokyo", enc(x)$values[[1]])
