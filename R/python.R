@@ -13,7 +13,7 @@ querytest_py_repo <- "https://github.com/joekirincic/querytest-py"
 # range is derived from the version (R/version.R): >= it, < the next minor.
 # The ref is the head commit of querytest-py pull request #16 (0.2.0), not
 # yet merged or tagged: once it is, the ref becomes "v0.2.0".
-querytest_py_ref <- "e5d5abf2733477f80d46fa27cc6d2166259ff2f0"
+querytest_py_ref <- "62b71b3d8fa920f73e99cb8c0b4311130152aff2"
 querytest_py_version <- "0.2.0"
 querytest_python_floor <- ">=3.14.3"
 
@@ -26,6 +26,9 @@ querytest_envname <- function() {
 #' Creates a Python virtual environment and installs the querytest Python
 #' package into it, from GitHub at a pinned commit. Run this once per machine; the
 #' R package finds the environment by name in later sessions.
+#'
+#' The environment holds the Python package, sqlglot and numpy. It does not
+#' hold Python's DuckDB: queries run in R, through the DuckDB R package.
 #'
 #' querytest requires Python 3.14.3 or later. If no such interpreter is found
 #' and [uv](https://docs.astral.sh/uv/) is on the `PATH`, `install_querytest()`
