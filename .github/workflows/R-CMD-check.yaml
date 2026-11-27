@@ -1,0 +1,169 @@
+# R CMD check, with and without querytest's Python side (querytest-r#19).
+#
+# querytest-py is a private repository, and a workflow's GITHUB_TOKEN cannot
+# read another private repository. So:
+#
+# * `check` runs R CMD check --as-cran with no Python, as CRAN would. Every
+#   bridge test skips; the pure-R layer runs. It always runs.
+# * `check-python` installs querytest-py with `install_querytest()` and runs
+#   the same check with QUERYTEST_REQUIRE_PYTHON=true, so a skipped bridge
+#   test fails the job instead of passing silently. It runs only when
+#   querytest-py can be fetched: either the repository secret
+#   QUERYTEST_PY_TOKEN is set (a fine-grained token with read access to
+#   joekirincic/querytest-py's contents), or querytest-py is public. When
+#   neither holds it is skipped, not failed.
+#
+# Two widths, to keep Actions minutes down (macOS bills at 10x, Windows 2x):
+#
+# * narrow, on every push to main and every pull request: ubuntu R release,
+#   once without and once with Python.
+# * wide, monthly and on a manual run with `wide` ticked: without Python on
+#   ubuntu (release, oldrel-1), Windows and macOS (release); with Python on
+#   ubuntu, Windows and macOS (release). R-devel is left out: it has no
+#   binary packages, so installing the dependencies alone takes ~50 minutes.
+
+name: R-CMD-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      wide:
+        description: "Run the wide matrix (Windows and macOS too)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 7 3 * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Choose the matrix; can CI fetch querytest-py?
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.gate.outputs.available }}
+      plain: ${{ steps.matrix.outputs.plain }}
+      with-python: ${{ steps.matrix.outputs.with-python }}
+    steps:
+      - id: matrix
+        env:
+          WIDE: ${{ github.event_name == 'schedule' || inputs.wide == true }}
+        run: |
+          if [ "$WIDE" = "true" ]; then
+            echo 'plain=[{"os":"ubuntu-latest","r":"release"},{"os":"ubuntu-latest","r":"oldrel-1"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+            echo 'with-python=[{"os":"ubuntu-latest","r":"release"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'plain=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+            echo 'with-python=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: gate
+        env:
+          QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          if [ -n "$QUERYTEST_PY_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "QUERYTEST_PY_TOKEN is set: the Python-backed check will run."
+          elif git ls-remote https://github.com/joekirincic/querytest-py HEAD > /dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "querytest-py is public: the Python-backed check will run."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Python-backed check skipped::querytest-py is private and the QUERYTEST_PY_TOKEN secret is not set, so the bridge tests cannot run in CI. See the header of .github/workflows/R-CMD-check.yaml."
+          fi
+
+  check:
+    name: no Python, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    needs: setup
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: ${{ fromJSON(needs.setup.outputs.plain) }}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual", "--as-cran")'
+          error-on: '"warning"'
+          upload-snapshots: true
+
+  check-python:
+    name: with Python, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    needs: setup
+    if: needs.setup.outputs.python == 'true'
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: ${{ fromJSON(needs.setup.outputs.with-python) }}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      # Fail, don't skip, if the bridge tests cannot find Python.
+      QUERYTEST_REQUIRE_PYTHON: "true"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck, local::.
+          needs: check
+
+      # install_querytest() asks uv for Python 3.14.3 when none is found.
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Let git fetch querytest-py
+        env:
+          QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
+        shell: bash
+        run: |
+          if [ -n "$QUERYTEST_PY_TOKEN" ]; then
+            git config --global \
+              url."https://x-access-token:${QUERYTEST_PY_TOKEN}@github.com/joekirincic/querytest-py".insteadOf \
+              "https://github.com/joekirincic/querytest-py"
+          fi
+
+      - name: Install querytest's Python side
+        shell: Rscript {0}
+        run: |
+          querytest::install_querytest()
+          stopifnot(querytest::querytest_available())
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual", "--as-cran")'
+          error-on: '"warning"'
+          upload-snapshots: true

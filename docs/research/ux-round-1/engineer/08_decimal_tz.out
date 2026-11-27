@@ -1,0 +1,49 @@
+TZ env:   Sys.timezone(): America/New_York 
+== DECIMAL scale: FX rate 4dp
+   rate converted
+1 1.235     123.5
+2 0.000       0.0
+WITH __qt_mock__fx AS (SELECT CAST(1.2345 AS DECIMAL) AS rate, 100 AS amt UNION ALL SELECT CAST(0.0001 AS DECIMAL) AS rate, 100 AS amt) SELECT rate FROM __qt_mock__fx 
+== same with NUMERIC
+   rate
+1 1.235
+2 0.000
+== no schema: inferred decimal literal
+    rate converted
+1 1.2345    123.45
+2 0.0001      0.01
+== decimal widening overflow
+             x
+1 1.234568e+17
+2 3.000000e-01
+WITH __qt_mock__t AS (SELECT 1.234567890123457e+17 AS x UNION ALL SELECT 0.30000000000000004 AS x) SELECT x FROM __qt_mock__t 
+== SUM of double money column, typical: c(19.99, 5.01) * many
+      s            ty
+1 12500 DECIMAL(38,2)
+== NaN render for postgres / bigquery / duckdb targets
+postgres : WITH __qt_mock__t AS (SELECT CAST(nan AS DOUBLE PRECISION) AS x UNION ALL SELECT CAST(inf AS DOUBLE PRECISION) AS x UNION ALL SELECT CAST(-Infinity AS DOUBLE PRECISION) AS x) SELECT x FROM __qt_mock__t 
+duckdb : WITH __qt_mock__t AS (SELECT CAST(nan AS DOUBLE) AS x UNION ALL SELECT CAST(inf AS DOUBLE) AS x UNION ALL SELECT CAST(-Infinity AS DOUBLE) AS x) SELECT x FROM __qt_mock__t 
+bigquery : WITH __qt_mock__t AS (SELECT CAST(nan AS FLOAT64) AS x UNION ALL SELECT CAST(inf AS FLOAT64) AS x UNION ALL SELECT CAST(-Infinity AS FLOAT64) AS x) SELECT x FROM __qt_mock__t 
+== NaN with schema FLOAT / REAL
+ERROR class: rlang_error, error, condition 
+Binder Error: Referenced column "nan" was not found because the FROM clause is missing
+
+LINE 1: WITH __qt_mock__t AS (SELECT CAST(nan AS REAL) AS x UNION ALL SELECT CAST(inf AS REAL) AS...
+                                          ^
+ℹ Context: rapi_prepare
+ℹ Error type: BINDER 
+== VARCHAR(10), TIMESTAMP(3) params
+ERROR class: querytest_invalid_schemas_error, querytest_error, error, condition 
+Schema `t` column `x` has parameterized type `VARCHAR(10)`. querytest schemas take base types only; use `VARCHAR`. 
+[1] "WITH __qt_mock__t AS (SELECT CAST('a' AS VARCHAR) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST('a' AS TEXT) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1.0 AS DOUBLE PRECISION) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1.0 AS DOUBLE PRECISION) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1 AS BIGINT) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1 AS INT64) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1.5 AS NUMERIC) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1.5 AS BIGNUMERIC) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST('2024-01-01 00:00:00+00:00' AS TIMESTAMP) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST('2024-01-01 00:00:00+00:00' AS DATETIME) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST('2024-01-01 00:00:00+00:00' AS TIMESTAMPTZ) AS x) SELECT x FROM __qt_mock__t"
+[1] "WITH __qt_mock__t AS (SELECT CAST(1 AS SUPER) AS x) SELECT x FROM __qt_mock__t"

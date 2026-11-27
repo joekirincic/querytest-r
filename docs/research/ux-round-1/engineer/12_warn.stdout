@@ -1,0 +1,8 @@
+gaps:
+character(0)
+withCallingHandlers capture:
+R warnings: 0  R messages: 0 
+strict_translation:
+[1] "WITH __qt_mock__t AS (SELECT CAST('2024-01-01 00:00:00+00:00' AS TIMESTAMPTZ) AS ts) SELECT EXTRACT(EPOCH FROM CAST('2024-01-01 00:00:00+00' AS TIMESTAMPTZ)) AS e FROM __qt_mock__t"
+suppressWarnings/suppressMessages:
+done

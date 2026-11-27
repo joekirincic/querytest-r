@@ -1,0 +1,14 @@
+formals render_mocked: sql, mocks, source_dialect, target_dialect, schemas, strict, strict_translation, select_cte 
+options set by pkg:  
+RETICULATE_PYTHON= /nonexistent/python 
+available: FALSE 
+class: querytest_not_installed_error, querytest_error, error, condition 
+The querytest Python package is not available. Run `querytest::install_querytest()` once, then restart R. 
+NULL
+formals render_mocked: sql, mocks, source_dialect, target_dialect, schemas, strict, strict_translation, select_cte 
+options set by pkg: querytest.envname 
+RETICULATE_PYTHON=  
+available: FALSE 
+class: querytest_not_installed_error, querytest_error, error, condition 
+The querytest Python package is not available. Run `querytest::install_querytest()` once, then restart R. 
+NULL

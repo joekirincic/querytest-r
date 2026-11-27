@@ -1,0 +1,59 @@
+== A only Raw.Orders key
+<querytest_plan> source dialect: postgres
+! unused mocks: raw.orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  Raw.Orders
+  CTEs:         (none)
+== B quoted key
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       Raw.Orders
+  passthrough:  (none)
+  CTEs:         (none)
+== C two keys that normalize the same: orders & ORDERS
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       orders
+  passthrough:  (none)
+  CTEs:         (none)
+  a
+1 2
+== D raw.orders and orders both in query
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       orders, raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+== E quoted mixed-case column names in mock
+ERROR class: rlang_error, error, condition 
+Parser Error: syntax error at or near "id"
+
+LINE 1: WITH __qt_mock__t AS (SELECT 1 AS OrderId, 2 AS order id) SELECT "OrderId", "order id" FROM __qt_mock__t
+                                                              ^
+ℹ Context: rapi_prepare
+ℹ Error type: PARSER 
+== F column referenced unquoted mixed-case (Postgres folds)
+  OrderId
+1       1
+== G table name with special chars / reserved word
+  a
+1 1
+  a
+1 1
+== H mock name colliding with a CTE name
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  (none)
+  CTEs:         orders
+  a
+1 5
+== I string with quotes / unicode / newline in mock
+            s  n
+1     O'Brien  7
+2     naïve ☃  7
+3        a\nb  3
+4 back\\slash 10
+5              0

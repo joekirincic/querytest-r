@@ -1,0 +1,67 @@
+
+> library(querytest)
+
+> library(tibble)
+
+> orders <- tibble(order_id = 1:3, amount = c(10, 20, 30))
+
+> print(analyze('SELECT SUM(amount) AS total FROM "Orders"', list(Orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  Orders
+  CTEs:         (none)
+
+> print(analyze('SELECT SUM(amount) AS total FROM "Orders"', list(`"Orders"` = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       Orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+> r <- tryCatch(run_mocked('SELECT SUM(amount) AS total FROM "Orders"', list(`"Orders"` = orders), "postgres"), error = function(e) conditionMessage(e)); print(r)
+  total
+1    60
+
+> print(analyze('SELECT SUM(amount) AS total FROM orders', list(Orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+> # snowflake quoted lower
+> print(analyze('SELECT SUM(amount) AS total FROM "orders"', list(orders = orders), "snowflake"))
+<querytest_plan> source dialect: snowflake
+! unused mocks: ORDERS
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  orders
+  CTEs:         (none)
+
+> print(analyze('SELECT SUM(amount) AS total FROM orders', list(orders = orders), "snowflake"))
+<querytest_plan> source dialect: snowflake
+  unused mocks: (none)
+  mocked:       ORDERS
+  passthrough:  (none)
+  CTEs:         (none)
+
+> # multi statement
+> print(analyze("SELECT COUNT(*) AS n FROM orders; SELECT COUNT(*) AS n2 FROM refunds", list(orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  (none)
+  CTEs:         (none)
+
+> print(analyze("SELECT COUNT(*) AS n FROM orders;", list(orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+  unused mocks: (none)
+  mocked:       orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+> cat(render_mocked("SELECT COUNT(*) AS n FROM orders; SELECT 2 AS y", list(orders = orders), "postgres"), "\n")
+SELECT COUNT(*) AS n FROM orders; SELECT 2 AS y 

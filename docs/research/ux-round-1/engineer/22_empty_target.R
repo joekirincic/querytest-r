@@ -1,0 +1,10 @@
+library(querytest)
+sql <- readLines("sql/fct_orders_incremental.sql")
+ts <- function(x) as.POSIXct(x, tz = "UTC")
+orders <- data.frame(order_id = 1:2, customer_id = c(1L, 7L), amount = c(10, 30), updated_at = ts(c("2024-01-01", "2024-03-01")))
+scd <- data.frame(customer_id = 1L, segment = "smb", valid_from = ts("2023-01-01"), valid_to = ts(NA))
+mocks <- list(`raw.orders` = orders, `analytics.fct_orders` = data.frame(updated_at = ts(character())), `analytics.dim_customer_scd` = scd)
+sch <- list(`raw.orders` = c(updated_at = "TIMESTAMP"), `analytics.fct_orders` = c(updated_at = "TIMESTAMP"),
+            `analytics.dim_customer_scd` = c(valid_from = "TIMESTAMP", valid_to = "TIMESTAMP"))
+print(run_mocked(sql, mocks, "postgres", schemas = sch, strict = TRUE))
+cat(render_mocked("SELECT * FROM analytics.fct_orders", mocks["analytics.fct_orders"], "postgres", schemas = sch["analytics.fct_orders"]), "\n")

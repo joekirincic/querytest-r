@@ -50,6 +50,6 @@ renv/staging/
 # macOS
 .DS_Store
 
-# NOTE: pkgdown normally writes its site to docs/, but docs/ here holds the
-# agent-facing documentation that is tracked in git. Whoever wires up pkgdown
-# should point it somewhere else (or ignore only the generated subtree).
+# pkgdown builds to pkgdown-site/ (see _pkgdown.yml), because docs/ holds the
+# agent-facing documentation tracked in git.
+pkgdown-site/

@@ -1,0 +1,35 @@
+
+> library(querytest); library(tibble)
+
+> inp <- tibble(name = c("back\\slash", "C:\\temp\\new"))
+
+> nchar(inp$name)
+[1] 10 11
+
+> for (d in c("postgres", "snowflake", "duckdb")) {
++   cat("--", d, "\n")
++   cat(render_mocked("SELECT name FROM products", list(products = inp), d), "\n")
++   o <- run_mocked("SELECT name, LENGTH(name) AS len FROM products", list(products = inp), d)
++   print(o); print(nchar(o$name)); print(identical(o$name, inp$name))
++ }
+-- postgres 
+WITH __qt_mock__products AS (SELECT 'back\slash' AS name UNION ALL SELECT 'C:\temp\new' AS name) SELECT name FROM __qt_mock__products 
+           name len
+1   back\\slash  10
+2 C:\\temp\\new  11
+[1] 10 11
+[1] TRUE
+-- snowflake 
+WITH __qt_mock__PRODUCTS AS (SELECT 'back\\slash' AS name UNION ALL SELECT 'C:\\temp\\new' AS name) SELECT name FROM __qt_mock__PRODUCTS 
+           name len
+1   back\\slash  10
+2 C:\\temp\\new  11
+[1] 10 11
+[1] TRUE
+-- duckdb 
+WITH __qt_mock__products AS (SELECT 'back\slash' AS name UNION ALL SELECT 'C:\temp\new' AS name) SELECT name FROM __qt_mock__products 
+           name len
+1   back\\slash  10
+2 C:\\temp\\new  11
+[1] 10 11
+[1] TRUE

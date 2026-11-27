@@ -1,0 +1,186 @@
+
+#### multi-statement render 
+SELECT 1 FROM orders; SELECT 2 FROM orders 
+
+#### multi-statement analyze 
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  (none)
+  CTEs:         (none)
+
+#### schema key typo + strict 
+  id
+1  1
+2  2
+
+#### MERGE target mock + strict 
+ERROR class: querytest_unmocked_table_error, querytest_error, error, condition 
+strict mode: mock keys that matched no table: analytics.fct 
+
+#### MERGE analyze 
+<querytest_plan> source dialect: postgres
+! unused mocks: analytics.fct
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       raw.orders
+  passthrough:  (none)
+  CTEs:         (none)
+
+#### div by zero gap? 
+character(0)
+
+#### integer div on mocks -> rendered 
+WITH __qt_mock__orders AS (SELECT 1 AS id, 5 AS amt UNION ALL SELECT 2 AS id, 7 AS amt) SELECT amt // id AS x FROM __qt_mock__orders 
+
+#### integer div with double mock -> gap? 
+character(0)
+
+#### integer div double mock run 
+    x
+1 5.0
+2 3.5
+
+#### int div through CTE (provable?) 
+character(0)
+
+#### int div through CTE run 
+  x
+1 5
+2 3
+
+#### int div on COUNT(*) (dbt avg idiom) 
+  avg
+1   6
+
+#### int div on COUNT(*) gaps 
+character(0)
+
+#### strict_translation on passthrough div 
+ERROR class: querytest_unfaithful_translation_error, querytest_error, error, condition 
+strict translation: constructs not provably faithful to duckdb: integer division not provably faithful: a / b 
+
+#### Postgres-specific constructs into DuckDB
+
+#### SELECT DISTINCT ON (id) id, amt FROM orders ORDER BY id, amt DESC 
+  id amt
+1  1   5
+2  2   7
+
+#### SELECT id, amt FROM orders WHERE amt > ANY(ARRAY[1,6]) 
+  id amt
+1  1   5
+2  2   7
+
+#### SELECT id::text || '-' || amt::text AS k FROM orders 
+    k
+1 1-5
+2 2-7
+
+#### SELECT to_char(DATE '2024-01-05', 'YYYY-MM') AS m FROM orders 
+        m
+1 2024-01
+2 2024-01
+
+#### SELECT date_trunc('month', TIMESTAMP '2024-01-05 10:00') AS m FROM orders 
+           m
+1 2024-01-01
+2 2024-01-01
+
+#### SELECT generate_series(1,2) AS g FROM orders 
+  g
+1 1
+2 2
+3 1
+4 2
+
+#### SELECT id FROM orders WHERE amt::numeric(10,2) > 5.5 
+  id
+1  2
+
+#### SELECT string_agg(id::text, ',' ORDER BY id) AS s FROM orders 
+    s
+1 1,2
+
+#### SELECT id, LAG(amt) OVER (ORDER BY id) AS prev FROM orders 
+  id prev
+1  1   NA
+2  2    5
+
+#### SELECT id, amt FROM orders ORDER BY amt DESC NULLS LAST LIMIT 1 
+  id amt
+1  2   7
+
+#### SELECT COALESCE(NULLIF(amt, 5), 0) AS a FROM orders 
+  a
+1 0
+2 7
+
+#### SELECT id FROM orders WHERE id IN (SELECT id FROM orders WHERE amt > 6) 
+  id
+1  2
+
+#### SELECT (amt > 5)::int AS flag FROM orders 
+  flag
+1    0
+2    1
+
+#### SELECT md5(id::text) AS h FROM orders 
+                                 h
+1 c4ca4238a0b923820dcc509a6f75849b
+2 c81e728d9d4c2f636f067f89cc14862c
+
+#### SELECT EXTRACT(epoch FROM TIMESTAMPTZ '2024-01-01 00:00:00+00') AS e FROM orders 
+EXTRACT from TIMESTAMPTZ / TIMESTAMPLTZ may produce different results due to timezone handling differences
+ERROR class: rlang_error, error, condition 
+Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
+Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "icu" is an existing extension.
+
+Install it first using "INSTALL icu".
+ℹ Context: rapi_prepare
+ℹ Error type: AUTOLOAD 
+
+#### Redshift / BigQuery constructs
+
+#### redshift GETDATE/DATEADD 
+           d
+1 2024-01-02
+2 2024-01-02
+
+#### redshift NVL / LISTAGG 
+  a   l
+1 5 1,2
+2 7 1,2
+
+#### bigquery QUALIFY dedup 
+  id amt
+1  1   5
+2  2   7
+
+#### bigquery SAFE_DIVIDE / DATE_TRUNC 
+   x          m
+1 NA 2024-03-01
+2 NA 2024-03-01
+
+#### bigquery int division operator / 
+    r d
+1 5.0 5
+2 3.5 3
+
+#### bigquery TIMESTAMP literal with tz 
+ERROR class: rlang_error, error, condition 
+Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
+Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "icu" is an existing extension.
+
+Install it first using "INSTALL icu".
+ℹ Context: rapi_prepare
+ℹ Error type: AUTOLOAD 
+
+#### bigquery UNNEST 
+  x
+1 1
+2 2
+3 1
+4 2

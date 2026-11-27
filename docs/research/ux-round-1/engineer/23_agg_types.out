@@ -1,0 +1,12 @@
+'data.frame':	1 obs. of  4 variables:
+ $ n: num 3
+ $ s: num 6
+ $ m: int 3
+ $ b: num 1
+'data.frame':	1 obs. of  3 variables:
+ $ n  :integer64 3 
+ $ s  : num 6
+ $ big:integer64 9007199254740993 
+integer64
+[1] 9007199254740993
+multi-date-col error: cannot render value datetime.date(2024, 1, 1) of type date as a SQL literal without a schema. Provide a schema entry for this column. 

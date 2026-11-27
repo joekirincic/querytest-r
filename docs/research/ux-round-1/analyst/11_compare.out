@@ -1,0 +1,78 @@
+
+> library(querytest); library(tibble); library(testthat)
+
+> sql <- readLines("sql/monthly_net_revenue.sql")
+
+> utc <- function(x) as.POSIXct(x, tz = "UTC")
+
+> orders <- tribble(
++   ~order_id, ~amount, ~status,     ~created_at,
++   1L, 100, "paid", utc("2024-01-15 10:00:00"),
++   2L, 50, "paid", utc("2024-01-31 23:30:00"),
++   3L, 80, "paid", utc("2024-02-02 09:00:00"))
+
+> refunds <- tribble(~order_id, ~refund_amount, 1L, 30, 1L, 10)
+
+> out <- run_mocked(sql, list(finance.orders = orders, finance.refunds = refunds), "postgres",
++   schemas = list(finance.orders = c(created_at = "TIMESTAMP")), strict = TRUE)
+
+> str(out)
+'data.frame':	2 obs. of  4 variables:
+ $ month        : Date, format: "2024-01-01" "2024-02-01"
+ $ n_orders     : num  2 1
+ $ gross_revenue: num  150 80
+ $ net_revenue  : num  110 80
+
+> expected <- tibble(month = as.Date(c("2024-01-01", "2024-02-01")), n_orders = c(2L, 1L),
++                    gross_revenue = c(150, 80), net_revenue = c(110, 80))
+
+> r <- tryCatch(expect_equal(as_tibble(out), expected), error = function(e) print(e))
+
+> r <- tryCatch(expect_identical(as_tibble(out), expected), error = function(e) print(e))
+<expectation_failure/expectation/error/condition>
+Expected `as_tibble(out)` to be identical to `expected`.
+Differences:
+Objects equal but not identical
+Backtrace:
+    ▆
+ 1. ├─base::source(...)
+ 2. │ ├─base::withVisible(eval(ei, envir))
+ 3. │ └─base::eval(ei, envir)
+ 4. │   └─base::eval(ei, envir)
+ 5. ├─base::tryCatch(expect_identical(as_tibble(out), expected), error = function(e) print(e)) at 11_compare.R:16:1
+ 6. │ └─base (local) tryCatchList(expr, classes, parentenv, handlers)
+ 7. │   └─base (local) tryCatchOne(expr, names, parentenv, handlers[[1L]])
+ 8. │     └─base (local) doTryCatch(return(expr), name, parentenv, handler)
+ 9. └─testthat::expect_identical(as_tibble(out), expected)
+
+> # zero-row refunds with schema
+> out0 <- run_mocked(sql, list(finance.orders = orders, finance.refunds = refunds[0,]), "postgres",
++   schemas = list(finance.orders = c(created_at = "TIMESTAMP"), finance.refunds = c(order_id = "INT", refund_amount = "DOUBLE")), strict = TRUE)
+
+> out0
+       month n_orders gross_revenue net_revenue
+1 2024-01-01        2           150         150
+2 2024-02-01        1            80          80
+
+> # zero-row with partial schema
+> r <- tryCatch(run_mocked(sql, list(finance.orders = orders, finance.refunds = refunds[0,]), "postgres",
++   schemas = list(finance.orders = c(created_at = "TIMESTAMP"), finance.refunds = c(refund_amount = "DOUBLE")), strict = TRUE), error = function(e) print(e))
+<querytest_mock_shape_error in run_mocked(sql, list(finance.orders = orders, finance.refunds = refunds[0,     ]), "postgres", schemas = list(finance.orders = c(created_at = "TIMESTAMP"),     finance.refunds = c(refund_amount = "DOUBLE")), strict = TRUE): Mock `finance.refunds` has zero rows, so its schema must name exactly its columns. Missing from schema: `order_id`.>
+
+> # Integer division trap: amounts typed as 100 (double) vs 100L
+> avg_sql <- "SELECT SUM(amount) / COUNT(*) AS avg_amt FROM orders"
+
+> run_mocked(avg_sql, list(orders = tibble(amount = c(10L, 15L))), "postgres")
+  avg_amt
+1      12
+
+> run_mocked(avg_sql, list(orders = tibble(amount = c(10, 15))), "postgres")
+  avg_amt
+1    12.5
+
+> # In real Postgres, amount would be NUMERIC; what does schema NUMERIC do?
+> run_mocked(avg_sql, list(orders = tibble(amount = c(10L, 15L))), "postgres", schemas = list(orders = c(amount = "NUMERIC(10,2)")))
+Error in run_mocked(avg_sql, list(orders = tibble(amount = c(10L, 15L))),  : 
+  Schema `orders` column `amount` has parameterized type `NUMERIC(10,2)`. querytest schemas take base types only; use `NUMERIC`.
+Calls: source ... render_impl -> prepare_inputs -> resolve_schema_types -> qt_abort
+Execution halted

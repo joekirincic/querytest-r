@@ -1,0 +1,13 @@
+[1] ‘0.0.0.9000’
+[1] "analyze"             "install_querytest"   "querytest_available"
+[4] "render_mocked"       "run_mocked"          "to_sql"             
+[7] "translation_gaps"   
+Vignettes in package ‘querytest’:
+
+querytest               Getting started with querytest (source, html)
+testing-sql             Testing SQL with testthat (source, html)
+
+[1] "/private/tmp/claude-501/-Users-joe-Desktop-projects-ds-projects-querytest-r/ade3a71a-5e26-5602-82ac-31413a75f485/scratchpad/ux/lib/querytest/doc"
+[1] "index.html"       "querytest.html"   "querytest.Rmd"    "testing-sql.html"
+[5] "testing-sql.Rmd" 
+[1] TRUE

@@ -1,1 +1,163 @@
-# querytest-r
+
+<!-- README.md is generated from README.Rmd, which needs querytest's Python
+side to knit. Edit README.Rmd, then run devtools::build_readme(). -->
+
+# querytest
+
+Unit-test SQL queries in R by replacing real table references with CTEs
+built from mock data frames. The rewritten query is self-contained, so
+it runs on any DBI connection, or can be handed off to your own engine
+as a string.
+
+querytest brings the Python package
+[querytest](https://github.com/joekirincic/querytest-py) to R through
+[reticulate](https://rstudio.github.io/reticulate/). Python does the
+rewrite; the query always runs in R.
+
+> **Status: proof of concept.** The API mirrors Python querytest and
+> works, but expect it to change.
+
+## Install
+
+``` r
+# install.packages("pak")
+pak::pak("joekirincic/querytest-r")
+
+# Once per machine: create a Python environment with querytest in it.
+querytest::install_querytest()
+```
+
+querytest needs Python 3.14.3 or later, and git to install the Python
+package from GitHub. If you have [uv](https://docs.astral.sh/uv/),
+`install_querytest()` downloads Python for you. Restart R afterwards;
+`querytest_available()` tells you whether the Python side is ready.
+
+## Quick start
+
+``` r
+library(querytest)
+
+run_mocked(
+  "SELECT user_id, COUNT(*) AS n FROM analytics.events
+   GROUP BY user_id ORDER BY user_id",
+  mocks = list("analytics.events" = data.frame(user_id = c(1L, 1L, 2L))),
+  source_dialect = "postgres"
+)
+#>   user_id n
+#> 1       1 2
+#> 2       2 1
+```
+
+By default, `run_mocked()` runs the rewritten query on a fresh in-memory
+DuckDB database, translating it to DuckDB’s dialect on the way. Pass
+`con =` to run it on your own DBI connection instead, so
+dialect-specific functions and types behave as they would in production.
+
+Column types come from your data: integers, doubles, strings, logicals,
+dates and date-times all work without declaring anything, and so do
+empty mocks.
+
+## In a test
+
+`expect_query_result()` is a testthat expectation that runs the query
+and compares the rows:
+
+``` r
+testthat::test_that("events are counted per user", {
+  expect_query_result(
+    "SELECT user_id, COUNT(*) AS n FROM events GROUP BY user_id ORDER BY user_id",
+    list(events = data.frame(user_id = c(1L, 1L, 2L))),
+    data.frame(user_id = 1:2, n = c(2L, 1L)),
+    source_dialect = "postgres"
+  )
+})
+#> Test passed with 1 success 🥳.
+```
+
+Set `options(querytest.source_dialect = "postgres")` in your test setup
+and the dialect can be left out of every call.
+
+## Just the rewritten SQL
+
+`render_mocked()` returns the rewritten query as a string, to run
+however you like. `pretty = TRUE` lays it out one clause per line:
+
+``` r
+sql <- render_mocked(
+  "SELECT * FROM analytics.events",
+  mocks = list("analytics.events" = data.frame(user_id = 1L)),
+  source_dialect = "postgres",
+  pretty = TRUE
+)
+cat(sql)
+#> WITH __qt_mock__analytics__events AS (
+#>   SELECT
+#>     1 AS user_id
+#> )
+#> SELECT
+#>   *
+#> FROM __qt_mock__analytics__events AS events
+```
+
+`run_mocked()` is exactly this followed by `DBI::dbGetQuery()`.
+
+## Inspect what happened
+
+`analyze()` describes the rewrite *without* running it: which tables
+were **mocked**, which were left as **passthrough** (resolved against
+your real connection), and which mock keys went **unused**, meaning a
+mock that matched nothing, usually a typo.
+
+``` r
+analyze(
+  "SELECT * FROM analytics.events e JOIN dim_date d ON e.d = d.d",
+  mocks = list(
+    "analytics.events" = data.frame(d = 1L),
+    "analytics.event" = data.frame(d = 1L)
+  ),
+  source_dialect = "duckdb"
+)
+#> <querytest_plan> source dialect: duckdb
+#> ! unused mocks: analytics.event
+#>   These mock keys matched no table in the query. Usually a typo.
+#>   mocked:       analytics.events
+#>   passthrough:  dim_date
+#>   CTEs:         (none)
+```
+
+`run_mocked()` and `render_mocked()` make an unused mock an error, a
+`querytest_unmocked_table_error`, so a typo cannot silently test the
+real table. Pass `strict = FALSE` when one shared list of mocks is meant
+to cover several queries. Passthrough tables are always allowed: leaving
+real tables to resolve against your connection is a supported workflow,
+not an error.
+
+## How it works
+
+querytest parses your SQL with [sqlglot](https://sqlglot.com), finds
+every real-table reference (CTEs already in the query are left alone),
+and rewrites the query so each mocked table is replaced by an injected
+CTE built from the mock rows. The output is a single self-contained
+statement.
+
+In R, only your mock data and the SQL string cross into Python. The
+query runs in R, over DBI, and its results never pass through Python.
+
+## Dialect translation
+
+Set `target_dialect` to translate a query from its `source_dialect` to
+another engine: write Postgres- or Redshift-flavoured SQL, say, and run
+it on DuckDB. Where a construct may not keep its meaning, such as an
+integer division whose operands cannot be proven integer, querytest
+leaves it as is and warns, once per call, listing every such
+**translation gap**. Pass `strict_translation = TRUE` to make that an
+error, or ask `translation_gaps(analyze(...))` for the list.
+
+## Learn more
+
+- `vignette("querytest")`: getting started, including types, table
+  names, timestamps, passthrough tables, dialects and current limits.
+- `vignette("testing-sql")`: unit-testing SQL with testthat.
+- `?querytest_options`: project-wide defaults.
+- `?querytest_error`: every error class, for `tryCatch()` and
+  `expect_error()`.

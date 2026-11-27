@@ -1,0 +1,608 @@
+
+
+===== analyze.Rd =====
+Analyse a query against a set of mocks without rendering it
+
+Description:
+
+     Parses ‘sql’, finds its real-table references, and matches them
+     against ‘mocks’. The result reports which tables were *mocked*,
+     which were left as *passthrough*, which mock keys went *unused*
+     (matched no table, usually a typo), and the query's top-level CTE
+     names. Printing it is the quickest way to find out why a mock did
+     not apply.
+
+Usage:
+
+     analyze(sql, mocks, source_dialect, schemas = NULL)
+     
+Arguments:
+
+     sql: The query under test, as a character vector. A vector longer
+          than one is joined with newlines, so ‘readLines("query.sql")’
+          works.
+
+   mocks: A named list of data frames. Each name is a table name in
+          ‘sql’, matched after the dialect's identifier normalization
+          (so ‘"Orders"’ matches ‘orders’ in Postgres); each data frame
+          holds that table's mock rows. Tibbles and data.tables work
+          too.
+
+source_dialect: The sqlglot dialect ‘sql’ is written in, such as
+          ‘"duckdb"’, ‘"postgres"’, ‘"snowflake"’ or ‘"bigquery"’.
+
+ schemas: Column types for columns whose type cannot be inferred from
+          the rows: a named list keyed by table name, each element a
+          named character vector of sqlglot type names, e.g.
+          ‘list(orders = c(placed = "DATE", total = "DECIMAL"))’. Type
+          names are case-insensitive.
+
+Details:
+
+     ‘analyze()’ does not build the mock CTEs, so it reports what
+     matched even when the mock rows themselves could not be rendered.
+     Unlike ‘render_mocked()’ it has no ‘strict’ argument: it reports
+     facts, and ‘strict’ is a policy applied on top of them.
+
+Value:
+
+     A ‘querytest_plan’: a list with character vectors ‘mocked’,
+     ‘passthrough’, ‘unused_mocks’ (all sorted normalized names) and
+     ‘cte_names’ (in declaration order), plus the ‘inputs’ it was built
+     from. It holds no Python objects, so it can be saved and reloaded.
+     Use ‘to_sql()’ and ‘translation_gaps()’ on it.
+
+See Also:
+
+     Other querytest API: ‘querytest_error’, ‘render_mocked()’,
+     ‘run_mocked()’
+
+Examples:
+
+     plan <- analyze(
+       "SELECT * FROM events e JOIN dim_date d ON e.d = d.d",
+       mocks = list(events = data.frame(d = 1L), evnets = data.frame(d = 1L)),
+       source_dialect = "duckdb"
+     )
+     plan
+     
+
+
+===== install_querytest.Rd =====
+Install the querytest Python package
+
+Description:
+
+     Creates a Python virtual environment and installs the querytest
+     Python package into it, from GitHub at a pinned tag. Run this once
+     per machine; the R package finds the environment by name in later
+     sessions.
+
+Usage:
+
+     install_querytest(
+       envname = querytest_envname(),
+       ref = querytest_py_ref,
+       python_version = querytest_python_floor,
+       force = FALSE
+     )
+     
+Arguments:
+
+ envname: Name of the virtual environment, created under
+          ‘reticulate::virtualenv_root()’. If you change it, also set
+          ‘options(querytest.envname = )’ so later sessions can find
+          it.
+
+     ref: The git ref (tag, branch or commit) of querytest-py to
+          install.
+
+python_version: Version constraint for the interpreter.
+
+   force: If ‘TRUE’, delete and recreate an existing environment.
+
+Details:
+
+     querytest requires Python 3.14.3 or later. If no such interpreter
+     is found and uv is on the ‘PATH’, ‘install_querytest()’ asks uv to
+     download one (about 100 MB, a few seconds). Otherwise it stops and
+     tells you how to get one.
+
+Value:
+
+     The path to the environment's Python, invisibly.
+
+See Also:
+
+     Other installation: ‘querytest_available()’
+
+Examples:
+
+     ## Not run:
+     
+     install_querytest()
+     ## End(Not run)
+     
+
+
+===== querytest-package.Rd =====
+querytest: unit-test SQL with mock data frames
+
+Description:
+
+     querytest rewrites a SQL query so that every table you mock is
+     replaced by a CTE built from your rows. The rewritten query is
+     self-contained: no temp tables, no schema setup, no database state
+     to clean up. Run it on an in-memory DuckDB database, on your own
+     DBI connection, or take it away as a string.
+
+Details:
+
+     The rewrite is done by the Python package querytest through
+     reticulate. Only your mock data and SQL strings cross into Python:
+     the query itself always runs in R, over DBI, and its results never
+     pass through Python. Run ‘install_querytest()’ once to set up the
+     Python side.
+
+The functions:
+
+     The three core functions have the same names and arguments as in
+     Python querytest:
+
+        • ‘run_mocked()’ rewrites a query and runs it, returning a data
+          frame.
+
+        • ‘render_mocked()’ returns the rewritten SQL for you to run
+          yourself.
+
+        • ‘analyze()’ reports which tables were mocked, which pass
+          through to the real database, and which mocks matched
+          nothing, without rendering.
+
+     ‘to_sql()’ and ‘translation_gaps()’ work on the plan ‘analyze()’
+     returns. Errors are classed conditions, described in
+     querytest_error.
+
+Vocabulary:
+
+     querytest's documentation uses the terms defined in the Python
+     package's glossary: a _mock_ stands in for a table; a _passthrough
+     table_ is a real table left alone because no mock matched it; an
+     _unused mock_ is a mock key that matched no table, usually a typo;
+     a _Rewrite Plan_ is what ‘analyze()’ returns.
+
+Author(s):
+
+     *Maintainer*: joekirincic <mailto:jdkirincic@gmail.com> [copyright
+     holder]
+
+     Authors:
+
+        • joekirincic <mailto:jdkirincic@gmail.com> [copyright holder]
+
+See Also:
+
+     ‘vignette("querytest")’ to get started, and
+     ‘vignette("testing-sql")’ for writing testthat tests with
+     querytest.
+
+
+
+===== querytest_available.Rd =====
+Is querytest's Python side available?
+
+Description:
+
+     Returns ‘TRUE’ if the querytest Python package can be used in this
+     session, ‘FALSE’ otherwise. It never installs anything and never
+     errors, so it is safe in @examplesIf, ‘testthat::skip_if_not()’,
+     and your own tests.
+
+Usage:
+
+     querytest_available()
+     
+Details:
+
+     Python is looked for, in order: an already-initialized Python; the
+     ‘RETICULATE_PYTHON’ environment variable; the virtual environment
+     ‘install_querytest()’ creates. If none applies it returns ‘FALSE’
+     without starting Python.
+
+Value:
+
+     A single logical.
+
+See Also:
+
+     Other installation: ‘install_querytest()’
+
+Examples:
+
+     querytest_available()
+     
+
+
+===== querytest_error.Rd =====
+Conditions signalled by querytest
+
+Description:
+
+     Every error querytest signals inherits from ‘querytest_error’, so
+     ‘tryCatch(expr, querytest_error = function(e) ...)’ catches all of
+     them, and ‘testthat::expect_error(expr, class =
+     "querytest_mock_shape_error")’ targets one. The more specific
+     classes are:
+
+Details:
+
+     *From querytest's own checks* (the names of the Python
+     exceptions):
+
+        • ‘querytest_missing_schema_error’: a column's type cannot be
+          inferred: a zero-row mock or an all-‘NA’ column with no
+          schema entry.
+
+        • ‘querytest_ambiguous_type_error’: a value cannot be written
+          as a SQL literal without a schema entry (a date, ‘NaN’,
+          ‘Inf’).
+
+        • ‘querytest_mock_shape_error’: a mock's columns and its schema
+          disagree, or its column names are empty or duplicated.
+
+        • ‘querytest_unmocked_table_error’: with ‘strict = TRUE’, a
+          mock key matched no table.
+
+        • ‘querytest_unknown_cte_error’: ‘select_cte’ names no
+          top-level CTE.
+
+        • ‘querytest_unfaithful_translation_error’: with
+          ‘strict_translation = TRUE’, a construct may not keep its
+          meaning in ‘target_dialect’.
+
+        • ‘querytest_parse_error’: ‘sql’ could not be parsed in
+          ‘source_dialect’.
+
+     *From the R side:*
+
+        • ‘querytest_invalid_mocks_error’: ‘mocks’ is not a uniquely
+          named list of data frames.
+
+        • ‘querytest_unsupported_column_error’: a mock column has a
+          class querytest cannot send to SQL, such as a list-column or
+          ‘integer64’.
+
+        • ‘querytest_invalid_schemas_error’: ‘schemas’ is malformed or
+          names an unknown type.
+
+        • ‘querytest_invalid_argument_error’: another argument has the
+          wrong type.
+
+        • ‘querytest_passthrough_error’: ‘run_mocked()’ with ‘con =
+          NULL’ on a query that reads an unmocked table.
+
+        • ‘querytest_dialect_mismatch_error’: ‘run_mocked()’ on a
+          DuckDB ‘con’ with a non-DuckDB ‘source_dialect’ and no
+          ‘target_dialect’.
+
+        • ‘querytest_not_installed_error’: the Python side is not
+          available; run ‘install_querytest()’.
+
+        • ‘querytest_python_error’: anything else Python raised. This
+          usually means a bug in querytest; the condition's
+          ‘python_traceback’ field holds the Python traceback.
+
+     Conditions that came from Python carry the original exception name
+     in a ‘python_class’ field.
+
+Catching them:
+
+     tryCatch(
+       run_mocked(sql, mocks, "postgres", strict = TRUE),
+       querytest_unmocked_table_error = function(e) {
+         message("A mock key matched no table: ", conditionMessage(e))
+       }
+     )
+     
+See Also:
+
+     Other querytest API: ‘analyze()’, ‘render_mocked()’,
+     ‘run_mocked()’
+
+
+
+===== render_mocked.Rd =====
+Rewrite a query so its mocked tables become CTEs
+
+Description:
+
+     Replaces every real-table reference in ‘sql’ that matches a key in
+     ‘mocks’ with an injected CTE built from that mock's rows, and
+     returns the rewritten statement. The result is self-contained: no
+     temp tables, no schema setup, no database state to clean up.
+     Tables you leave unmocked are _passthrough_ tables: they are left
+     alone and resolve against whatever connection eventually runs the
+     SQL.
+
+Usage:
+
+     render_mocked(
+       sql,
+       mocks,
+       source_dialect,
+       target_dialect = NULL,
+       schemas = NULL,
+       strict = FALSE,
+       strict_translation = FALSE,
+       select_cte = NULL
+     )
+     
+Arguments:
+
+     sql: The query under test, as a character vector. A vector longer
+          than one is joined with newlines, so ‘readLines("query.sql")’
+          works.
+
+   mocks: A named list of data frames. Each name is a table name in
+          ‘sql’, matched after the dialect's identifier normalization
+          (so ‘"Orders"’ matches ‘orders’ in Postgres); each data frame
+          holds that table's mock rows. Tibbles and data.tables work
+          too.
+
+source_dialect: The sqlglot dialect ‘sql’ is written in, such as
+          ‘"duckdb"’, ‘"postgres"’, ‘"snowflake"’ or ‘"bigquery"’.
+
+target_dialect: The dialect to render the rewritten query in. ‘NULL’
+          means the same as ‘source_dialect’.
+
+ schemas: Column types for columns whose type cannot be inferred from
+          the rows: a named list keyed by table name, each element a
+          named character vector of sqlglot type names, e.g.
+          ‘list(orders = c(placed = "DATE", total = "DECIMAL"))’. Type
+          names are case-insensitive.
+
+  strict: If ‘TRUE’, signal a ‘querytest_unmocked_table_error’ when a
+          mock key matched no table in the query (usually a typo).
+
+strict_translation: If ‘TRUE’, signal a
+          ‘querytest_unfaithful_translation_error’ when translating to
+          ‘target_dialect’ leaves a construct that may not keep its
+          meaning.
+
+select_cte: The name of a top-level CTE whose rows to return instead of
+          the query's final ‘SELECT’.
+
+Details:
+
+     To rewrite _and_ execute in one step, see ‘run_mocked()’. To see
+     what the rewrite matched without rendering it, see ‘analyze()’.
+
+Value:
+
+     A single string: the rewritten query.
+
+Mocks and types:
+
+     Each mock column is sent to SQL according to its R type:
+
+        • integer becomes an integer literal, double a decimal literal.
+          In R, ‘1’ is a double: write ‘1L’ (or ‘1:3’) for an integer
+          column, or pin the type with ‘schemas’.
+
+        • character and factor (its labels) become strings; logical
+          becomes ‘TRUE’/‘FALSE’; ‘NA’ of every type becomes ‘NULL’.
+
+        • ‘Date’ and ‘POSIXct’/‘POSIXlt’ columns *need a schema entry*,
+          just as dates do in Python querytest. A ‘POSIXct’ is sent as
+          the wall-clock time R prints for it, with its UTC offset, to
+          microsecond precision.
+
+        • ‘NaN’ and ‘Inf’ need a schema entry too.
+
+        • Any other column class (list-columns, ‘difftime’,
+          ‘integer64’, ...) is rejected: convert it first.
+
+     A zero-row data frame needs a schema entry naming exactly its
+     columns.
+
+Errors:
+
+     Every error is an R condition inheriting from ‘querytest_error’,
+     whichever side of the bridge it came from. See querytest_error for
+     the classes.
+
+See Also:
+
+     Other querytest API: ‘analyze()’, ‘querytest_error’,
+     ‘run_mocked()’
+
+Examples:
+
+     sql <- "SELECT user_id, COUNT(*) AS n FROM events GROUP BY user_id"
+     cat(render_mocked(
+       sql,
+       mocks = list(events = data.frame(user_id = c(1L, 1L, 2L))),
+       source_dialect = "duckdb"
+     ))
+     
+
+
+===== run_mocked.Rd =====
+Rewrite a query against mocks, run it, and return the rows
+
+Description:
+
+     Rewrites ‘sql’ with ‘render_mocked()’, then runs the result with
+     ‘DBI::dbGetQuery()’. The rewrite happens in Python; execution
+     happens in R, and the result rows never cross into Python.
+
+Usage:
+
+     run_mocked(
+       sql,
+       mocks,
+       source_dialect,
+       target_dialect = NULL,
+       schemas = NULL,
+       strict = FALSE,
+       strict_translation = FALSE,
+       select_cte = NULL,
+       con = NULL
+     )
+     
+Arguments:
+
+     sql: The query under test, as a character vector. A vector longer
+          than one is joined with newlines, so ‘readLines("query.sql")’
+          works.
+
+   mocks: A named list of data frames. Each name is a table name in
+          ‘sql’, matched after the dialect's identifier normalization
+          (so ‘"Orders"’ matches ‘orders’ in Postgres); each data frame
+          holds that table's mock rows. Tibbles and data.tables work
+          too.
+
+source_dialect: The sqlglot dialect ‘sql’ is written in, such as
+          ‘"duckdb"’, ‘"postgres"’, ‘"snowflake"’ or ‘"bigquery"’.
+
+target_dialect: The dialect to render the rewritten query in. ‘NULL’
+          means the same as ‘source_dialect’.
+
+ schemas: Column types for columns whose type cannot be inferred from
+          the rows: a named list keyed by table name, each element a
+          named character vector of sqlglot type names, e.g.
+          ‘list(orders = c(placed = "DATE", total = "DECIMAL"))’. Type
+          names are case-insensitive.
+
+  strict: If ‘TRUE’, signal a ‘querytest_unmocked_table_error’ when a
+          mock key matched no table in the query (usually a typo).
+
+strict_translation: If ‘TRUE’, signal a
+          ‘querytest_unfaithful_translation_error’ when translating to
+          ‘target_dialect’ leaves a construct that may not keep its
+          meaning.
+
+select_cte: The name of a top-level CTE whose rows to return instead of
+          the query's final ‘SELECT’.
+
+     con: A DBI connection to run the rewritten query on, or ‘NULL’ for
+          a fresh in-memory DuckDB database.
+
+Details:
+
+     Unlike Python querytest's ‘run_mocked()’, which runs the query
+     through a Python DB-API connection, this function only shares its
+     name and arguments: it executes over DBI.
+
+Value:
+
+     A data frame of result rows, as returned by the DBI driver.
+
+The default connection:
+
+     With ‘con = NULL’, a fresh in-memory DuckDB database is opened for
+     the call and closed afterwards, so every call is hermetic. Because
+     querytest knows the SQL will meet DuckDB, ‘target_dialect’ then
+     defaults to ‘"duckdb"’, so ‘run_mocked(postgres_sql, mocks,
+     "postgres")’ translates and runs.
+
+     An empty DuckDB database has no real tables, so every table the
+     query reads must be mocked. If one is not, you get a
+     ‘querytest_passthrough_error’ naming it. Pass your own ‘con’ to
+     let unmocked tables resolve against a real database.
+
+     When you supply ‘con’, you own the dialect: ‘target_dialect =
+     NULL’ renders in ‘source_dialect’. For a DuckDB connection with a
+     non-DuckDB ‘source_dialect’, that is almost certainly a mistake,
+     so it signals a ‘querytest_dialect_mismatch_error’.
+
+See Also:
+
+     Other querytest API: ‘analyze()’, ‘querytest_error’,
+     ‘render_mocked()’
+
+Examples:
+
+     run_mocked(
+       "SELECT status, SUM(amount) AS total FROM orders GROUP BY status ORDER BY status",
+       mocks = list(orders = data.frame(
+         status = c("paid", "paid", "refunded"),
+         amount = c(10L, 15L, 7L)
+       )),
+       source_dialect = "postgres"
+     )
+     
+
+
+===== to_sql.Rd =====
+Render a plan's rewritten SQL
+
+Description:
+
+     The R counterpart of Python's ‘RewritePlan.to_sql()’: renders the
+     query that ‘analyze()’ analysed, with its mocks injected as CTEs.
+
+Usage:
+
+     to_sql(plan, target_dialect = NULL, select_cte = NULL)
+     
+Arguments:
+
+    plan: A ‘querytest_plan’ from ‘analyze()’.
+
+target_dialect: The dialect to render the rewritten query in. ‘NULL’
+          means the same as ‘source_dialect’.
+
+select_cte: The name of a top-level CTE whose rows to return instead of
+          the query's final ‘SELECT’.
+
+Value:
+
+     A single string.
+
+See Also:
+
+     Other plan: ‘translation_gaps()’
+
+Examples:
+
+     plan <- analyze("SELECT * FROM t", list(t = data.frame(x = 1L)), "duckdb")
+     cat(to_sql(plan, target_dialect = "postgres"))
+     
+
+
+===== translation_gaps.Rd =====
+Constructs that would not translate faithfully
+
+Description:
+
+     The R counterpart of Python's ‘RewritePlan.translation_gaps()’:
+     the constructs that translating the plan's query to
+     ‘target_dialect’ could not render faithfully (for example an
+     integer division whose operands cannot be proven integer). These
+     are what ‘strict_translation = TRUE’ errors on.
+
+Usage:
+
+     translation_gaps(plan, target_dialect = NULL)
+     
+Arguments:
+
+    plan: A ‘querytest_plan’ from ‘analyze()’.
+
+target_dialect: The dialect to render the rewritten query in. ‘NULL’
+          means the same as ‘source_dialect’.
+
+Value:
+
+     A sorted character vector, empty when there are no gaps.
+
+See Also:
+
+     Other plan: ‘to_sql()’
+
+Examples:
+
+     plan <- analyze("SELECT a / b AS r FROM t", list(), "postgres")
+     translation_gaps(plan, "duckdb")
+     

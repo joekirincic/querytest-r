@@ -1,0 +1,7 @@
+library(querytest)
+print(packageVersion("querytest"))
+print(ls("package:querytest"))
+print(querytest_available())
+print(vignette(package = "querytest"))
+print(list.files(system.file("doc", package = "querytest")))
+print(packageDescription("querytest"))

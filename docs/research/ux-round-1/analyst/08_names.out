@@ -1,0 +1,156 @@
+
+> library(querytest)
+
+> library(tibble)
+
+> try_it <- function(label, expr) {
++   cat("\n#####", label, "\n")
++   r <- tryCatch(expr, error = function(e) { cat("CLASS:", paste(class(e), collapse = ", "), "\n"); print(conditionMessage(e)); invisible(NULL) })
++   if (!is.null(r)) print(r)
++ }
+
+> orders <- tibble(order_id = 1:3, amount = c(10, 20, 30))
+
+> q <- "SELECT SUM(amount) AS total FROM analytics.orders"
+
+> try_it("schema-qualified, mock key 'orders'", run_mocked(q, list(orders = orders), "postgres"))
+
+##### schema-qualified, mock key 'orders' 
+CLASS: querytest_passthrough_error, querytest_error, error, condition 
+[1] "The query reads table(s) with no mock: `analytics.orders`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists."
+
+> try_it("schema-qualified, mock key 'analytics.orders'", run_mocked(q, list(analytics.orders = orders), "postgres"))
+
+##### schema-qualified, mock key 'analytics.orders' 
+  total
+1    60
+
+> try_it("schema-qualified, backticked key", run_mocked(q, list(`analytics.orders` = orders), "postgres"))
+
+##### schema-qualified, backticked key 
+  total
+1    60
+
+> print(analyze(q, list(orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  analytics.orders
+  CTEs:         (none)
+
+> q3 <- "SELECT SUM(amount) AS total FROM PROD_DB.ANALYTICS.ORDERS"
+
+> try_it("3-part snowflake name, key 'orders'", run_mocked(q3, list(orders = orders), "snowflake"))
+
+##### 3-part snowflake name, key 'orders' 
+CLASS: querytest_passthrough_error, querytest_error, error, condition 
+[1] "The query reads table(s) with no mock: `PROD_DB.ANALYTICS.ORDERS`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists."
+
+> try_it("3-part snowflake name, full key lower", run_mocked(q3, list(prod_db.analytics.orders = orders), "snowflake"))
+
+##### 3-part snowflake name, full key lower 
+  total
+1    60
+
+> try_it("3-part snowflake name, full key upper", run_mocked(q3, list(PROD_DB.ANALYTICS.ORDERS = orders), "snowflake"))
+
+##### 3-part snowflake name, full key upper 
+  total
+1    60
+
+> print(analyze(q3, list(orders = orders), "snowflake"))
+<querytest_plan> source dialect: snowflake
+! unused mocks: ORDERS
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  PROD_DB.ANALYTICS.ORDERS
+  CTEs:         (none)
+
+> # same table name in two schemas
+> q2 <- "SELECT a.order_id FROM raw.orders a JOIN staging.orders b USING (order_id)"
+
+> print(analyze(q2, list(orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  raw.orders, staging.orders
+  CTEs:         (none)
+
+> try_it("two schemas, same table", run_mocked(q2, list(raw.orders = orders, staging.orders = orders[1,]), "postgres"))
+
+##### two schemas, same table 
+  order_id
+1        1
+
+> # quoted identifier
+> try_it("quoted \"Orders\" in postgres w/ key orders", run_mocked('SELECT SUM(amount) AS total FROM "Orders"', list(orders = orders), "postgres"))
+
+##### quoted "Orders" in postgres w/ key orders 
+CLASS: querytest_passthrough_error, querytest_error, error, condition 
+[1] "The query reads table(s) with no mock: `Orders`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists."
+
+> try_it("quoted \"Orders\" in postgres w/ key Orders", run_mocked('SELECT SUM(amount) AS total FROM "Orders"', list(Orders = orders), "postgres"))
+
+##### quoted "Orders" in postgres w/ key Orders 
+CLASS: querytest_passthrough_error, querytest_error, error, condition 
+[1] "The query reads table(s) with no mock: `Orders`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists."
+
+> # column names with caps in mock
+> try_it("Mock column CamelCase, query lower (postgres)", run_mocked("SELECT orderid FROM orders", list(orders = tibble(OrderId = 1L)), "postgres"))
+
+##### Mock column CamelCase, query lower (postgres) 
+  OrderId
+1       1
+
+> try_it("Mock column lower, query upper (snowflake)", run_mocked("SELECT ORDER_ID, AMOUNT FROM ORDERS", list(orders = orders), "snowflake"))
+
+##### Mock column lower, query upper (snowflake) 
+  order_id amount
+1        1     10
+2        2     20
+3        3     30
+
+> # CTE named same as a real table
+> q4 <- "WITH orders AS (SELECT 1 AS order_id, 5 AS amount) SELECT * FROM orders"
+
+> try_it("CTE shadows mock name", run_mocked(q4, list(orders = orders), "postgres", strict = TRUE))
+
+##### CTE shadows mock name 
+CLASS: querytest_unmocked_table_error, querytest_error, error, condition 
+[1] "strict mode: mock keys that matched no table: orders"
+
+> # multi statements with temp table
+> q5 <- "CREATE TEMP TABLE big AS SELECT * FROM orders WHERE amount > 15; SELECT COUNT(*) AS n FROM big"
+
+> try_it("temp table script", run_mocked(q5, list(orders = orders), "postgres"))
+
+##### temp table script 
+CLASS: rlang_error, error, condition 
+[1] "Invalid Error: Catalog Error: Table with name orders does not exist!\nDid you mean \"pg_prepared_statements\"?\n\nLINE 1: CREATE TEMPORARY TABLE big AS SELECT * FROM orders WHERE amount > 15\n                                                    ^\nℹ Context: rapi_prepare\nℹ Error type: INVALID"
+
+> q6 <- "SELECT COUNT(*) AS n FROM orders; SELECT COUNT(*) AS n2 FROM refunds"
+
+> try_it("2 selects, 2nd table unmocked", run_mocked(q6, list(orders = orders), "postgres"))
+
+##### 2 selects, 2nd table unmocked 
+CLASS: rlang_error, error, condition 
+[1] "Invalid Error: Catalog Error: Table with name orders does not exist!\nDid you mean \"pg_prepared_statements\"?\n\nLINE 1: SELECT COUNT(*) AS n FROM orders\n                                  ^\nℹ Context: rapi_prepare\nℹ Error type: INVALID"
+
+> print(analyze(q6, list(orders = orders), "postgres"))
+<querytest_plan> source dialect: postgres
+! unused mocks: orders
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  (none)
+  CTEs:         (none)
+
+> # subquery and UNION
+> try_it("UNION ALL + subquery", run_mocked("SELECT * FROM (SELECT order_id FROM orders UNION ALL SELECT order_id FROM old_orders) x ORDER BY 1", list(orders = orders[1:2,], old_orders = orders[3,]), "postgres"))
+
+##### UNION ALL + subquery 
+  order_id
+1        1
+2        2
+3        3

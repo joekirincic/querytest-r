@@ -17,12 +17,19 @@ BugReports: https://github.com/joekirincic/querytest-r/issues
 Imports:
     DBI,
     duckdb,
-    reticulate
+    reticulate,
+    stats,
+    utils
 Suggests:
+    bit64,
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    tibble,
+    waldo,
+    withr
+VignetteBuilder: knitr
 Config/testthat/edition: 3
-SystemRequirements: Python (>= 3.14.3)
+SystemRequirements: Python (>= 3.14.3), git
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0

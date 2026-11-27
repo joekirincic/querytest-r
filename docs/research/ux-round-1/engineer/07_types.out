@@ -1,0 +1,257 @@
+
+#### integer 
+SQL: SELECT 1 AS x UNION ALL SELECT NULL AS x UNION ALL SELECT 2147483647 AS x 
+duckdb type: INTEGER 
+R back: class= integer  values=          1 |         NA | 2147483647 
+identical to input?  TRUE  identical(): TRUE 
+
+#### double whole 
+SQL: SELECT 1.0 AS x UNION ALL SELECT 2.0 AS x 
+duckdb type: DECIMAL(2,1) 
+R back: class= numeric  values= 1 | 2 
+identical to input?  TRUE  identical(): TRUE 
+
+#### double frac 
+SQL: SELECT 0.30000000000000004 AS x UNION ALL SELECT 0.3333333333333333 AS x 
+duckdb type: DECIMAL(18,17) 
+R back: class= numeric  values= 0.30000000000000004 | 0.33333333333333326 
+identical to input?  TRUE  identical(): FALSE 
+
+#### double huge/tiny 
+SQL: SELECT 1e+20 AS x UNION ALL SELECT 1e-20 AS x 
+duckdb type: DOUBLE 
+R back: class= numeric  values= 1.0000000000000000e+20 | 9.9999999999999995e-21 
+identical to input?  TRUE  identical(): TRUE 
+
+#### double huge alone 
+SQL: SELECT 1.0000000000000006e+300 AS x 
+duckdb type: DOUBLE 
+R back: class= numeric  values= 1.0000000000000006e+300 
+identical to input?  TRUE  identical(): TRUE 
+
+#### double mixed magnitude 
+SQL: SELECT 10.5 AS x UNION ALL SELECT 12.25 AS x UNION ALL SELECT 99.99 AS x 
+duckdb type: DECIMAL(4,2) 
+R back: class= numeric  values= 10.500000000000000 | 12.250000000000000 | 99.989999999999995 
+identical to input?  TRUE  identical(): TRUE 
+
+#### double w/ schema DOUBLE 
+SQL: SELECT CAST(0.1 AS DOUBLE) AS x UNION ALL SELECT CAST(0.3333333333333333 AS DOUBLE) AS x 
+duckdb type: DOUBLE 
+R back: class= numeric  values= 0.10000000000000001 | 0.33333333333333331 
+identical to input?  TRUE  identical(): TRUE 
+
+#### money as DECIMAL(18,2) 
+render ERROR [ querytest_invalid_schemas_error ]: Schema `t` column `x` has parameterized type `DECIMAL(18,2)`. querytest schemas take base types only; use `DECIMAL`. 
+
+#### money as DECIMAL (no precision) 
+SQL: SELECT CAST(10.1 AS DECIMAL) AS x UNION ALL SELECT CAST(12345678.91 AS DECIMAL) AS x 
+duckdb type: DECIMAL(18,3) 
+R back: class= numeric  values=       10.10 | 12345678.91 
+identical to input?  TRUE  identical(): TRUE 
+
+#### money as NUMERIC(38,9) 
+render ERROR [ querytest_invalid_schemas_error ]: Schema `t` column `x` has parameterized type `NUMERIC(38,9)`. querytest schemas take base types only; use `NUMERIC`. 
+
+#### money as character -> DECIMAL(38,9) 
+render ERROR [ querytest_invalid_schemas_error ]: Schema `t` column `x` has parameterized type `DECIMAL(38,9)`. querytest schemas take base types only; use `DECIMAL`. 
+
+#### BIGINT id as double 
+SQL: SELECT CAST(9007199254740992.0 AS BIGINT) AS x 
+duckdb type: BIGINT 
+R back: class= numeric  values= 9007199254740992 
+identical to input?  TRUE  identical(): TRUE 
+
+#### BIGINT id as double no schema 
+SQL: SELECT 3000000000.0 AS x 
+duckdb type: DECIMAL(11,1) 
+R back: class= numeric  values= 3e+09 
+identical to input?  TRUE  identical(): TRUE 
+
+#### BIGINT id as character 
+SQL: SELECT CAST('9007199254740993' AS BIGINT) AS x 
+duckdb type: BIGINT 
+R back: class= numeric  values= 9007199254740992 
+identical to input?  FALSE  identical(): FALSE 
+
+#### integer with schema BIGINT 
+SQL: SELECT CAST(1 AS BIGINT) AS x UNION ALL SELECT CAST(2 AS BIGINT) AS x 
+duckdb type: BIGINT 
+R back: class= numeric  values= 1 | 2 
+identical to input?  TRUE  identical(): FALSE 
+
+#### logical 
+SQL: SELECT TRUE AS x UNION ALL SELECT FALSE AS x UNION ALL SELECT NULL AS x 
+duckdb type: BOOLEAN 
+R back: class= logical  values=  TRUE | FALSE |    NA 
+identical to input?  TRUE  identical(): TRUE 
+
+#### all NA logical, no schema 
+render ERROR [ querytest_missing_schema_error ]: mock table '__qt_mock__t' column 'x' is all NULL; provide a schema entry to pin its type. 
+
+#### all NA, schema INT 
+SQL: SELECT CAST(NULL AS INT) AS x UNION ALL SELECT CAST(NULL AS INT) AS x 
+duckdb type: INTEGER 
+R back: class= integer  values= NA | NA 
+identical to input?  FALSE  identical(): FALSE 
+
+#### character 
+SQL: SELECT 'a' AS x UNION ALL SELECT NULL AS x 
+duckdb type: VARCHAR 
+R back: class= character  values= a  | NA 
+identical to input?  TRUE  identical(): TRUE 
+
+#### factor 
+SQL: SELECT 'b' AS x UNION ALL SELECT 'a' AS x 
+duckdb type: VARCHAR 
+R back: class= character  values= b | a 
+identical to input?  FALSE  identical(): FALSE 
+
+#### Date no schema 
+render ERROR [ querytest_ambiguous_type_error ]: cannot render value datetime.date(2024, 2, 29) of type date as a SQL literal without a schema. Provide a schema entry for this column. 
+
+#### Date schema DATE 
+SQL: SELECT CAST('2024-02-29' AS DATE) AS x UNION ALL SELECT CAST(NULL AS DATE) AS x 
+duckdb type: DATE 
+R back: class= Date  values= 2024-02-29 | NA 
+identical to input?  TRUE  identical(): TRUE 
+
+#### Date with schema TIMESTAMP 
+SQL: SELECT CAST('2024-02-29' AS TIMESTAMP) AS x 
+duckdb type: TIMESTAMP 
+R back: class= POSIXct/POSIXt  values= 2024-02-29 
+identical to input?  FALSE  identical(): FALSE 
+
+#### POSIXct UTC TIMESTAMP 
+SQL: SELECT CAST('2024-03-10 06:00:00.123456+00:00' AS TIMESTAMP) AS x 
+duckdb type: TIMESTAMP 
+R back: class= POSIXct/POSIXt  values= 2024-03-10 06:00:00.123456 
+identical to input?  TRUE  identical(): TRUE 
+
+#### POSIXct UTC TIMESTAMPTZ 
+SQL: SELECT CAST('2024-03-10 06:00:00+00:00' AS TIMESTAMPTZ) AS x 
+duckdb type: TIMESTAMP WITH TIME ZONE 
+R back: class= POSIXct/POSIXt  values= 2024-03-10 06:00:00 
+identical to input?  TRUE  identical(): TRUE 
+
+#### POSIXct NY TIMESTAMPTZ 
+SQL: SELECT CAST('2024-03-10 06:00:00-04:00' AS TIMESTAMPTZ) AS x 
+duckdb type: TIMESTAMP WITH TIME ZONE 
+R back: class= POSIXct/POSIXt  values= 2024-03-10 10:00:00 
+identical to input?  FALSE  identical(): FALSE 
+
+#### POSIXct no tz attr TIMESTAMPTZ 
+SQL: SELECT CAST('2024-03-10 01:00:00-05:00' AS TIMESTAMPTZ) AS x 
+duckdb type: TIMESTAMP WITH TIME ZONE 
+R back: class= POSIXct/POSIXt  values= 2024-03-10 06:00:00 
+identical to input?  FALSE  identical(): FALSE 
+
+#### POSIXct ambiguous DST fall-back NY 
+SQL: SELECT CAST('2024-11-03 01:30:00-04:00' AS TIMESTAMPTZ) AS x UNION ALL SELECT CAST('2024-11-03 01:30:00-05:00' AS TIMESTAMPTZ) AS x 
+duckdb type: TIMESTAMP WITH TIME ZONE 
+R back: class= POSIXct/POSIXt  values= 2024-11-03 05:30:00 | 2024-11-03 06:30:00 
+identical to input?  FALSE  identical(): FALSE 
+
+#### POSIXct with schema DATE 
+SQL: SELECT CAST('2024-03-10 23:30:00-04:00' AS DATE) AS x 
+duckdb type: DATE 
+R back: class= Date  values= 2024-03-10 
+identical to input?  FALSE  identical(): FALSE 
+
+#### NaN no schema 
+render ERROR [ querytest_ambiguous_type_error ]: Mock `t` column `x` contains NaN or Inf, which cannot render as a SQL literal without a schema. Add a schema entry for this column, e.g. `schemas = list(t = c(x = "DOUBLE"))`. 
+
+#### NaN schema DOUBLE 
+SQL: SELECT CAST(nan AS DOUBLE) AS x UNION ALL SELECT CAST(inf AS DOUBLE) AS x UNION ALL SELECT CAST(-Infinity AS DOUBLE) AS x 
+duckdb type: typeof err: Binder Error: Referenced column "nan" was not found because the FROM clause is missing
+
+LINE 1: WITH __qt_mock__t AS (SELECT CAST(nan AS DOUBLE) AS x UNION ALL SELECT CAST(inf AS DOUBLE...
+                                          ^
+ℹ Context: rapi_prepare
+ℹ Error type: BINDER 
+run ERROR [ rlang_error ]: Binder Error: Referenced column "nan" was not found because the FROM clause is missing
+
+LINE 1: WITH __qt_mock__t AS (SELECT CAST(nan AS DOUBLE) AS x UNION ALL SELECT CAST(inf AS DOUBLE...
+                                          ^
+ℹ Context: rapi_prepare
+ℹ Error type: BINDER 
+
+#### NA_real_ only + values 
+SQL: SELECT NULL AS x UNION ALL SELECT 1.5 AS x 
+duckdb type: DECIMAL(2,1) 
+R back: class= numeric  values=  NA | 1.5 
+identical to input?  TRUE  identical(): TRUE 
+
+#### character with schema INT (coercion?) 
+SQL: SELECT CAST('12' AS INT) AS x UNION ALL SELECT CAST('x' AS INT) AS x 
+duckdb type: typeof err: Invalid Error: Conversion Error: Could not convert string 'x' to INT32
+
+LINE 1: ...mock__t AS (SELECT CAST('12' AS INT) AS x UNION ALL SELECT CAST('x' AS INT) AS x) SELECT typeof(x) AS ty FROM __qt_moc...
+                                                                      ^
+ℹ Context: rapi_execute
+ℹ Error type: INVALID 
+run ERROR [ rlang_error ]: Invalid Error: Conversion Error: Could not convert string 'x' to INT32
+
+LINE 1: ...mock__t AS (SELECT CAST('12' AS INT) AS x UNION ALL SELECT CAST('x' AS INT) AS x) SELECT x AS v FROM __qt_mock__t
+                                                                      ^
+ℹ Context: rapi_execute
+ℹ Error type: INVALID 
+
+#### double with schema INT (non-integral) 
+SQL: SELECT CAST(1.7 AS INT) AS x 
+duckdb type: INTEGER 
+R back: class= integer  values= 2 
+identical to input?  FALSE  identical(): FALSE 
+
+#### logical with schema VARCHAR 
+SQL: SELECT CAST(TRUE AS TEXT) AS x 
+duckdb type: VARCHAR 
+R back: class= character  values= true 
+identical to input?  FALSE  identical(): FALSE 
+
+#### difftime 
+render ERROR [ querytest_unsupported_column_error ]: Mock `t` column `x` has class `difftime`, which querytest cannot send to SQL. Supported: logical, integer, double, character, factor, Date, POSIXct and POSIXlt. Convert it first (e.g. `as.numeric()` or `as.character()`) and add a schema entry if the type matters. 
+
+#### hms-ish TIME via character 
+SQL: SELECT CAST('12:34:56' AS TIME) AS x 
+duckdb type: TIME 
+R back: class= difftime  values= 45296 secs 
+identical to input?  FALSE  identical(): FALSE 
+
+#### JSON via character 
+SQL: SELECT CAST('{"a":1}' AS JSON) AS x 
+duckdb type: typeof err: Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'json':
+Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/json.duckdb_extension" not found.
+Extension "json" is an existing extension.
+
+Install it first using "INSTALL json".
+ℹ Context: rapi_prepare
+ℹ Error type: AUTOLOAD 
+run ERROR [ rlang_error ]: Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'json':
+Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/json.duckdb_extension" not found.
+Extension "json" is an existing extension.
+
+Install it first using "INSTALL json".
+ℹ Context: rapi_prepare
+ℹ Error type: AUTOLOAD 
+
+#### UUID via character 
+SQL: SELECT CAST('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' AS UUID) AS x 
+duckdb type: UUID 
+R back: class= character  values= a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11 
+identical to input?  TRUE  identical(): TRUE 
+
+#### blob list col 
+render ERROR [ querytest_unsupported_column_error ]: Mock `t` column `x` has class `AsIs`, which querytest cannot send to SQL. Supported: logical, integer, double, character, factor, Date, POSIXct and POSIXlt. Convert it first (e.g. `as.numeric()` or `as.character()`) and add a schema entry if the type matters. 
+
+#### unknown type name 
+render ERROR [ querytest_invalid_schemas_error ]: Schema `t` column `x` has unknown type `NOTATYPE`. 
+
+#### INTERVAL via character 
+SQL: SELECT CAST('1 day' AS INTERVAL) AS x 
+duckdb type: INTERVAL 
+R back: class= difftime  values= 86400 secs 
+identical to input?  FALSE  identical(): FALSE 
+
+#### ARRAY via character 
+render ERROR [ querytest_invalid_schemas_error ]: Schema `t` column `x` has parameterized type `INT[]`. querytest schemas take base types only; use `INT[]`. 

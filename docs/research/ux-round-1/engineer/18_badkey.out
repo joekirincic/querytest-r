@@ -1,0 +1,28 @@
+
+## key: raw orders 
+<querytest_plan> source dialect: postgres
+! unused mocks: raw
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  raw.orders
+  CTEs:         (none)
+
+## key: raw. 
+querytest_parse_error : Expected table name but got <Token token_type: TokenType.SENTINEL, text: SENTINEL, line: 1, col: 1, start: 0, end: 0, comments: []>. Line 1, Col: 18.
+  SELECT * FROM raw. 
+
+## key: a;b 
+<querytest_plan> source dialect: postgres
+! unused mocks: a
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  raw.orders
+  CTEs:         (none)
+
+## key: raw.orders.extra.x 
+<querytest_plan> source dialect: postgres
+! unused mocks: raw.orders.x
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       (none)
+  passthrough:  raw.orders
+  CTEs:         (none)

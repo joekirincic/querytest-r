@@ -1,0 +1,76 @@
+    status total
+1     paid    25
+2 refunded     7
+'data.frame':	2 obs. of  2 variables:
+ $ status: chr  "paid" "refunded"
+ $ total : num  25 7
+first call secs: 1.095546 secs 
+20 small calls secs: 0.2357471 secs 
+
+rndr_m> ## Don't show: 
+rndr_m> if (querytest_available()) withAutoprint({ # examplesIf
+rndr_m+ ## End(Don't show)
+rndr_m+ sql <- "SELECT user_id, COUNT(*) AS n FROM events GROUP BY user_id"
+rndr_m+ cat(render_mocked(
+rndr_m+   sql,
+rndr_m+   mocks = list(events = data.frame(user_id = c(1L, 1L, 2L))),
+rndr_m+   source_dialect = "duckdb"
+rndr_m+ ))
+rndr_m+ ## Don't show: 
+rndr_m+ }) # examplesIf
+> sql <- "SELECT user_id, COUNT(*) AS n FROM events GROUP BY user_id"
+> cat(render_mocked(
++   sql,
++   mocks = list(events = data.frame(user_id = c(1L, 1L, 2L))),
++   source_dialect = "duckdb"
++ ))
+WITH __qt_mock__events AS (SELECT 1 AS user_id UNION ALL SELECT 1 AS user_id UNION ALL SELECT 2 AS user_id) SELECT user_id, COUNT(*) AS n FROM __qt_mock__events GROUP BY user_id
+rndr_m> ## End(Don't show)
+rndr_m> 
+rndr_m> 
+rndr_m> 
+
+analyz> ## Don't show: 
+analyz> if (querytest_available()) withAutoprint({ # examplesIf
+analyz+ ## End(Don't show)
+analyz+ plan <- analyze(
+analyz+   "SELECT * FROM events e JOIN dim_date d ON e.d = d.d",
+analyz+   mocks = list(events = data.frame(d = 1L), evnets = data.frame(d = 1L)),
+analyz+   source_dialect = "duckdb"
+analyz+ )
+analyz+ plan
+analyz+ ## Don't show: 
+analyz+ }) # examplesIf
+> plan <- analyze(
++   "SELECT * FROM events e JOIN dim_date d ON e.d = d.d",
++   mocks = list(events = data.frame(d = 1L), evnets = data.frame(d = 1L)),
++   source_dialect = "duckdb"
++ )
+> plan
+<querytest_plan> source dialect: duckdb
+! unused mocks: evnets
+  These mock keys matched no table in the query. Usually a typo.
+  mocked:       events
+  passthrough:  dim_date
+  CTEs:         (none)
+
+analyz> ## End(Don't show)
+analyz> 
+analyz> 
+analyz> 
+
+trnsl_> ## Don't show: 
+trnsl_> if (querytest_available()) withAutoprint({ # examplesIf
+trnsl_+ ## End(Don't show)
+trnsl_+ plan <- analyze("SELECT a / b AS r FROM t", list(), "postgres")
+trnsl_+ translation_gaps(plan, "duckdb")
+trnsl_+ ## Don't show: 
+trnsl_+ }) # examplesIf
+> plan <- analyze("SELECT a / b AS r FROM t", list(), "postgres")
+> translation_gaps(plan, "duckdb")
+[1] "integer division not provably faithful: a / b"
+
+trnsl_> ## End(Don't show)
+trnsl_> 
+trnsl_> 
+trnsl_> 
