@@ -10,6 +10,9 @@ Development version. User-visible changes since the proof of concept.
   still does; querytest lists every such column at once, as `table.column`.
 * `POSIXct` values are written into the SQL on the UTC clock, on every
   machine, and round-trip as the same instant.
+* `POSIXct` fractional seconds are rounded to the nearest microsecond.
+  They were truncated, which sent about half of all such values one
+  microsecond low (#39).
 * `schemas` accepts full type strings, such as `DECIMAL(18,2)`,
   `VARCHAR(10)` and `INT[]`.
 * `integer64` mock columns are supported, as exact `BIGINT`s.
@@ -52,6 +55,9 @@ Development version. User-visible changes since the proof of concept.
 ## Installation
 
 * `install_querytest()` needs git, and says so if it is missing.
+* `install_querytest()` no longer installs Python's DuckDB, which the R
+  package never used: queries run through the DuckDB R package. The Python
+  environment is about 50 MiB smaller (#38).
 * The first call in a session checks the version of the installed Python
   package. If it is too old, querytest tells you to rerun
   `install_querytest(force = TRUE)`; if it is newer than tested, it warns.
