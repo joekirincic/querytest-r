@@ -82,6 +82,19 @@ the Python traceback.
 Conditions that came from Python carry the original exception name in a
 \code{python_class} field.
 }
+\section{Version and setup errors}{
+
+\itemize{
+\item \code{querytest_python_version_error}: the installed querytest Python
+package is older than this version of the R package supports. Its
+\code{found} field holds the installed version and \code{supported} the range.
+Run \code{install_querytest(force = TRUE)}. (A newer version than tested only
+warns: see \link{querytest_warning}.)
+\item \code{querytest_dependency_error}: an R package a function needs is not
+installed, such as testthat for \code{\link[=expect_query_result]{expect_query_result()}}.
+}
+}
+
 \section{Catching them}{
 
 

@@ -81,14 +81,3 @@ check_git <- function(call = NULL) {
   }
   invisible(TRUE)
 }
-
-#' @rdname querytest_error
-#' @section Version and setup errors:
-#' * `querytest_python_version_error`: the installed querytest Python
-#'   package is older than this version of the R package supports. Its
-#'   `found` field holds the installed version and `supported` the range.
-#'   Run `install_querytest(force = TRUE)`. (A newer version than tested only
-#'   warns: see [querytest_warning].)
-#' * `querytest_dependency_error`: an R package a function needs is not
-#'   installed, such as testthat for [expect_query_result()].
-NULL
