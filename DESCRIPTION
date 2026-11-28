@@ -2,7 +2,7 @@ Package: querytest
 Title: Unit-Test SQL by Replacing Real Tables with Mock Data
 Version: 0.0.0.9000
 Authors@R:
-    person("joekirincic", email = "jdkirincic@gmail.com",
+    person("Joe", "Kirincic", email = "jdkirincic@gmail.com",
            role = c("aut", "cre", "cph"))
 Description: Unit-test SQL queries by replacing real table references with
     common table expressions built from mock data supplied as R data
