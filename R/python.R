@@ -11,9 +11,9 @@ the <- new.env(parent = emptyenv())
 querytest_py_repo <- "https://github.com/joekirincic/querytest-py"
 # What install_querytest() installs, and the version it is. The supported
 # range is derived from the version (R/version.R): >= it, < the next minor.
-# The ref is the head commit of querytest-py pull request #16 (0.2.0), not
-# yet merged or tagged: once it is, the ref becomes "v0.2.0".
-querytest_py_ref <- "62b71b3d8fa920f73e99cb8c0b4311130152aff2"
+# The ref is a commit on querytest-py's `render-speed` branch. 0.2.0 is not
+# yet tagged: once it is, the ref becomes "v0.2.0".
+querytest_py_ref <- "66e5ae9f3984eb877ed8aa30c4483edfda0c494b"
 querytest_py_version <- "0.2.0"
 querytest_python_floor <- ">=3.14.3"
 
@@ -190,12 +190,14 @@ bridge <- function(call = NULL) {
 
 # The single choke point: every Python call goes through here, so every
 # Python failure becomes a classed R condition and no Python object escapes.
-# Translation gaps, sqlglot's included, arrive inside the value (#37).
+# Translation gaps, sqlglot's included, arrive inside the value (#37), and
+# querytest's Python warnings beside it, to be signalled as R warnings (#41).
 bridge_call <- function(fn, ..., call = NULL) {
   result <- bridge(call)[[fn]](...)
   if (!isTRUE(result$ok)) {
     abort_from_python(result, call = call)
   }
+  signal_python_warnings(result$warnings, call = call)
   result$value
 }
 

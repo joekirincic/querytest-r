@@ -37,6 +37,25 @@ signal_translation_gaps <- function(gaps, dialect, call = NULL) {
   invisible(gaps)
 }
 
+# Python warning class -> R warning class. The bridge reports querytest's own
+# Python warnings as data (inst/python/querytest_bridge.py); each becomes a
+# classed R warning with Python's message.
+python_warning_classes <- c(
+  LargeMockWarning = "querytest_large_mock_warning"
+)
+
+signal_python_warnings <- function(reported, call = NULL) {
+  for (w in reported) {
+    qt_warn(
+      unname(python_warning_classes[w$class]),
+      w$message,
+      call = call,
+      python_class = w$class
+    )
+  }
+  invisible(NULL)
+}
+
 #' Warnings signalled by querytest
 #'
 #' Every warning querytest signals inherits from `querytest_warning`, so
@@ -53,6 +72,11 @@ signal_translation_gaps <- function(gaps, dialect, call = NULL) {
 #'   gap; its `gaps` field holds them as a character vector and `dialect`
 #'   the dialect rendered. They are the same gaps [translation_gaps()]
 #'   returns, and with `strict_translation = TRUE` they are an error instead.
+#' * `querytest_large_mock_warning`: a mock being rendered has 100,000 rows
+#'   or more. Mocks are meant to be small: one this large is slow to render
+#'   and slower to run, and its SQL may be more than some engines accept in
+#'   one statement. The SQL is still rendered. To test against that much
+#'   data, load it into a table and leave the table unmocked.
 #' * `querytest_python_version_warning`: the installed querytest Python
 #'   package is newer than this version of the R package was tested with.
 #'   It probably works; [install_querytest()] with `force = TRUE` installs

@@ -9,6 +9,11 @@ Every public function returns ``{"ok": True, "value": ...}`` or
 ``{"ok": False, "error_class": ..., "message": ..., "traceback": ...,
 "argument": ...}`` (``argument`` is MockKeyError's: "mocks" or "schemas").
 
+A successful result also carries ``"warnings"``: the querytest warnings the
+call raised (``LargeMockWarning``), as ``{"class": ..., "message": ...}``, so
+R can signal them as its own classed warnings. On Python's stderr, R could
+neither catch nor test them.
+
 Translation gaps come from querytest itself (``RewritePlan.translation_gaps``),
 which since 0.2.0 includes sqlglot's "unsupported" messages. Anything sqlglot
 still logs is kept off Python's stderr and discarded: it is not a gap.
@@ -21,6 +26,7 @@ import datetime as _dt
 import logging as _logging
 import re as _re
 import traceback as _tb
+import warnings as _warnings
 from importlib import metadata as _metadata
 from typing import Any
 
@@ -29,6 +35,14 @@ from querytest import QuerytestError, SqlglotType, UnfaithfulTranslationError
 from sqlglot import exp as _exp
 
 _ANSI = _re.compile(r"\x1b\[[0-9;]*m")
+
+# querytest's own warning classes, reported to R. Looked up by name: a
+# querytest 0.2.0 built before a class existed simply never raises it.
+_REPORTED_WARNINGS = tuple(
+    cls
+    for cls in (getattr(_qt, name, None) for name in ("LargeMockWarning",))
+    if cls is not None
+)
 
 _DECODERS = {
     "date": _dt.date.fromisoformat,
@@ -87,8 +101,24 @@ def _quiet_sqlglot():
 
 
 def _call(fn, *args, **kwargs) -> dict[str, Any]:
-    with _quiet_sqlglot():
-        return _call_inner(fn, *args, **kwargs)
+    show = _warnings.showwarning
+    with _quiet_sqlglot(), _warnings.catch_warnings(record=True) as caught:
+        for cls in _REPORTED_WARNINGS:
+            # Every occurrence, not once per source line: each call from R
+            # should report its own.
+            _warnings.simplefilter("always", cls)
+        result = _call_inner(fn, *args, **kwargs)
+    reported = []
+    for w in caught:
+        if isinstance(w.message, _REPORTED_WARNINGS):
+            reported.append(
+                {"class": type(w.message).__name__, "message": str(w.message)}
+            )
+        else:  # not querytest's: show it as Python would have
+            show(w.message, w.category, w.filename, w.lineno)
+    if result["ok"]:
+        result["warnings"] = reported
+    return result
 
 
 def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:

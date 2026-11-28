@@ -41,6 +41,9 @@ normalization (\code{Orders} and \code{orders} in Postgres). It also carries
 for the argument at fault.
 \item \code{querytest_schema_type_error}: a \code{schemas} type is not a SQL type. It
 also carries \code{querytest_invalid_schemas_error}.
+\item \code{querytest_mock_too_large_error}: a mock has more rows than the target
+engine can take. SQLite takes at most 500 rows in one mock, because a
+mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
 }
 
 \strong{From the R side:}

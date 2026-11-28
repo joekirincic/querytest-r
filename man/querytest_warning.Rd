@@ -20,6 +20,11 @@ Postgres to DuckDB). One warning is signalled per call, listing every
 gap; its \code{gaps} field holds them as a character vector and \code{dialect}
 the dialect rendered. They are the same gaps \code{\link[=translation_gaps]{translation_gaps()}}
 returns, and with \code{strict_translation = TRUE} they are an error instead.
+\item \code{querytest_large_mock_warning}: a mock being rendered has 100,000 rows
+or more. Mocks are meant to be small: one this large is slow to render
+and slower to run, and its SQL may be more than some engines accept in
+one statement. The SQL is still rendered. To test against that much
+data, load it into a table and leave the table unmocked.
 \item \code{querytest_python_version_warning}: the installed querytest Python
 package is newer than this version of the R package was tested with.
 It probably works; \code{\link[=install_querytest]{install_querytest()}} with \code{force = TRUE} installs
