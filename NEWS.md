@@ -52,9 +52,22 @@ Development version. User-visible changes since the proof of concept.
   `schemas` entries and these suggestions.
 * SQL with more than one statement is a `querytest_multiple_statements_error`.
 
+## Large mocks
+
+* Rendering a large mock is much faster and uses much less memory, with the
+  same SQL as before: 10,000 rows of seven columns render in about 0.16 s
+  from R, where they took about 1.6 s (#41).
+* Mocks are meant to be small. A mock of 100,000 rows or more now draws a
+  `querytest_large_mock_warning`; the SQL is still rendered (#41).
+* A mock of more than 500 rows for a SQLite target is a
+  `querytest_mock_too_large_error` that names the mock. SQLite cannot take
+  more in one mock, and its own error says neither which mock nor why (#41).
+
 ## Installation
 
 * `install_querytest()` needs git, and says so if it is missing.
+* To pick up the faster rendering in an existing environment, rerun
+  `install_querytest(force = TRUE)`.
 * `install_querytest()` no longer installs Python's DuckDB, which the R
   package never used: queries run through the DuckDB R package. The Python
   environment is about 50 MiB smaller (#38).

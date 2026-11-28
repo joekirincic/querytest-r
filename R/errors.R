@@ -18,7 +18,8 @@ python_error_classes <- c(
   MockKeyError = "querytest_mock_key_error",
   SchemaTypeError = "querytest_schema_type_error",
   MultipleStatementsError = "querytest_multiple_statements_error",
-  UnusedSchemaError = "querytest_unused_schema_error"
+  UnusedSchemaError = "querytest_unused_schema_error",
+  MockTooLargeError = "querytest_mock_too_large_error"
 )
 
 # Each condition also carries the R class for that kind of mistake, so
@@ -112,6 +113,9 @@ abort_from_python <- function(result, call = NULL) {
 #'   for the argument at fault.
 #' * `querytest_schema_type_error`: a `schemas` type is not a SQL type. It
 #'   also carries `querytest_invalid_schemas_error`.
+#' * `querytest_mock_too_large_error`: a mock has more rows than the target
+#'   engine can take. SQLite takes at most 500 rows in one mock, because a
+#'   mock is written as one `UNION ALL` term per row and SQLite allows 500.
 #'
 #' **From the R side:**
 #'

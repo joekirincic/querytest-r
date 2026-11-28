@@ -545,6 +545,15 @@ run_mocked("SELECT status, SUM(amont) AS total FROM orders GROUP BY status", lis
   Run setup statements, such as `CREATE TEMP TABLE`, yourself on `con` first.
 * **Mixed-case mock column names on case-folding engines.** A column you
   refer to as `"OrderId"` in Postgres or Snowflake cannot be mocked yet.
+* **Mocks are meant to be small.** Every mock row becomes a line of SQL, so
+  a handful of rows that exercise the logic is the intended use. Rendering
+  stays fast well beyond that, but the database still has to run the
+  statement, and some engines cap its size. SQLite takes at most 500 rows in
+  one mock (more is a `querytest_mock_too_large_error`); Snowflake and
+  BigQuery recommend statements under 1 MB, a few thousand rows. A mock of
+  100,000 rows or more draws a `querytest_large_mock_warning`. To test
+  against that much data, load it into a table on `con` and leave the table
+  unmocked.
 
 
 
