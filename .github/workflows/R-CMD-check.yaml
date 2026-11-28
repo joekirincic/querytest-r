@@ -1,17 +1,13 @@
 # R CMD check, with and without querytest's Python side (querytest-r#19).
 #
-# querytest-py is a private repository, and a workflow's GITHUB_TOKEN cannot
-# read another private repository. So:
-#
 # * `check` runs R CMD check --as-cran with no Python, as CRAN would. Every
 #   bridge test skips; the pure-R layer runs. It always runs.
-# * `check-python` installs querytest-py with `install_querytest()` and runs
-#   the same check with QUERYTEST_REQUIRE_PYTHON=true, so a skipped bridge
-#   test fails the job instead of passing silently. It runs only when
-#   querytest-py can be fetched: either the repository secret
-#   QUERYTEST_PY_TOKEN is set (a fine-grained token with read access to
-#   joekirincic/querytest-py's contents), or querytest-py is public. When
-#   neither holds it is skipped, not failed.
+# * `check-python` installs the Python package with `install_querytest()` and
+#   runs the same check with QUERYTEST_REQUIRE_PYTHON=true, so a skipped
+#   bridge test fails the job instead of passing silently. It runs only when
+#   the version of querytest that R/python.R pins is on PyPI. When it is not
+#   (the pin was bumped ahead of the Python release), the job is skipped with
+#   a notice, not failed.
 #
 # Two widths, to keep Actions minutes down (macOS bills at 10x, Windows 2x):
 #
@@ -46,7 +42,7 @@ permissions:
 
 jobs:
   setup:
-    name: Choose the matrix; can CI fetch querytest-py?
+    name: Choose the matrix; is the pinned querytest on PyPI?
     runs-on: ubuntu-latest
     outputs:
       python: ${{ steps.gate.outputs.available }}
@@ -65,20 +61,21 @@ jobs:
             echo 'with-python=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
           fi
 
+      - uses: actions/checkout@v5
+
       - id: gate
-        env:
-          QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
-          GIT_TERMINAL_PROMPT: "0"
         run: |
-          if [ -n "$QUERYTEST_PY_TOKEN" ]; then
+          version=$(sed -n 's/^querytest_py_version <- "\(.*\)"$/\1/p' R/python.R)
+          if [ -z "$version" ]; then
+            echo "::error::Could not read querytest_py_version from R/python.R."
+            exit 1
+          fi
+          if curl -fsSL --retry 3 -o /dev/null "https://pypi.org/pypi/querytest/${version}/json"; then
             echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "QUERYTEST_PY_TOKEN is set: the Python-backed check will run."
-          elif git ls-remote https://github.com/joekirincic/querytest-py HEAD > /dev/null 2>&1; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "querytest-py is public: the Python-backed check will run."
+            echo "querytest ${version} is on PyPI: the Python-backed check will run."
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Python-backed check skipped::querytest-py is private and the QUERYTEST_PY_TOKEN secret is not set, so the bridge tests cannot run in CI. See the header of .github/workflows/R-CMD-check.yaml."
+            echo "::notice title=Python-backed check skipped::querytest ${version} is not on PyPI, so the bridge tests cannot run in CI. See the header of .github/workflows/R-CMD-check.yaml."
           fi
 
   check:
@@ -144,17 +141,6 @@ jobs:
 
       # install_querytest() asks uv for Python 3.14.3 when none is found.
       - uses: astral-sh/setup-uv@v7
-
-      - name: Let git fetch querytest-py
-        env:
-          QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
-        shell: bash
-        run: |
-          if [ -n "$QUERYTEST_PY_TOKEN" ]; then
-            git config --global \
-              url."https://x-access-token:${QUERYTEST_PY_TOKEN}@github.com/joekirincic/querytest-py".insteadOf \
-              "https://github.com/joekirincic/querytest-py"
-          fi
 
       - name: Install querytest's Python side
         shell: Rscript {0}

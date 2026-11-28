@@ -5,8 +5,8 @@
 #   building them needs no Python and nothing here re-knits the .Rmd.orig
 #   sources.
 # * Reference examples use @examplesIf querytest_available(): they show
-#   output only when querytest-py can be installed (see R-CMD-check.yaml for
-#   the QUERYTEST_PY_TOKEN secret); otherwise they show code alone.
+#   output only when the pinned version of querytest is on PyPI (the same
+#   gate as R-CMD-check.yaml); otherwise they show code alone.
 # * pkgdown renders every top-level .md, CLAUDE.md included. That page and its
 #   search and sitemap entries are removed after the build.
 # * The site is always uploaded as the `pkgdown-site` workflow artifact.
@@ -49,23 +49,20 @@ jobs:
           extra-packages: any::pkgdown, local::.
           needs: website
 
-      - name: Can CI fetch querytest-py?
+      - name: Is the pinned querytest on PyPI?
         id: gate
-        env:
-          QUERYTEST_PY_TOKEN: ${{ secrets.QUERYTEST_PY_TOKEN }}
-          GIT_TERMINAL_PROMPT: "0"
         shell: bash
         run: |
-          if [ -n "$QUERYTEST_PY_TOKEN" ]; then
-            git config --global \
-              url."https://x-access-token:${QUERYTEST_PY_TOKEN}@github.com/joekirincic/querytest-py".insteadOf \
-              "https://github.com/joekirincic/querytest-py"
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          elif git ls-remote https://github.com/joekirincic/querytest-py HEAD > /dev/null 2>&1; then
+          version=$(sed -n 's/^querytest_py_version <- "\(.*\)"$/\1/p' R/python.R)
+          if [ -z "$version" ]; then
+            echo "::error::Could not read querytest_py_version from R/python.R."
+            exit 1
+          fi
+          if curl -fsSL --retry 3 -o /dev/null "https://pypi.org/pypi/querytest/${version}/json"; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Examples built without output::querytest-py cannot be fetched (private, and no QUERYTEST_PY_TOKEN secret), so reference examples show code only."
+            echo "::notice title=Examples built without output::querytest ${version} is not on PyPI, so reference examples show code only."
           fi
 
       - uses: astral-sh/setup-uv@v7

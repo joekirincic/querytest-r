@@ -8,12 +8,14 @@
 
 the <- new.env(parent = emptyenv())
 
-querytest_py_repo <- "https://github.com/joekirincic/querytest-py"
-# What install_querytest() installs, and the version it is. The supported
-# range is derived from the version (R/version.R): >= it, < the next minor.
-# The ref is a commit on querytest-py's `render-speed` branch. 0.2.0 is not
-# yet tagged: once it is, the ref becomes "v0.2.0".
-querytest_py_ref <- "66e5ae9f3984eb877ed8aa30c4483edfda0c494b"
+# The version of the Python package that install_querytest() installs from
+# PyPI, and that this version of the R package is tested against. The
+# supported range is derived from it (R/version.R): >= it, < the next minor.
+#
+# To develop against an unreleased querytest-py, build the environment with
+# install_querytest() and then put your copy over it:
+#   reticulate::virtualenv_install("r-querytest", "/path/to/querytest-py")
+querytest_py_package <- "querytest"
 querytest_py_version <- "0.2.0"
 querytest_python_floor <- ">=3.14.3"
 
@@ -24,8 +26,9 @@ querytest_envname <- function() {
 #' Install the querytest Python package
 #'
 #' Creates a Python virtual environment and installs the querytest Python
-#' package into it, from GitHub at a pinned commit. Run this once per machine; the
-#' R package finds the environment by name in later sessions.
+#' package into it, from [PyPI](https://pypi.org/project/querytest/). Run this
+#' once per machine; the R package finds the environment by name in later
+#' sessions.
 #'
 #' The environment holds the Python package, sqlglot and numpy. It does not
 #' hold Python's DuckDB: queries run in R, through the DuckDB R package.
@@ -33,12 +36,11 @@ querytest_envname <- function() {
 #' querytest requires Python 3.14.3 or later. If no such interpreter is found
 #' and [uv](https://docs.astral.sh/uv/) is on the `PATH`, `install_querytest()`
 #' asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
-#' and tells you how to get one. Installing from GitHub also needs
-#' [git](https://git-scm.com/downloads/) on the `PATH`.
+#' and tells you how to get one.
 #'
 #' @section Versions:
 #' Each version of the R package is tested against one version of the Python
-#' package, the default `ref`, and supports it up to the next minor release:
+#' package, the default `version`, and supports it up to the next minor release:
 #' for version 0.2.0, versions 0.2.0 up to (not including) 0.3.0. The
 #' first call that needs Python checks the installed version. An older one is
 #' a `querytest_python_version_error`; a newer one, a
@@ -48,7 +50,8 @@ querytest_envname <- function() {
 #' @param envname Name of the virtual environment, created under
 #'   [reticulate::virtualenv_root()]. If you change it, also set
 #'   `options(querytest.envname = )` so later sessions can find it.
-#' @param ref The git ref (tag, branch or commit) of querytest-py to install.
+#' @param version The version of the Python package to install from PyPI,
+#'   such as `"0.2.0"`.
 #' @param python_version Version constraint for the interpreter.
 #' @param force If `TRUE`, delete and recreate an existing environment.
 #' @return The path to the environment's Python, invisibly.
@@ -59,9 +62,10 @@ querytest_envname <- function() {
 #' install_querytest()
 #' }
 install_querytest <- function(envname = querytest_envname(),
-                              ref = querytest_py_ref,
+                              version = querytest_py_version,
                               python_version = querytest_python_floor,
                               force = FALSE) {
+  requirement <- querytest_requirement(version)
   exists <- reticulate::virtualenv_exists(envname)
   if (exists && !isTRUE(force)) {
     message(
@@ -70,19 +74,19 @@ install_querytest <- function(envname = querytest_envname(),
     )
     return(invisible(reticulate::virtualenv_python(envname)))
   }
-  # Checked before an existing environment is removed (querytest-r#11).
-  check_git()
+  # Found before an existing environment is removed, so a failure here
+  # leaves it in place (querytest-r#11).
+  starter <- find_starter_python(python_version)
   if (exists) {
     reticulate::virtualenv_remove(envname, confirm = FALSE)
   }
 
-  starter <- find_starter_python(python_version)
   reticulate::virtualenv_create(envname, python = starter, packages = NULL)
   reticulate::virtualenv_install(
     envname,
     # numpy is not needed by querytest, but reticulate declares it as a
     # default requirement and warns every session when it is missing.
-    packages = c("numpy", paste0("git+", querytest_py_repo, "@", ref))
+    packages = c("numpy", requirement)
   )
 
   if (reticulate::py_available(initialize = FALSE)) {
@@ -95,18 +99,41 @@ install_querytest <- function(envname = querytest_envname(),
   invisible(reticulate::virtualenv_python(envname))
 }
 
+# The pip requirement for one version of the Python package: "querytest==0.2.0".
+querytest_requirement <- function(version, call = NULL) {
+  ok <- is.character(version) && length(version) == 1L && !is.na(version) &&
+    grepl("^[0-9]+(\\.[0-9A-Za-z]+)*$", version)
+  if (!ok) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      paste0(
+        "`version` must be a single version number of the querytest Python ",
+        "package, such as \"", querytest_py_version, "\"."
+      ),
+      call = call,
+      argument = "version"
+    )
+  }
+  paste0(querytest_py_package, "==", version)
+}
+
 find_starter_python <- function(python_version) {
   starter <- reticulate::virtualenv_starter(python_version)
   if (!is.null(starter)) {
     return(starter)
   }
-  uv <- Sys.which("uv")
-  if (nzchar(uv)) {
-    version <- sub("^[<>=~!]+", "", python_version)
-    message("No Python ", python_version, " found; installing ", version, " with uv.")
-    status <- system2(uv, c("python", "install", version))
-    if (identical(status, 0L)) {
-      starter <- reticulate::virtualenv_starter(python_version)
+  uv <- find_uv()
+  have_uv <- nzchar(uv)
+  if (have_uv) {
+    # uv is asked for the interpreter's path directly. reticulate only finds
+    # the Pythons uv manages from version 1.44.0.
+    starter <- uv_find_python(uv, python_version)
+    if (is.null(starter)) {
+      version <- sub("^[<>=~!]+", "", python_version)
+      message("No Python ", python_version, " found; installing ", version, " with uv.")
+      if (uv_install_python(uv, version)) {
+        starter <- uv_find_python(uv, python_version)
+      }
     }
   }
   if (is.null(starter)) {
@@ -114,13 +141,45 @@ find_starter_python <- function(python_version) {
       "querytest_not_installed_error",
       paste0(
         "querytest needs Python ", python_version, ", and none was found. ",
-        "Either install uv (https://docs.astral.sh/uv/) and rerun ",
-        "`install_querytest()`, or install Python yourself, e.g. ",
-        "`reticulate::install_python(\"3.14\")`."
+        if (have_uv) {
+          "uv could not install one either (see its output above). Install "
+        } else {
+          paste0(
+            "Either install uv (https://docs.astral.sh/uv/) and rerun ",
+            "`install_querytest()`, or install "
+          )
+        },
+        "Python yourself, e.g. `reticulate::install_python(\"3.14\")`."
       )
     )
   }
   starter
+}
+
+find_uv <- function() unname(Sys.which("uv"))
+
+uv_install_python <- function(uv, version) {
+  identical(system2(uv, c("python", "install", version)), 0L)
+}
+
+# The path of a Python that uv knows of and that satisfies `python_version`,
+# or NULL. `--system` leaves out virtual environments, such as a project's
+# `.venv` in the working directory.
+uv_find_python <- function(uv, python_version) {
+  out <- tryCatch(
+    suppressWarnings(system2(
+      uv,
+      c("python", "find", "--system", shQuote(python_version)),
+      stdout = TRUE,
+      stderr = FALSE
+    )),
+    error = function(e) character()
+  )
+  if (!is.null(attr(out, "status")) || length(out) == 0L) {
+    return(NULL)
+  }
+  path <- trimws(out[[length(out)]])
+  if (nzchar(path) && file.exists(path)) path else NULL
 }
 
 #' Is querytest's Python side available?

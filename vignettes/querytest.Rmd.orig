@@ -37,7 +37,7 @@ querytest::install_querytest()
 ```
 
 This creates a Python virtual environment called `r-querytest` and installs
-querytest into it from GitHub, which needs [git](https://git-scm.com/downloads/).
+querytest into it from PyPI.
 querytest needs Python 3.14.3 or later; if none is found and
 [uv](https://docs.astral.sh/uv/) is installed, it downloads one, which takes a
 few seconds. Restart R afterwards.

@@ -65,7 +65,13 @@ Development version. User-visible changes since the proof of concept.
 
 ## Installation
 
-* `install_querytest()` needs git, and says so if it is missing.
+* `install_querytest()` installs the Python package from PyPI. Its `ref`
+  argument is now `version`, a version number such as `"0.2.0"`, and git is
+  no longer needed.
+* When uv downloads Python for `install_querytest()`, the new interpreter is
+  now found whatever the version of reticulate. With reticulate older than
+  1.44.0 the install stopped with "none was found" straight after the
+  download.
 * To pick up the faster rendering in an existing environment, rerun
   `install_querytest(force = TRUE)`.
 * `install_querytest()` no longer installs Python's DuckDB, which the R
