@@ -1,11 +1,9 @@
 # Version sync with querytest-py (querytest-r#12).
 #
-# The pinned ref `querytest_py_ref` and its version `querytest_py_version`
-# (two adjacent lines in R/python.R) are the one place to change: the ref is
-# what install_querytest() installs, and the supported range is derived from
-# the version, from it up to (not including) the next minor. (A ref may be a
-# commit SHA, which carries no version, hence the separate constant.)
-# querytest-py is 0.x, where a minor release may break the API.
+# The pinned version `querytest_py_version` (in R/python.R) is the one place
+# to change: it is what install_querytest() installs from PyPI, and the
+# supported range is derived from it, from it up to (not including) the next
+# minor. querytest-py is 0.x, where a minor release may break the API.
 #
 # The check runs once per session, when the bridge first loads, and reads the
 # installed version from package metadata before the bridge module is
@@ -62,22 +60,4 @@ check_querytest_version <- function(found, supported = querytest_py_supported(),
     )
   }
   invisible(found)
-}
-
-has_git <- function() nzchar(Sys.which("git"))
-
-check_git <- function(call = NULL) {
-  if (!has_git()) {
-    qt_abort(
-      "querytest_not_installed_error",
-      paste0(
-        "`install_querytest()` installs the querytest Python package from ",
-        "GitHub, which needs git, and git was not found on the PATH. ",
-        "Install git (https://git-scm.com/downloads/), restart R, and rerun ",
-        "`install_querytest()`."
-      ),
-      call = call
-    )
-  }
-  invisible(TRUE)
 }

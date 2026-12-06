@@ -2,7 +2,7 @@ Package: querytest
 Title: Unit-Test SQL by Replacing Real Tables with Mock Data
 Version: 0.0.0.9000
 Authors@R:
-    person("joekirincic", email = "jdkirincic@gmail.com",
+    person("Joe", "Kirincic", email = "jdkirincic@gmail.com",
            role = c("aut", "cre", "cph"))
 Description: Unit-test SQL queries by replacing real table references with
     common table expressions built from mock data supplied as R data
@@ -30,6 +30,6 @@ Suggests:
     withr
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-SystemRequirements: Python (>= 3.14.3), git
+SystemRequirements: Python (>= 3.12)
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0

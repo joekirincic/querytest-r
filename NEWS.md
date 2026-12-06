@@ -52,6 +52,12 @@ Development version. User-visible changes since the proof of concept.
   `schemas` entries and these suggestions.
 * SQL with more than one statement is a `querytest_multiple_statements_error`.
 
+## Translation
+
+* Chained integer division (`a / b / c`) translated to DuckDB is integer
+  division at every level. Only the last `/` was, so the query could return
+  wrong numbers with no translation gap reported.
+
 ## Large mocks
 
 * Rendering a large mock is much faster and uses much less memory, with the
@@ -65,9 +71,19 @@ Development version. User-visible changes since the proof of concept.
 
 ## Installation
 
-* `install_querytest()` needs git, and says so if it is missing.
-* To pick up the faster rendering in an existing environment, rerun
-  `install_querytest(force = TRUE)`.
+* `install_querytest()` installs the Python package from PyPI. Its `ref`
+  argument is now `version`, a version number such as `"0.2.0"`, and git is
+  no longer needed.
+* querytest needs Python 3.12 or later. It needed 3.14.3.
+* `install_querytest()` passes over a Python that cannot create a virtual
+  environment, as the one that comes with Ubuntu often cannot, and goes on to
+  the next one or to uv.
+* When uv downloads Python for `install_querytest()`, the new interpreter is
+  now found whatever the version of reticulate. With reticulate older than
+  1.44.0 the install stopped with "none was found" straight after the
+  download.
+* To pick up the faster rendering and the integer division fix in an existing
+  environment, rerun `install_querytest(force = TRUE)`.
 * `install_querytest()` no longer installs Python's DuckDB, which the R
   package never used: queries run through the DuckDB R package. The Python
   environment is about 50 MiB smaller (#38).

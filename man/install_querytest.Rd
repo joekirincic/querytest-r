@@ -6,7 +6,7 @@
 \usage{
 install_querytest(
   envname = querytest_envname(),
-  ref = querytest_py_ref,
+  version = querytest_py_version,
   python_version = querytest_python_floor,
   force = FALSE
 )
@@ -16,7 +16,8 @@ install_querytest(
 \code{\link[reticulate:virtualenv_root]{reticulate::virtualenv_root()}}. If you change it, also set
 \code{options(querytest.envname = )} so later sessions can find it.}
 
-\item{ref}{The git ref (tag, branch or commit) of querytest-py to install.}
+\item{version}{The version of the Python package to install from PyPI,
+such as \code{"0.2.0"}.}
 
 \item{python_version}{Version constraint for the interpreter.}
 
@@ -27,23 +28,23 @@ The path to the environment's Python, invisibly.
 }
 \description{
 Creates a Python virtual environment and installs the querytest Python
-package into it, from GitHub at a pinned commit. Run this once per machine; the
-R package finds the environment by name in later sessions.
+package into it, from \href{https://pypi.org/project/querytest/}{PyPI}. Run this
+once per machine; the R package finds the environment by name in later
+sessions.
 }
 \details{
 The environment holds the Python package, sqlglot and numpy. It does not
 hold Python's DuckDB: queries run in R, through the DuckDB R package.
 
-querytest requires Python 3.14.3 or later. If no such interpreter is found
+querytest requires Python 3.12 or later. If no usable one is found
 and \href{https://docs.astral.sh/uv/}{uv} is on the \code{PATH}, \code{install_querytest()}
 asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
-and tells you how to get one. Installing from GitHub also needs
-\href{https://git-scm.com/downloads/}{git} on the \code{PATH}.
+and tells you how to get one.
 }
 \section{Versions}{
 
 Each version of the R package is tested against one version of the Python
-package, the default \code{ref}, and supports it up to the next minor release:
+package, the default \code{version}, and supports it up to the next minor release:
 for version 0.2.0, versions 0.2.0 up to (not including) 0.3.0. The
 first call that needs Python checks the installed version. An older one is
 a \code{querytest_python_version_error}; a newer one, a

@@ -49,11 +49,11 @@ returns.
 \code{vignette("testing-sql")} for writing testthat tests with querytest.
 }
 \author{
-\strong{Maintainer}: joekirincic \email{jdkirincic@gmail.com} [copyright holder]
+\strong{Maintainer}: Joe Kirincic \email{jdkirincic@gmail.com} [copyright holder]
 
 Authors:
 \itemize{
-  \item joekirincic \email{jdkirincic@gmail.com} [copyright holder]
+  \item Joe Kirincic \email{jdkirincic@gmail.com} [copyright holder]
 }
 
 }
