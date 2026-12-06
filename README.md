@@ -27,7 +27,7 @@ pak::pak("joekirincic/querytest-r")
 querytest::install_querytest()
 ```
 
-querytest needs Python 3.14.3 or later; the Python package is installed
+querytest needs Python 3.12 or later; the Python package is installed
 from PyPI. If you have [uv](https://docs.astral.sh/uv/),
 `install_querytest()` downloads Python for you. Restart R afterwards;
 `querytest_available()` tells you whether the Python side is ready.

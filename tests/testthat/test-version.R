@@ -150,6 +150,39 @@ test_that("when uv cannot install Python, the error does not suggest installing 
   expect_no_match(conditionMessage(err), "install uv", fixed = TRUE)
 })
 
+test_that("a Python that cannot create a virtual environment is passed over", {
+  # Ubuntu 24.04's own Python is 3.12, but has no pip, venv or libpython.
+  local_mocked_bindings(
+    virtualenv_starter = function(version, all) {
+      data.frame(path = c("/usr/bin/python3.99", "/opt/python3.99"))
+    },
+    .package = "reticulate"
+  )
+  local_mocked_bindings(can_create_virtualenv = function(python) python == "/opt/python3.99")
+  expect_equal(find_starter_python(no_such_python), "/opt/python3.99")
+
+  # With none usable, uv is the next resort, and then an error naming them.
+  local_mocked_bindings(
+    can_create_virtualenv = function(python) FALSE,
+    find_uv = function() "uv",
+    uv_find_python = function(uv, python_version) "/uv/python3.99"
+  )
+  expect_equal(find_starter_python(no_such_python), "/uv/python3.99")
+
+  local_mocked_bindings(find_uv = function() "")
+  expect_error(
+    find_starter_python(no_such_python),
+    "/usr/bin/python3.99",
+    fixed = TRUE,
+    class = "querytest_not_installed_error"
+  )
+})
+
+test_that("can_create_virtualenv() is FALSE, quietly, for a Python that cannot", {
+  expect_silent(ok <- can_create_virtualenv(tempfile("no-such-python")))
+  expect_false(ok)
+})
+
 test_that("uv_find_python() returns NULL when uv has no such Python", {
   uv <- find_uv()
   skip_if_not(nzchar(uv), "uv is not installed")

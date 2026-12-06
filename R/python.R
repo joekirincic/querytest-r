@@ -17,7 +17,7 @@ the <- new.env(parent = emptyenv())
 #   reticulate::virtualenv_install("r-querytest", "/path/to/querytest-py")
 querytest_py_package <- "querytest"
 querytest_py_version <- "0.2.0"
-querytest_python_floor <- ">=3.14.3"
+querytest_python_floor <- ">=3.12"
 
 querytest_envname <- function() {
   getOption("querytest.envname", "r-querytest")
@@ -33,7 +33,7 @@ querytest_envname <- function() {
 #' The environment holds the Python package, sqlglot and numpy. It does not
 #' hold Python's DuckDB: queries run in R, through the DuckDB R package.
 #'
-#' querytest requires Python 3.14.3 or later. If no such interpreter is found
+#' querytest requires Python 3.12 or later. If no usable one is found
 #' and [uv](https://docs.astral.sh/uv/) is on the `PATH`, `install_querytest()`
 #' asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
 #' and tells you how to get one.
@@ -118,7 +118,10 @@ querytest_requirement <- function(version, call = NULL) {
 }
 
 find_starter_python <- function(python_version) {
-  starter <- reticulate::virtualenv_starter(python_version)
+  # reticulate picks these by version alone. A Linux distribution's own Python
+  # is often new enough but lacks pip, venv or libpython, so try each one.
+  candidates <- reticulate::virtualenv_starter(python_version, all = TRUE)$path
+  starter <- Find(can_create_virtualenv, candidates)
   if (!is.null(starter)) {
     return(starter)
   }
@@ -130,7 +133,7 @@ find_starter_python <- function(python_version) {
     starter <- uv_find_python(uv, python_version)
     if (is.null(starter)) {
       version <- sub("^[<>=~!]+", "", python_version)
-      message("No Python ", python_version, " found; installing ", version, " with uv.")
+      message("No usable Python ", python_version, " found; installing ", version, " with uv.")
       if (uv_install_python(uv, version)) {
         starter <- uv_find_python(uv, python_version)
       }
@@ -140,7 +143,15 @@ find_starter_python <- function(python_version) {
     qt_abort(
       "querytest_not_installed_error",
       paste0(
-        "querytest needs Python ", python_version, ", and none was found. ",
+        "querytest needs Python ", python_version, ", and ",
+        if (length(candidates)) {
+          paste0(
+            "reticulate cannot create a virtual environment with the one found (",
+            paste(candidates, collapse = ", "), "). "
+          )
+        } else {
+          "none was found. "
+        },
         if (have_uv) {
           "uv could not install one either (see its output above). Install "
         } else {
@@ -156,15 +167,31 @@ find_starter_python <- function(python_version) {
   starter
 }
 
+# Whether reticulate can create a virtual environment with this Python, found
+# out by creating one. reticulate's own check is not exported.
+can_create_virtualenv <- function(python) {
+  trial <- tempfile("querytest-venv-")
+  on.exit(unlink(trial, recursive = TRUE))
+  tryCatch(
+    {
+      utils::capture.output(suppressWarnings(suppressMessages(
+        reticulate::virtualenv_create(trial, python = python, packages = FALSE)
+      )))
+      TRUE
+    },
+    error = function(e) FALSE
+  )
+}
+
 find_uv <- function() unname(Sys.which("uv"))
 
 uv_install_python <- function(uv, version) {
   identical(system2(uv, c("python", "install", version)), 0L)
 }
 
-# The path of a Python that uv knows of and that satisfies `python_version`,
-# or NULL. `--system` leaves out virtual environments, such as a project's
-# `.venv` in the working directory.
+# The path of a usable Python that uv knows of and that satisfies
+# `python_version`, or NULL. `--system` leaves out virtual environments, such
+# as a project's `.venv` in the working directory.
 uv_find_python <- function(uv, python_version) {
   out <- tryCatch(
     suppressWarnings(system2(
@@ -179,7 +206,7 @@ uv_find_python <- function(uv, python_version) {
     return(NULL)
   }
   path <- trimws(out[[length(out)]])
-  if (nzchar(path) && file.exists(path)) path else NULL
+  if (nzchar(path) && file.exists(path) && can_create_virtualenv(path)) path else NULL
 }
 
 #' Is querytest's Python side available?

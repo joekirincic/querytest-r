@@ -30,6 +30,6 @@ Suggests:
     withr
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-SystemRequirements: Python (>= 3.14.3)
+SystemRequirements: Python (>= 3.12)
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0

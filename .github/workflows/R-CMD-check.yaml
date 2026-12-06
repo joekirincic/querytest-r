@@ -139,7 +139,7 @@ jobs:
           extra-packages: any::rcmdcheck, local::.
           needs: check
 
-      # install_querytest() asks uv for Python 3.14.3 when none is found.
+      # install_querytest() asks uv for Python when it finds no usable one.
       - uses: astral-sh/setup-uv@v7
 
       - name: Install querytest's Python side

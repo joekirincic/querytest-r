@@ -36,7 +36,7 @@ sessions.
 The environment holds the Python package, sqlglot and numpy. It does not
 hold Python's DuckDB: queries run in R, through the DuckDB R package.
 
-querytest requires Python 3.14.3 or later. If no such interpreter is found
+querytest requires Python 3.12 or later. If no usable one is found
 and \href{https://docs.astral.sh/uv/}{uv} is on the \code{PATH}, \code{install_querytest()}
 asks uv to download one (about 100 MB, a few seconds). Otherwise it stops
 and tells you how to get one.
