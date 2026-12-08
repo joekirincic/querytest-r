@@ -36,7 +36,7 @@ WITH __qt_mock__orders AS (SELECT 1 AS order_id, CAST('2024-01-31 23:30:00-05:00
 WITH __qt_mock__orders AS (SELECT 1 AS order_id, CAST('2024-01-31 23:30:00-05:00' AS TIMESTAMPTZ) AS created_at UNION ALL SELECT 2 AS order_id, CAST('2024-02-01 00:30:00-05:00' AS TIMESTAMPTZ) AS created_at) SELECT order_id, created_at, CAST(DATE_TRUNC('MONTH', created_at) AS DATE) AS month, CAST(created_at AS DATE) AS d FROM __qt_mock__orders ORDER BY 1 
 Error in `dbSendQuery()`:
 ! Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
-Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "~/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
 Extension "icu" is an existing extension.
 
 Install it first using "INSTALL icu".

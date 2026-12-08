@@ -221,14 +221,14 @@ identical to input?  FALSE  identical(): FALSE
 #### JSON via character 
 SQL: SELECT CAST('{"a":1}' AS JSON) AS x 
 duckdb type: typeof err: Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'json':
-Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/json.duckdb_extension" not found.
+Extension "~/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/json.duckdb_extension" not found.
 Extension "json" is an existing extension.
 
 Install it first using "INSTALL json".
 ℹ Context: rapi_prepare
 ℹ Error type: AUTOLOAD 
 run ERROR [ rlang_error ]: Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'json':
-Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/json.duckdb_extension" not found.
+Extension "~/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/json.duckdb_extension" not found.
 Extension "json" is an existing extension.
 
 Install it first using "INSTALL json".
