@@ -12,7 +12,8 @@ Description: Unit-test SQL queries by replacing real table references with
     'DuckDB' connection.
 License: MIT + file LICENSE
 Encoding: UTF-8
-URL: https://github.com/joekirincic/querytest-r
+URL: https://joekirincic.github.io/querytest-r/,
+    https://github.com/joekirincic/querytest-r
 BugReports: https://github.com/joekirincic/querytest-r/issues
 Imports:
     DBI,
