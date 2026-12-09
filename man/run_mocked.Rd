@@ -8,6 +8,7 @@ run_mocked(
   sql,
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
+  ...,
   schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
   strict_translation = getOption("querytest.strict_translation", FALSE),
@@ -34,6 +35,11 @@ matches nothing suggests the one that would have.}
 Dialects section for every valid name. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
+
+\item{...}{Must be empty. The arguments after \code{source_dialect} must be
+named, as they are keyword-only in Python querytest, so a call that
+passes them by position fails with a \code{querytest_invalid_argument_error}
+instead of shifting a value into the wrong argument.}
 
 \item{schemas}{Column types that override the ones querytest infers (see
 Mocks and types): a named list keyed by table name like \code{mocks} (and

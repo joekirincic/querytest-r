@@ -17,7 +17,12 @@ doubled as a transpiler, which is not its job.
 ## Decision
 
 `target_dialect` is removed from `run_mocked()` and `render_mocked()`, with
-no deprecation period (the package is not on CRAN).
+no deprecation period (the package is not on CRAN), and every argument after
+`source_dialect` must be named, as it is keyword-only in Python. A 0.2.0-style
+call that passes the target by position fails with a
+`querytest_invalid_argument_error` saying what to write instead, rather than
+landing in `schemas`. `pretty` in `to_sql()` is named-only too, as in
+Python's `RewritePlan.to_sql()`.
 
 - **The connection decides the target.** `run_mocked()` renders for DuckDB
   with `con = NULL` or a DuckDB connection, for SQLite with an RSQLite
@@ -50,5 +55,11 @@ no deprecation period (the package is not on CRAN).
   a DuckDB connection with a non-DuckDB source translates.
 - A query run on a Postgres, Redshift, Snowflake or ODBC connection must be
   written in that database's dialect, with `source_dialect` set to it.
+- Running one dialect's SQL untranslated on DuckDB or SQLite is no longer
+  possible through `run_mocked()`. If that is really wanted, render it with
+  `render_mocked()` and run it with `DBI::dbGetQuery()`.
+- Named-only arguments are enforced with a `...` that must be empty: an
+  argument after `source_dialect` cannot be passed by position or by a
+  partial name.
 - Supporting another engine means adding a connection class whose engine is
   certain, not a guess from its driver.

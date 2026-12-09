@@ -119,6 +119,10 @@
 #'   qualified name (`"analytics.orders"`), and a quoted identifier needs its
 #'   quotes in the name (`'"Orders"'` for `FROM "Orders"`). A name that
 #'   matches nothing suggests the one that would have.
+#' @param ... Must be empty. The arguments after `source_dialect` must be
+#'   named, as they are keyword-only in Python querytest, so a call that
+#'   passes them by position fails with a `querytest_invalid_argument_error`
+#'   instead of shifting a value into the wrong argument.
 #' @param source_dialect The sqlglot dialect `sql` is written in, such as
 #'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`. See the
 #'   Dialects section for every valid name. Defaults to the
@@ -163,11 +167,13 @@
 render_mocked <- function(sql,
                           mocks,
                           source_dialect = getOption("querytest.source_dialect"),
+                          ...,
                           schemas = NULL,
                           strict = getOption("querytest.strict", TRUE),
                           select_cte = NULL,
                           pretty = FALSE) {
   call <- sys.call()
+  check_named_only(..., fn = "render_mocked", after = "source_dialect", call = call)
   check_source_dialect(source_dialect, call)
   # Rendered in the source dialect, which has no translation gaps, so there
   # is no `strict_translation` to apply.
@@ -257,6 +263,7 @@ render_mocked <- function(sql,
 run_mocked <- function(sql,
                        mocks,
                        source_dialect = getOption("querytest.source_dialect"),
+                       ...,
                        schemas = NULL,
                        strict = getOption("querytest.strict", TRUE),
                        strict_translation = getOption("querytest.strict_translation", FALSE),
@@ -264,6 +271,7 @@ run_mocked <- function(sql,
                        pretty = FALSE,
                        con = NULL) {
   call <- sys.call()
+  check_named_only(..., fn = "run_mocked", after = "source_dialect", call = call)
   check_con(con, call)
   check_source_dialect(source_dialect, call)
   target_dialect <- run_target(source_dialect, con)
@@ -373,6 +381,8 @@ analyze <- function(sql,
 #' @param target_dialect The dialect to render the rewritten query in. `NULL`
 #'   means the plan's `source_dialect`. See the Dialects section of
 #'   [render_mocked()] for the valid names.
+#' @param ... Must be empty. `pretty` must be named, as it is keyword-only in
+#'   Python's `RewritePlan.to_sql()`.
 #' @inheritParams render_mocked
 #' @return A single string.
 #' @family plan
@@ -380,9 +390,10 @@ analyze <- function(sql,
 #' @examplesIf querytest_available()
 #' plan <- analyze("SELECT * FROM t", list(t = data.frame(x = 1L)), "duckdb")
 #' cat(to_sql(plan, target_dialect = "postgres"))
-to_sql <- function(plan, target_dialect = NULL, select_cte = NULL,
+to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
                    pretty = FALSE) {
   call <- sys.call()
+  check_named_only(..., fn = "to_sql", after = "select_cte", call = call)
   check_plan(plan, call)
   i <- plan$inputs
   render_impl(

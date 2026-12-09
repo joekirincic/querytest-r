@@ -56,6 +56,13 @@ Development version. User-visible changes since the proof of concept.
   `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
 * `expect_query_result()` no longer passes `target_dialect` on to
   `run_mocked()`.
+* The arguments of `render_mocked()` and `run_mocked()` after
+  `source_dialect`, and `pretty` in `to_sql()`, must be named, as they are
+  keyword-only in Python querytest. An old call such as
+  `render_mocked(sql, mocks, "postgres", "duckdb")` is a
+  `querytest_invalid_argument_error` that says what to write instead, where
+  it used to put `"duckdb"` into `schemas`. So is `target_dialect = ` by name,
+  or a misspelt argument name, which gets a suggestion.
 
 ## Errors and diagnostics
 

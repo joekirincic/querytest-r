@@ -84,3 +84,82 @@ check_con <- function(con, call = NULL) {
   }
   invisible(con)
 }
+
+# Arguments after `source_dialect` (after `select_cte` in to_sql()) are
+# named-only, as they are keyword-only in Python querytest: the functions put
+# `...` there and call this, so an old positional call fails here instead of
+# shifting into the wrong argument. The dots are read with substitute(),
+# never evaluated.
+removed_arguments <- list(
+  render_mocked = c(
+    target_dialect = paste0(
+      "`render_mocked()` no longer takes `target_dialect`: it renders the ",
+      "query in `source_dialect`. For the rewritten query in another ",
+      "dialect, use `to_sql(analyze(sql, mocks, source_dialect), \"duckdb\")`."
+    ),
+    strict_translation = paste0(
+      "`render_mocked()` no longer takes `strict_translation`: it renders the ",
+      "query in `source_dialect`, which has no translation gaps. ",
+      "`run_mocked()` still takes it."
+    )
+  ),
+  run_mocked = c(
+    target_dialect = paste0(
+      "`run_mocked()` no longer takes `target_dialect`: it renders the query ",
+      "for the database it runs on, DuckDB with no `con`, SQLite for a SQLite ",
+      "`con`, and `source_dialect` for any other. See `?run_mocked`."
+    )
+  )
+)
+
+check_named_only <- function(..., fn, after, call = NULL) {
+  dots <- as.list(substitute(list(...)))[-1L]
+  if (length(dots) == 0L) {
+    return(invisible())
+  }
+  given <- names(dots)
+  if (is.null(given)) {
+    given <- rep("", length(dots))
+  }
+  removed <- removed_arguments[[fn]]
+  hit <- intersect(given, names(removed))
+  if (length(hit)) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      unname(removed[[hit[[1L]]]]),
+      call = call,
+      argument = hit[[1L]]
+    )
+  }
+  valid <- names(formals(get(fn, mode = "function")))
+  valid <- valid[seq_along(valid) > match("...", valid)]
+  named <- given[given != ""]
+  unnamed <- vapply(dots[given == ""], function(x) {
+    text <- paste(deparse(x, width.cutoff = 60L, nlines = 1L), collapse = " ")
+    if (nchar(text) > 40L) paste0(substr(text, 1L, 37L), "...") else text
+  }, "")
+  near <- unique(unlist(lapply(named, suggest, candidates = valid, n = 1L, max_dist = 2L)))
+  msg <- paste0(
+    "Arguments of `", fn, "()` after `", after, "` must be named: ",
+    paste0("`", valid, "`", collapse = ", "), ".",
+    if (length(named)) {
+      paste0(
+        " `", fn, "()` has no argument ", paste0("`", named, "`", collapse = ", "), ".",
+        if (length(near)) paste0(" Did you mean ", paste0("`", near, "`", collapse = " or "), "?")
+      )
+    },
+    if (length(unnamed)) {
+      paste0(" Unnamed: ", paste0("`", unnamed, "`", collapse = ", "), ".")
+    },
+    if ("target_dialect" %in% names(removed) && length(unnamed) &&
+        is.character(dots[given == ""][[1L]])) {
+      paste0("\n", removed[["target_dialect"]])
+    }
+  )
+  qt_abort(
+    "querytest_invalid_argument_error",
+    msg,
+    call = call,
+    argument = if (length(named)) named[[1L]] else "..."
+  )
+}

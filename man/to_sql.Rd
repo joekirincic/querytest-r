@@ -4,7 +4,7 @@
 \alias{to_sql}
 \title{Render a plan's rewritten SQL}
 \usage{
-to_sql(plan, target_dialect = NULL, select_cte = NULL, pretty = FALSE)
+to_sql(plan, target_dialect = NULL, select_cte = NULL, ..., pretty = FALSE)
 }
 \arguments{
 \item{plan}{A \code{querytest_plan} from \code{\link[=analyze]{analyze()}}.}
@@ -15,6 +15,9 @@ means the plan's \code{source_dialect}. See the Dialects section of
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
+
+\item{...}{Must be empty. \code{pretty} must be named, as it is keyword-only in
+Python's \code{RewritePlan.to_sql()}.}
 
 \item{pretty}{If \code{TRUE}, format the rewritten SQL one clause per line,
 with each mock row on lines of its own, so a snapshot of it diffs
