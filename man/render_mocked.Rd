@@ -8,10 +8,8 @@ render_mocked(
   sql,
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
-  target_dialect = NULL,
   schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
-  strict_translation = getOption("querytest.strict_translation", FALSE),
   select_cte = NULL,
   pretty = FALSE
 )
@@ -35,9 +33,6 @@ Dialects section for every valid name. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
-\item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
-means the same as \code{source_dialect}.}
-
 \item{schemas}{Column types that override the ones querytest infers (see
 Mocks and types): a named list keyed by table name like \code{mocks} (and
 matched to them the same way), each element a named character vector of
@@ -56,13 +51,6 @@ mock key matched no table in the query, and a
 querytest; the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
-\item{strict_translation}{If \code{TRUE}, signal a
-\code{querytest_unfaithful_translation_error} when rendering for
-\code{target_dialect} leaves a translation gap, a construct that may not keep
-its meaning. If \code{FALSE} (the default, or the
-\code{querytest.strict_translation} option), the gaps are reported as one
-\code{querytest_translation_warning}. See \code{\link[=translation_gaps]{translation_gaps()}}.}
-
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
 
@@ -71,7 +59,7 @@ with each mock row on lines of its own, so a snapshot of it diffs
 readably. The query is the same either way.}
 }
 \value{
-A single string: the rewritten query.
+A single string: the rewritten query, in \code{source_dialect}.
 }
 \description{
 Replaces every real-table reference in \code{sql} that matches a key in \code{mocks}
@@ -82,8 +70,12 @@ tables: they are left alone and resolve against whatever connection
 eventually runs the SQL.
 }
 \details{
-To rewrite \emph{and} execute in one step, see \code{\link[=run_mocked]{run_mocked()}}. To see what the
-rewrite matched without rendering it, see \code{\link[=analyze]{analyze()}}.
+The rewritten query is in \code{source_dialect}: \code{render_mocked()} rewrites, it
+does not translate. To rewrite \emph{and} execute in one step, see
+\code{\link[=run_mocked]{run_mocked()}}, which renders for the database it runs on. To see what the
+rewrite matched without rendering it, see \code{\link[=analyze]{analyze()}}. To render the
+rewritten query in another dialect, use \code{\link[=to_sql]{to_sql()}} on a plan from
+\code{\link[=analyze]{analyze()}}: \code{to_sql(analyze(sql, mocks, "postgres"), "duckdb")}.
 }
 \section{Mocks and types}{
 
@@ -127,7 +119,7 @@ meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
 
 \code{NaN}, \code{Inf} and \code{-Inf} round-trip, with or without a schema entry,
 except that SQLite cannot store \code{NaN} (a \code{querytest_ambiguous_type_error}
-for a SQLite \code{target_dialect}). Any other column class (list-columns,
+when rendering for SQLite). Any other column class (list-columns,
 \code{difftime}, \code{hms}, ...) is rejected: convert it first.
 }
 
@@ -167,8 +159,9 @@ they fail with an "Extension Autoloading Error".
 
 \section{Dialects}{
 
-\code{source_dialect} and \code{target_dialect} take the dialect names of the
-installed sqlglot, which are checked before anything is rewritten. With
+\code{source_dialect}, and the dialect argument of \code{\link[=to_sql]{to_sql()}} and
+\code{\link[=translation_gaps]{translation_gaps()}}, take the dialect names of the installed sqlglot,
+which are checked before anything is rewritten. With
 the sqlglot that querytest currently installs they are: \code{"athena"},
 \code{"bigquery"}, \code{"clickhouse"}, \code{"databricks"}, \code{"dax"}, \code{"doris"},
 \code{"dremio"}, \code{"drill"}, \code{"druid"}, \code{"duckdb"}, \code{"dune"}, \code{"exasol"},

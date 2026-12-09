@@ -18,15 +18,15 @@
 #'   error. If you share one fixture list across queries, so that keys go
 #'   unused by design, set `options(querytest.strict = FALSE)` or pass
 #'   `strict = FALSE` on those calls.
-#' * `querytest.strict_translation`: the default `strict_translation`,
-#'   `FALSE` by default. With `FALSE`, translation gaps are reported as one
+#' * `querytest.strict_translation`: the default `strict_translation` of
+#'   [run_mocked()] and [expect_query_result()], `FALSE` by default. With `FALSE`, translation gaps are reported as one
 #'   `querytest_translation_warning` per call; with `TRUE` they are an error.
 #' * `querytest.con`: configures the default in-memory database that
 #'   [run_mocked()] opens when `con = NULL`. A function of no arguments that
 #'   returns a **DuckDB** connection. It is called once per `run_mocked()`
 #'   call and the connection is disconnected afterwards, so every call stays
 #'   hermetic. Everything else about `con = NULL` is unchanged:
-#'   `target_dialect` still defaults to `"duckdb"`, and every table the query
+#'   the query is still rendered for DuckDB, and every table the query
 #'   reads must still be mocked. To query real tables, pass `con` instead.
 #' * `querytest.envname`: the name of the virtual environment
 #'   [install_querytest()] creates and later sessions use. `"r-querytest"` by

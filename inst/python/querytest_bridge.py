@@ -160,20 +160,17 @@ def _render(sql, mocks, source_dialect, target_dialect, schemas,
     # querytest's render_mocked() is analyze -> strict check -> to_sql ->
     # translation check. The strict check is R's: it runs, with suggestions,
     # in the pre-render analysis (R/prepare.R) before this is called. One plan
-    # then yields both the SQL and the gaps (memoized).
+    # then yields both the SQL and the gaps (memoized). Only analyze(),
+    # RewritePlan.to_sql() and RewritePlan.translation_gaps() are used, with
+    # the dialect passed by position, so this works with querytest 0.2.0 and
+    # with releases whose render_mocked() no longer takes a target dialect.
     m, s = _mocks(mocks), _schemas(schemas)
     plan = _qt.analyze(sql, m, source_dialect, schemas=s)
     rendered = plan.to_sql(target_dialect, select_cte=select_cte, pretty=pretty)
     gaps = sorted(plan.translation_gaps(target_dialect))
     if strict_translation and gaps:
-        # Let querytest's public API raise its own error, with its own
-        # message. This renders a second time, but only on the way to an
-        # error.
-        _qt.render_mocked(
-            sql, m, source_dialect, target_dialect=target_dialect, schemas=s,
-            strict_translation=True, select_cte=select_cte,
-        )
-        raise UnfaithfulTranslationError(  # unreachable unless querytest changes
+        # querytest's own wording for its strict-translation error.
+        raise UnfaithfulTranslationError(
             "strict translation: constructs not provably faithful to "
             f"{target_dialect or source_dialect}: " + "; ".join(gaps)
         )

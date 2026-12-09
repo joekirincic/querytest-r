@@ -11,11 +11,18 @@ dialect_aliases <- c(
   mssql = "tsql"
 )
 
-# `x` may carry sqlglot dialect settings after a comma, as in
-# "duckdb, normalization_strategy = case_sensitive"; only the name before the
-# comma is checked here, and sqlglot validates the settings.
+# A dialect may carry sqlglot dialect settings after a comma, as in
+# "duckdb, normalization_strategy = case_sensitive". Its name is the part
+# before the comma; sqlglot looks the dialect up by exactly that (each name
+# is one dialect class), so two dialects with the same name are the same
+# dialect, whatever their settings.
+dialect_name <- function(x) {
+  trimws(sub(",.*$", "", x))
+}
+
+# Only the name is checked here, and sqlglot validates the settings.
 check_dialect <- function(x, arg, valid, call = NULL) {
-  name <- trimws(sub(",.*$", "", x))
+  name <- dialect_name(x)
   if (name %in% valid) {
     return(invisible(x))
   }

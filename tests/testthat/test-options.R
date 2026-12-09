@@ -117,8 +117,8 @@ test_that("pretty = TRUE formats the same query one clause per line", {
 
 test_that("pretty = TRUE renders in the target dialect", {
   skip_if_no_querytest()
-  pretty <- render_mocked("SELECT x::text AS y FROM t", list(t = data.frame(x = 1L)),
-                          "postgres", "duckdb", pretty = TRUE)
+  plan <- analyze("SELECT x::text AS y FROM t", list(t = data.frame(x = 1L)), "postgres")
+  pretty <- to_sql(plan, "duckdb", pretty = TRUE)
   expect_match(pretty, "CAST(x AS TEXT)", fixed = TRUE)
   expect_error(render_mocked("SELECT 1", list(), "duckdb", pretty = NA),
                class = "querytest_invalid_argument_error")

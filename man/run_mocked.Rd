@@ -8,7 +8,6 @@ run_mocked(
   sql,
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
-  target_dialect = NULL,
   schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
   strict_translation = getOption("querytest.strict_translation", FALSE),
@@ -36,9 +35,6 @@ Dialects section for every valid name. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
-\item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
-means the same as \code{source_dialect}.}
-
 \item{schemas}{Column types that override the ones querytest infers (see
 Mocks and types): a named list keyed by table name like \code{mocks} (and
 matched to them the same way), each element a named character vector of
@@ -58,21 +54,23 @@ querytest; the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
 \item{strict_translation}{If \code{TRUE}, signal a
-\code{querytest_unfaithful_translation_error} when rendering for
-\code{target_dialect} leaves a translation gap, a construct that may not keep
-its meaning. If \code{FALSE} (the default, or the
+\code{querytest_unfaithful_translation_error} when translating the query for
+the database it runs on leaves a translation gap, a construct that may
+not keep its meaning. If \code{FALSE} (the default, or the
 \code{querytest.strict_translation} option), the gaps are reported as one
 \code{querytest_translation_warning}. See \code{\link[=translation_gaps]{translation_gaps()}}.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
 
-\item{pretty}{Passed to \code{\link[=render_mocked]{render_mocked()}}: format the SQL that is run one
-clause per line. Only the text sent to the database changes.}
+\item{pretty}{If \code{TRUE}, format the SQL that is run one clause per line.
+Only the text sent to the database changes.}
 
 \item{con}{A \link[DBI:DBI]{DBI} connection to run the rewritten query on, or
 \code{NULL} for a fresh in-memory DuckDB database, configured by the
-\code{querytest.con} option if it is set (see \link{querytest_options}).}
+\code{querytest.con} option if it is set (see \link{querytest_options}). It also
+decides the dialect the query is rendered in (see The dialect it renders
+in).}
 }
 \value{
 A data frame of result rows, as returned by the DBI driver. If the
@@ -81,21 +79,44 @@ rewritten SQL in its \code{sql} field and the driver's error in \code{parent} (s
 \link{querytest_error}).
 }
 \description{
-Rewrites \code{sql} with \code{\link[=render_mocked]{render_mocked()}}, then runs the result with
-\code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}. The rewrite happens in Python; execution happens in R,
-and the result rows never cross into Python.
+Rewrites \code{sql} as \code{\link[=render_mocked]{render_mocked()}} does, renders it in the dialect of the
+database it will run on (see The dialect it renders in), then runs it with
+\code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}. The rewrite happens in Python; execution happens in
+R, and the result rows never cross into Python.
 }
 \details{
 Unlike Python querytest's \code{run_mocked()}, which runs the query through a
 Python DB-API connection, this function only shares its name and arguments:
 it executes over DBI.
 }
+\section{The dialect it renders in}{
+
+The connection decides, not an argument:
+\itemize{
+\item \code{con = NULL} (a fresh DuckDB database) or a DuckDB connection: the query
+is rendered for DuckDB, so \code{run_mocked(postgres_sql, mocks, "postgres")}
+translates and runs.
+\item A SQLite connection (RSQLite's \code{SQLiteConnection}): rendered for SQLite.
+\item Any other connection: querytest takes it to speak \code{source_dialect}, and
+nothing is translated. Write \code{sql} in the dialect of the database \code{con}
+reaches.
+}
+
+Only DuckDB and SQLite are recognised, because a driver names a wire
+protocol rather than a dialect: RPostgres reaches Postgres and Redshift,
+and odbc reaches anything, so guessing from those could translate a query
+into the wrong dialect without a word.
+
+When the query is translated, any construct that may not keep its meaning
+(a translation gap) is reported as one \code{querytest_translation_warning}, or
+as an error with \code{strict_translation = TRUE}. To see the SQL that runs, use
+\code{to_sql(analyze(sql, mocks, source_dialect), "duckdb")} (or \code{"sqlite"}).
+}
+
 \section{The default connection}{
 
 With \code{con = NULL}, a fresh in-memory DuckDB database is opened for the call
-and closed afterwards, so every call is hermetic. Because querytest knows
-the SQL will meet DuckDB, \code{target_dialect} then defaults to \code{"duckdb"}, so
-\code{run_mocked(postgres_sql, mocks, "postgres")} translates and runs.
+and closed afterwards, so every call is hermetic.
 
 An empty DuckDB database has no real tables, so every table the query reads
 must be mocked. If one is not, you get a \code{querytest_passthrough_error}
@@ -107,11 +128,6 @@ The default connection returns \code{BIGINT} results as doubles. For exact
 \code{con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or configure
 the default connection project-wide with the \code{querytest.con} option (see
 \link{querytest_options}).
-
-When you supply \code{con}, you own the dialect: \code{target_dialect = NULL} renders
-in \code{source_dialect}. For a DuckDB connection with a non-DuckDB
-\code{source_dialect}, that is almost certainly a mistake, so it signals a
-\code{querytest_dialect_mismatch_error}.
 }
 
 \examples{

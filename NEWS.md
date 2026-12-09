@@ -39,6 +39,24 @@ Development version. User-visible changes since the proof of concept.
 * `pretty = TRUE` on `render_mocked()`, `to_sql()` and `run_mocked()` lays the
   rewritten SQL out one clause per line, for readable snapshots.
 
+## Dialects
+
+* `run_mocked()` renders the query in the dialect of the database it runs
+  on, worked out from the connection, and no longer takes `target_dialect`.
+  With no `con` or a DuckDB connection, the query is translated to DuckDB;
+  with an RSQLite connection, to SQLite; any other connection gets it in its
+  `source_dialect`, untranslated, because a driver does not say which dialect
+  its database speaks. A DuckDB `con` with a non-DuckDB `source_dialect` now
+  translates, where it was an error, and `querytest_dialect_mismatch_error`
+  is gone.
+* `render_mocked()` no longer takes `target_dialect` or
+  `strict_translation`: it returns the rewritten query in its
+  `source_dialect`, which has no translation gaps. For the query in another
+  dialect, such as the DuckDB SQL that `run_mocked()` runs, use
+  `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
+* `expect_query_result()` no longer passes `target_dialect` on to
+  `run_mocked()`.
+
 ## Errors and diagnostics
 
 * Database errors from `run_mocked()` are `querytest_execution_error`s. They

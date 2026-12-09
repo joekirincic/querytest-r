@@ -19,15 +19,15 @@ key that matches no table, or a \code{schemas} key that matches no mock, is an
 error. If you share one fixture list across queries, so that keys go
 unused by design, set \code{options(querytest.strict = FALSE)} or pass
 \code{strict = FALSE} on those calls.
-\item \code{querytest.strict_translation}: the default \code{strict_translation},
-\code{FALSE} by default. With \code{FALSE}, translation gaps are reported as one
+\item \code{querytest.strict_translation}: the default \code{strict_translation} of
+\code{\link[=run_mocked]{run_mocked()}} and \code{\link[=expect_query_result]{expect_query_result()}}, \code{FALSE} by default. With \code{FALSE}, translation gaps are reported as one
 \code{querytest_translation_warning} per call; with \code{TRUE} they are an error.
 \item \code{querytest.con}: configures the default in-memory database that
 \code{\link[=run_mocked]{run_mocked()}} opens when \code{con = NULL}. A function of no arguments that
 returns a \strong{DuckDB} connection. It is called once per \code{run_mocked()}
 call and the connection is disconnected afterwards, so every call stays
 hermetic. Everything else about \code{con = NULL} is unchanged:
-\code{target_dialect} still defaults to \code{"duckdb"}, and every table the query
+the query is still rendered for DuckDB, and every table the query
 reads must still be mocked. To query real tables, pass \code{con} instead.
 \item \code{querytest.envname}: the name of the virtual environment
 \code{\link[=install_querytest]{install_querytest()}} creates and later sessions use. \code{"r-querytest"} by
