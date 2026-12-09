@@ -29,6 +29,10 @@ call and the connection is disconnected afterwards, so every call stays
 hermetic. Everything else about \code{con = NULL} is unchanged:
 \code{target_dialect} still defaults to \code{"duckdb"}, and every table the query
 reads must still be mocked. To query real tables, pass \code{con} instead.
+Without this option, the default connection keeps DuckDB's downloaded
+extensions where a plain \code{duckdb::duckdb()} would (see
+\code{?duckdb::duckdb_storage}), but without duckdb's storage notice or its
+offer to create \verb{~/.duckdb}.
 \item \code{querytest.envname}: the name of the virtual environment
 \code{\link[=install_querytest]{install_querytest()}} creates and later sessions use. \code{"r-querytest"} by
 default.
@@ -46,12 +50,13 @@ where Python's default is \code{False}: in R nothing you pass may go unused.
 # tests/testthat/setup.R
 options(
   querytest.source_dialect = "postgres",
-  # 64-bit integers come back as bit64::integer64, and ICU-backed time
-  # zone functions are available.
   querytest.con = function() {
-    con <- DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
-    DBI::dbExecute(con, "LOAD icu")
-    con
+    # 64-bit integers come back as bit64::integer64 (this needs bit64).
+    # `shared_home = FALSE` (duckdb 1.5.5 or later) keeps downloaded
+    # extensions in a per-session temporary directory, without duckdb's
+    # storage notice; `shared_home = TRUE` keeps them in ~/.duckdb. DuckDB
+    # downloads and loads an extension such as ICU when a query needs it.
+    DBI::dbConnect(duckdb::duckdb(shared_home = FALSE, bigint = "integer64"))
   }
 )
 }
