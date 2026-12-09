@@ -81,10 +81,28 @@
 #' February for `DATE_TRUNC('month', ...)`. When the wall clock matters,
 #' build the timestamps in UTC: `as.POSIXct("2024-01-31 23:30", tz = "UTC")`.
 #'
+#' A date-time with **no time zone** is the trap.
+#' `as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the machine's
+#' time zone, so the same fixture is a different instant on a machine in
+#' another zone, and a test can pass on a laptop and fail in CI. querytest cannot fix that, since the
+#' instant is decided before it sees the value, so it signals a
+#' `querytest_timezone_warning` naming every such column as `table.column`,
+#' once per call. Give the column a zone where you build it (`tz = "UTC"`).
+#' If the values are already the instants you mean, as from `Sys.time()`,
+#' label them with `attr(x, "tzone") <- "UTC"`. To silence the warning
+#' instead, wrap the call in
+#' `suppressWarnings(..., classes = "querytest_timezone_warning")`. A
+#' `POSIXlt` made without `tz` while the `TZ` environment variable is set
+#' records that zone's name, so querytest cannot tell it was given none.
+#'
 #' For a `TIMESTAMPTZ` column, add a schema entry. DuckDB's time-zone-aware
 #' functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its ICU extension,
 #' which DuckDB downloads on first use; on a machine without network access
-#' they fail with an "Extension Autoloading Error".
+#' they fail with an "Extension Autoloading Error". Once ICU is loaded,
+#' DuckDB's session time zone is the machine's, and those functions bucket in
+#' it: to make them use UTC everywhere, set `SET TimeZone = 'UTC'` on the
+#' connection, for the default one through the `querytest.con` option (see
+#' [querytest_options]).
 #'
 #' @section Dialects:
 #' `source_dialect` and `target_dialect` take the dialect names of the

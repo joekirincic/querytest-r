@@ -43,10 +43,12 @@
 #' options(
 #'   querytest.source_dialect = "postgres",
 #'   # 64-bit integers come back as bit64::integer64, and ICU-backed time
-#'   # zone functions are available.
+#'   # zone functions are available. ICU's session time zone is the
+#'   # machine's, so pin it: results then do not depend on where tests run.
 #'   querytest.con = function() {
 #'     con <- DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
 #'     DBI::dbExecute(con, "LOAD icu")
+#'     DBI::dbExecute(con, "SET TimeZone = 'UTC'")
 #'     con
 #'   }
 #' )

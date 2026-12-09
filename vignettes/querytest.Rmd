@@ -266,9 +266,13 @@ run_mocked("SELECT CAST(placed AS DATE) AS day FROM orders", list(orders = late_
 ```
 
 Half past eleven in New York is already February in UTC. When the wall clock
-matters, build fixtures with `tz = "UTC"`. For a `TIMESTAMPTZ` column, add a
-`schemas` entry; DuckDB's time-zone functions also need its ICU extension,
-which may not be installable offline.
+matters, build fixtures with `tz = "UTC"`. Always give a fixture a time zone:
+`as.POSIXct("2024-01-31 23:30:00")`, with none, is read in your computer's
+zone, so it is a different instant on a colleague's machine or in CI, and
+querytest warns about such a column with a `querytest_timezone_warning`.
+
+For a `TIMESTAMPTZ` column, add a `schemas` entry; DuckDB's time-zone
+functions also need its ICU extension, which may not be installable offline.
 
 ## Table names
 

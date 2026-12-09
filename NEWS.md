@@ -10,6 +10,16 @@ Development version. User-visible changes since the proof of concept.
   still does; querytest lists every such column at once, as `table.column`.
 * `POSIXct` values are written into the SQL on the UTC clock, on every
   machine, and round-trip as the same instant.
+* A mock date-time column with no time zone, such as
+  `as.POSIXct("2024-01-31 21:00:00")`, draws a `querytest_timezone_warning`,
+  once per call, listing every such column as `table.column`. Its values
+  were read in the machine's time zone, so the same fixture was a different
+  instant on another machine, and a test could pass on a laptop and fail in
+  CI with nothing to say why. Build the column with `tz = "UTC"`, or silence
+  the warning by class (#45).
+* `?querytest_options` now shows a `querytest.con` that loads DuckDB's ICU
+  extension also setting `TimeZone = 'UTC'`: once ICU is loaded, DuckDB's
+  session time zone is the machine's (#45).
 * `POSIXct` fractional seconds are rounded to the nearest microsecond.
   They were truncated, which sent about half of all such values one
   microsecond low (#39).

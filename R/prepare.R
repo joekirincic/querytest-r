@@ -5,7 +5,7 @@
 # `strict` is the caller's `strict` argument (FALSE where there is none).
 # `render` is TRUE for the paths that build mock CTEs (render_mocked(),
 # run_mocked(), to_sql()); analyze() and translation_gaps() never fail on
-# mock rows, as in querytest-py.
+# mock rows, as in querytest-py, nor warn about their values.
 prepare_inputs <- function(sql, mocks, source_dialect, schemas, call,
                            strict = FALSE, render = FALSE) {
   sql <- check_sql(sql, call)
@@ -33,6 +33,15 @@ prepare_inputs <- function(sql, mocks, source_dialect, schemas, call,
       sqlglot_type_names(call),
       call
     )
+  }
+  if (render) {
+    # Only mocks the query uses: an unused mock never reaches the SQL.
+    tzless <- tzless_datetime_columns(mocks)
+    used <- matching$mock_keys[tzless$table] %in% matching$mocked
+    tzless <- tzless[used, , drop = FALSE]
+    if (nrow(tzless)) {
+      signal_tzless_datetimes(paste0(tzless$table, ".", tzless$column), call)
+    }
   }
   list(
     sql = sql,
