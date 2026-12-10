@@ -42,9 +42,6 @@ this option is left as the factory makes it. The example below leaves
 the zone alone: pinning it with \verb{SET TimeZone = 'UTC'} in the factory
 makes every call load the ICU extension, and fail where it cannot be
 downloaded.
-\item \code{querytest.envname}: the name of the virtual environment
-\code{\link[=install_querytest]{install_querytest()}} creates and later sessions use. \code{"r-querytest"} by
-default.
 }
 }
 \section{Differences from Python querytest}{

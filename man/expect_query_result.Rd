@@ -11,7 +11,8 @@ expect_query_result(
   source_dialect = getOption("querytest.source_dialect"),
   ...,
   strict = getOption("querytest.strict", TRUE),
-  ignore_row_order = FALSE
+  ignore_row_order = FALSE,
+  ignore_col_order = FALSE
 )
 }
 \arguments{
@@ -44,6 +45,10 @@ the query runs in follows from \code{connection}, as in \code{\link[=run_mocked]
 nothing is an error rather than a test of the wrong table.}
 
 \item{ignore_row_order}{If \code{TRUE}, compare the rows in any order.}
+
+\item{ignore_col_order}{If \code{TRUE}, compare the columns in any order,
+matching them by name. Both sides must still have the same column
+names.}
 }
 \value{
 The result rows, invisibly, so expectations can be chained.
@@ -63,8 +68,13 @@ as a double, equals \code{2L}. Doubles compare with testthat's usual
 tolerance.
 \item Date-times compare as instants: a different time zone attribute alone
 is not a difference. A \code{TIMESTAMP} comes back from DuckDB labelled UTC.
-\item Column names and their order must match, and every other type
-difference (Date against character, factor against character) counts.
+\item Column names must match, and every other type difference (Date against
+character, factor against character) counts.
+\item Column order counts too, because a query fixes it with its \code{SELECT}
+list. Pass \code{ignore_col_order = TRUE} to match columns by name instead,
+for an \code{expected} built in another order, as \code{dplyr::summarise()} or
+\code{tibble::tribble()} may build it. If the columns match apart from their
+order, the failure says so.
 \item Row order counts, because SQL only promises an order the query asks for
 with \verb{ORDER BY}. Pass \code{ignore_row_order = TRUE} to compare the rows as a
 set. If the rows match apart from their order, the failure says so.

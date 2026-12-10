@@ -2,7 +2,7 @@
 <!-- README.md is generated from README.Rmd, which needs querytest's Python
 side to knit. Edit README.Rmd, then run devtools::build_readme(). -->
 
-# querytest
+# querytest <img src="man/figures/logo.png" align="right" height="139" alt="" />
 
 Unit-test SQL queries in R by replacing real table references with CTEs
 built from mock data frames. The rewritten query is self-contained, so
@@ -22,15 +22,11 @@ rewrite; the query always runs in R.
 ``` r
 # install.packages("pak")
 pak::pak("joekirincic/querytest-r")
-
-# Once per machine: create a Python environment with querytest in it.
-querytest::install_querytest()
 ```
 
-querytest needs Python 3.12 or later; the Python package is installed
-from PyPI. If you have [uv](https://docs.astral.sh/uv/),
-`install_querytest()` downloads Python for you. Restart R afterwards;
-`querytest_available()` tells you whether the Python side is ready.
+The first time you use querytest, reticulate downloads the Python
+package, and Python 3.12 or later if you don’t have it. If you manage
+Python yourself, see `?querytest_available`.
 
 ## Quick start
 

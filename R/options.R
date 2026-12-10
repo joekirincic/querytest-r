@@ -41,9 +41,6 @@
 #'   the zone alone: pinning it with `SET TimeZone = 'UTC'` in the factory
 #'   makes every call load the ICU extension, and fail where it cannot be
 #'   downloaded.
-#' * `querytest.envname`: the name of the virtual environment
-#'   [install_querytest()] creates and later sessions use. `"r-querytest"` by
-#'   default.
 #'
 #' @section Differences from Python querytest:
 #' querytest's arguments have the same names and, apart from `strict`, the

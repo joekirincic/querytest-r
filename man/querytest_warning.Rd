@@ -42,8 +42,11 @@ values that are already the instants you mean with
 Timestamps and time zones section of \code{\link[=render_mocked]{render_mocked()}}.
 \item \code{querytest_python_version_warning}: the installed querytest Python
 package is newer than this version of the R package was tested with.
-It probably works; \code{\link[=install_querytest]{install_querytest()}} with \code{force = TRUE} installs
-the tested version.
+It probably works; the message says how to use a tested version.
+\item \code{querytest_not_installed_warning}: when querytest was loaded, Python
+was already running without the querytest Python package. Loading still
+works; the message says what to do, and the first call that needs Python
+is a \code{querytest_not_installed_error} unless it has been fixed by then.
 }
 }
 \seealso{

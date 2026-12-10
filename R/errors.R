@@ -155,8 +155,9 @@ abort_from_python <- function(result, call = NULL) {
 #'   be cast). Fields: `sql` (the rewritten SQL that failed), `parent` (the
 #'   driver's original condition) and `hint` (a character vector, possibly
 #'   empty).
-#' * `querytest_not_installed_error`: the Python side is not available; run
-#'   [install_querytest()].
+#' * `querytest_not_installed_error`: the Python side is not available. The
+#'   message says why and what to do; see also [querytest_available()]. The
+#'   `parent` field holds reticulate's original error.
 #' * `querytest_python_error`: anything else Python raised. This usually
 #'   means a bug in querytest; the condition's `python_traceback` field holds
 #'   the Python traceback.
@@ -168,8 +169,8 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_python_version_error`: the installed querytest Python
 #'   package is older than this version of the R package supports. Its
 #'   `found` field holds the installed version and `supported` the range.
-#'   Run `install_querytest(force = TRUE)`. (A newer version than tested only
-#'   warns: see [querytest_warning].)
+#'   It happens only in a Python you manage yourself: upgrade querytest there.
+#'   (A newer version than tested only warns: see [querytest_warning].)
 #' * `querytest_dependency_error`: an R package a function needs is not
 #'   installed, such as testthat for [expect_query_result()].
 #'
