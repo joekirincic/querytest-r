@@ -19,16 +19,23 @@ key that matches no table, or a \code{schemas} key that matches no mock, is an
 error. If you share one fixture list across queries, so that keys go
 unused by design, set \code{options(querytest.strict = FALSE)} or pass
 \code{strict = FALSE} on those calls.
-\item \code{querytest.strict_translation}: the default \code{strict_translation},
-\code{FALSE} by default. With \code{FALSE}, translation gaps are reported as one
+\item \code{querytest.strict_translation}: the default \code{strict_translation} of
+\code{\link[=run_mocked]{run_mocked()}} and \code{\link[=expect_query_result]{expect_query_result()}}, \code{FALSE} by default. With \code{FALSE}, translation gaps are reported as one
 \code{querytest_translation_warning} per call; with \code{TRUE} they are an error.
 \item \code{querytest.con}: configures the default in-memory database that
 \code{\link[=run_mocked]{run_mocked()}} opens when \code{con = NULL}. A function of no arguments that
 returns a \strong{DuckDB} connection. It is called once per \code{run_mocked()}
 call and the connection is disconnected afterwards, so every call stays
 hermetic. Everything else about \code{con = NULL} is unchanged:
-\code{target_dialect} still defaults to \code{"duckdb"}, and every table the query
+the query is still rendered for DuckDB, and every table the query
 reads must still be mocked. To query real tables, pass \code{con} instead.
+Without this option, the default connection keeps DuckDB's downloaded
+extensions where a plain \code{duckdb::duckdb()} would (see
+\code{?duckdb::duckdb_storage}), but without duckdb's storage notice or its
+offer to create \verb{~/.duckdb}. The example below leaves DuckDB's session
+time zone alone: pinning it with \verb{SET TimeZone = 'UTC'} makes every
+call load the ICU extension, and fail where it cannot be downloaded. See
+"Timestamps and time zones" in \code{\link[=render_mocked]{render_mocked()}}.
 }
 }
 \section{Differences from Python querytest}{
@@ -43,12 +50,13 @@ where Python's default is \code{False}: in R nothing you pass may go unused.
 # tests/testthat/setup.R
 options(
   querytest.source_dialect = "postgres",
-  # 64-bit integers come back as bit64::integer64, and ICU-backed time
-  # zone functions are available.
   querytest.con = function() {
-    con <- DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
-    DBI::dbExecute(con, "LOAD icu")
-    con
+    # 64-bit integers come back as bit64::integer64 (this needs bit64).
+    # `shared_home = FALSE` (duckdb 1.5.5 or later) keeps downloaded
+    # extensions in a per-session temporary directory, without duckdb's
+    # storage notice; `shared_home = TRUE` keeps them in ~/.duckdb. DuckDB
+    # downloads and loads an extension such as ICU when a query needs it.
+    DBI::dbConnect(duckdb::duckdb(shared_home = FALSE, bigint = "integer64"))
   }
 )
 }

@@ -25,6 +25,18 @@ or more. Mocks are meant to be small: one this large is slow to render
 and slower to run, and its SQL may be more than some engines accept in
 one statement. The SQL is still rendered. To test against that much
 data, load it into a table and leave the table unmocked.
+\item \code{querytest_timezone_warning}: a mock date-time column (\code{POSIXct} or
+\code{POSIXlt}) has no time zone, as with \code{as.POSIXct("2024-01-31 21:00:00")}.
+Such a value was read in the machine's time zone, so the same fixture is
+a different instant on another machine, and a test can pass on a laptop
+and fail in CI. One warning is signalled per call that renders mocks,
+listing every such column of a mock the query uses; its \code{columns} field
+holds them as \code{table.column}. Empty and all-\code{NA} columns are left out.
+Give the column a zone where you build it (\code{tz = "UTC"}), or label
+values that are already the instants you mean with
+\code{attr(x, "tzone") <- "UTC"}; or silence it with
+\code{suppressWarnings(expr, classes = "querytest_timezone_warning")}. See the
+Timestamps and time zones section of \code{\link[=render_mocked]{render_mocked()}}.
 \item \code{querytest_python_version_warning}: the installed querytest Python
 package is newer than this version of the R package was tested with.
 It probably works; the message says how to use a tested version.

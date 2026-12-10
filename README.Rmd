@@ -130,13 +130,19 @@ in R, over DBI, and its results never pass through Python.
 
 ## Dialect translation
 
-Set `target_dialect` to translate a query from its `source_dialect` to another
-engine: write Postgres- or Redshift-flavoured SQL, say, and run it on DuckDB.
-Where a construct may not keep its meaning, such as an integer division whose
-operands cannot be proven integer, querytest leaves it as is and warns, once
-per call, listing every such **translation gap**. Pass
-`strict_translation = TRUE` to make that an error, or ask
-`translation_gaps(analyze(...))` for the list.
+`run_mocked()` renders the query for the database it runs on, so you can write
+Postgres- or Redshift-flavoured SQL, say, and run it on DuckDB. The connection
+decides: with no `con`, or a DuckDB one, the query is translated to DuckDB;
+with a SQLite one, to SQLite; any other connection gets the query in its
+`source_dialect`, untranslated. Where a construct may not keep its meaning,
+such as an integer division whose operands cannot be proven integer, querytest
+leaves it as is and warns, once per call, listing every such
+**translation gap**. Pass `strict_translation = TRUE` to make that an error,
+or ask `translation_gaps(analyze(...), "duckdb")` for the list.
+
+`render_mocked()` returns the rewritten query in its `source_dialect`. To see
+it in another dialect, such as the DuckDB SQL that `run_mocked()` runs, use
+`to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
 
 ## Learn more
 

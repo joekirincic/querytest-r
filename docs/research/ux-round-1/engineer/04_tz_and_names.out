@@ -52,7 +52,7 @@ WITH __qt_mock__raw__t AS (SELECT 1 AS x UNION ALL SELECT 2 AS x) SELECT a.x FRO
 == 9. TIMESTAMP (no tz) works?
 ERROR class: rlang_error, error, condition 
 Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
-Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "~/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
 Extension "icu" is an existing extension.
 
 Install it first using "INSTALL icu".

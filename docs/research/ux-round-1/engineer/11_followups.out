@@ -134,7 +134,7 @@ strict translation: constructs not provably faithful to duckdb: integer division
 EXTRACT from TIMESTAMPTZ / TIMESTAMPLTZ may produce different results due to timezone handling differences
 ERROR class: rlang_error, error, condition 
 Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
-Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "~/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
 Extension "icu" is an existing extension.
 
 Install it first using "INSTALL icu".
@@ -171,7 +171,7 @@ Install it first using "INSTALL icu".
 #### bigquery TIMESTAMP literal with tz 
 ERROR class: rlang_error, error, condition 
 Extension Autoloading Error: An error occurred while trying to automatically install the required extension 'icu':
-Extension "/Users/joe/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
+Extension "~/Library/Application Support/org.R-project.R/R/duckdb/extensions/v1.5.2/osx_arm64/icu.duckdb_extension" not found.
 Extension "icu" is an existing extension.
 
 Install it first using "INSTALL icu".

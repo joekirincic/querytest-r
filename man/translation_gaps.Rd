@@ -9,8 +9,8 @@ translation_gaps(plan, target_dialect = NULL)
 \arguments{
 \item{plan}{A \code{querytest_plan} from \code{\link[=analyze]{analyze()}}.}
 
-\item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
-means the same as \code{source_dialect}.}
+\item{target_dialect}{The dialect the translation would be to. \code{NULL}
+means the plan's \code{source_dialect}, which has no gaps.}
 }
 \value{
 A sorted character vector, empty when there are no gaps.

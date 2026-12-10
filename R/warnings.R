@@ -37,6 +37,45 @@ signal_translation_gaps <- function(gaps, dialect, call = NULL) {
   invisible(gaps)
 }
 
+# One warning per call listing every mock date-time column with no time zone
+# (querytest-r#45), as `table.column`. Like the translation warning, it names
+# everything at once and is silenced by fixing the input or by class.
+signal_tzless_datetimes <- function(columns, call = NULL) {
+  if (length(columns) == 0L) {
+    return(invisible(columns))
+  }
+  n <- length(columns)
+  zone <- machine_time_zone()
+  qt_warn(
+    "querytest_timezone_warning",
+    paste0(
+      n, if (n == 1L) " mock date-time column has" else " mock date-time columns have",
+      " no time zone:\n",
+      paste0("  * ", columns, collapse = "\n"), "\n",
+      "A date-time made from text without `tz`, such as ",
+      "`as.POSIXct(\"2024-01-31 21:00:00\")`, is read in the machine's time zone",
+      if (!is.na(zone)) paste0(" (here ", zone, ")"),
+      ", so the same fixture is a different instant on a machine in another ",
+      "zone, and a test can pass on one and fail on the other.\n",
+      "Give the column a time zone where you build it, e.g. ",
+      "`as.POSIXct(\"2024-01-31 21:00:00\", tz = \"UTC\")`. If its values are ",
+      "already the instants you mean (as from `Sys.time()`), label them with ",
+      "`attr(x, \"tzone\") <- \"UTC\"`."
+    ),
+    call = call,
+    columns = columns
+  )
+  invisible(columns)
+}
+
+machine_time_zone <- function() {
+  zone <- Sys.getenv("TZ")
+  if (nzchar(zone)) {
+    return(zone)
+  }
+  tryCatch(suppressWarnings(Sys.timezone()), error = function(e) NA_character_)
+}
+
 # Python warning class -> R warning class. The bridge reports querytest's own
 # Python warnings as data (inst/python/querytest_bridge.py); each becomes a
 # classed R warning with Python's message.
@@ -77,6 +116,18 @@ signal_python_warnings <- function(reported, call = NULL) {
 #'   and slower to run, and its SQL may be more than some engines accept in
 #'   one statement. The SQL is still rendered. To test against that much
 #'   data, load it into a table and leave the table unmocked.
+#' * `querytest_timezone_warning`: a mock date-time column (`POSIXct` or
+#'   `POSIXlt`) has no time zone, as with `as.POSIXct("2024-01-31 21:00:00")`.
+#'   Such a value was read in the machine's time zone, so the same fixture is
+#'   a different instant on another machine, and a test can pass on a laptop
+#'   and fail in CI. One warning is signalled per call that renders mocks,
+#'   listing every such column of a mock the query uses; its `columns` field
+#'   holds them as `table.column`. Empty and all-`NA` columns are left out.
+#'   Give the column a zone where you build it (`tz = "UTC"`), or label
+#'   values that are already the instants you mean with
+#'   `attr(x, "tzone") <- "UTC"`; or silence it with
+#'   `suppressWarnings(expr, classes = "querytest_timezone_warning")`. See the
+#'   Timestamps and time zones section of [render_mocked()].
 #' * `querytest_python_version_warning`: the installed querytest Python
 #'   package is newer than this version of the R package was tested with.
 #'   It probably works; the message says how to use a tested version.

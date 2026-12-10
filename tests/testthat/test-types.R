@@ -94,12 +94,17 @@ test_that("POSIXct values round-trip as the same instant", {
     utc = as.POSIXct("2024-01-31 23:30:00", tz = "UTC"),
     ny = as.POSIXct("2024-01-31 23:30:00", tz = "America/New_York")
   )
+  # The tz-less column also draws a querytest_timezone_warning (#45), tested
+  # in test-warnings.R; here only the round trip matters.
+  quietly <- function(expr) {
+    suppressWarnings(expr, classes = "querytest_timezone_warning")
+  }
   for (name in names(cols)) {
     ts <- cols[[name]]
-    out <- run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb")
+    out <- quietly(run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb"))
     expect_equal(as.numeric(out$ts), as.numeric(ts), label = name)
-    out <- run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb",
-                      schemas = list(t = c(ts = "TIMESTAMPTZ")))
+    out <- quietly(run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb",
+                              schemas = list(t = c(ts = "TIMESTAMPTZ"))))
     expect_equal(as.numeric(out$ts), as.numeric(ts), label = paste(name, "TIMESTAMPTZ"))
   }
 })

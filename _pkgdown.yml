@@ -1,3 +1,5 @@
+url: https://joekirincic.github.io/querytest-r/
+
 # docs/ holds the agent-facing documentation, so the site builds elsewhere.
 destination: pkgdown-site
 

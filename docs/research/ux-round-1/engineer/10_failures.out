@@ -6,7 +6,7 @@ Python raised ValueError: Unknown dialect 'postgresql'. Did you mean postgres?
 fields: python_class, python_traceback 
   python_class =  chr "ValueError"
  python_traceback (first 300 chars): Traceback (most recent call last):
-  File "/private/tmp/claude-501/-Users-joe-Desktop-projects-ds-projects-querytest-r/ade3a71a-5e26-5602-82ac-31413a75f485/scratchpad/ux/lib/querytest/python/querytest_bridge.py", line 68, in _call
+  File "<ux-lib>/querytest/python/querytest_bridge.py", line 68, in _call
     return {"ok": True, "value": fn(*args, **kwargs)}
                 
 
@@ -17,7 +17,7 @@ Python raised ValueError: Unknown dialect 'postgress'. Did you mean postgres?
 fields: python_class, python_traceback 
   python_class =  chr "ValueError"
  python_traceback (first 300 chars): Traceback (most recent call last):
-  File "/private/tmp/claude-501/-Users-joe-Desktop-projects-ds-projects-querytest-r/ade3a71a-5e26-5602-82ac-31413a75f485/scratchpad/ux/lib/querytest/python/querytest_bridge.py", line 68, in _call
+  File "<ux-lib>/querytest/python/querytest_bridge.py", line 68, in _call
     return {"ok": True, "value": fn(*args, **kwargs)}
                 
 
