@@ -259,6 +259,12 @@ sqlglot_type_names <- function(call = NULL) {
   the$type_names
 }
 
+# The parser's complaint about a dialect's settings, or NULL.
+dialect_settings_error <- function(x, call = NULL) {
+  out <- bridge(call)$dialect_error(x)
+  if (is.null(out)) NULL else as.character(out)
+}
+
 sqlglot_dialects <- function(call = NULL) {
   if (is.null(the$dialects)) {
     the$dialects <- as.character(unlist(bridge(call)$dialects()))

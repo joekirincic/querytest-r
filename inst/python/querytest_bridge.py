@@ -253,6 +253,18 @@ def version() -> str:
     return _metadata.version("querytest")
 
 
+def dialect_error(name):
+    """The parser's message for a dialect string whose settings it rejects,
+    such as "duckdb, bogus = 1", or None."""
+    from sqlglot.dialects.dialect import Dialect
+
+    try:
+        Dialect.get_or_raise(name)
+    except Exception as e:
+        return str(e)
+    return None
+
+
 def dialects() -> list[str]:
     """The dialect names the installed sqlglot accepts (querytest-r#34)."""
     from sqlglot.dialects.dialect import Dialect

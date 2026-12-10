@@ -36,6 +36,7 @@ reference:
   desc: Project-wide defaults, and querytest's Python side.
   contents:
   - querytest_options
+  - dialects
   - querytest_available
   - querytest_sitrep
 

@@ -457,8 +457,9 @@ plan$passthrough
 `source_dialect` is the dialect the query is written in. querytest never
 guesses it, because a wrong dialect tends to parse fine and mean something
 else. Pass it on each call, or set it once for a project with
-`options(querytest.source_dialect = "postgres")`. `?render_mocked` lists the
-valid names, and a misspelled one gets a suggestion.
+`options(querytest.source_dialect = "postgres")`. `?dialects` lists the
+names and the settings a name can carry, and a misspelled one gets a
+suggestion.
 
 `run_mocked()` renders the rewritten query for the database it runs on, and
 the connection decides which dialect that is: DuckDB with no `connection` or a

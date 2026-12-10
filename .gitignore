@@ -53,3 +53,4 @@ renv/staging/
 # pkgdown builds to pkgdown-site/ (see _pkgdown.yml), because docs/ holds the
 # agent-facing documentation tracked in git.
 pkgdown-site/
+__pycache__/

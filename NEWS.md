@@ -37,7 +37,7 @@ Development version. User-visible changes since the proof of concept.
 
 ## Defaults and options
 
-* `strict` defaults to `TRUE`, unlike in Python querytest. A mock that
+* `strict` defaults to `TRUE`, as it now does in Python querytest. A mock that
   matches no table, or a `schemas` entry that matches no mock, is an error.
   Pass `strict = FALSE`, or set `options(querytest.strict = FALSE)`, to allow
   shared lists.

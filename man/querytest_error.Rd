@@ -122,6 +122,7 @@ installed, such as testthat for \code{\link[=expect_query_result]{expect_query_r
 \seealso{
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link{dialects}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}},
