@@ -169,3 +169,78 @@ test_that("rows are compared without their container or time zone label", {
   expect_equal(sort_rows(x)$a, 1:2)
   expect_length(compare_rows(data.frame(a = 1:2), data.frame(a = c(1, 2))), 0)
 })
+
+test_that("columns in another order fail, and say so, unless order is ignored", {
+  skip_if_no_querytest()
+  # As dplyr::summarise() might build it: the grouping column last.
+  expected <- data.frame(total = c(25, 7), n = c(2, 1), status = c("paid", "refunded"))
+  failure <- failure_of(
+    expect_query_result(by_status, list(orders = orders), expected, "postgres")
+  )
+  msg <- conditionMessage(failure)
+  expect_match(msg, "same columns in a different order")
+  expect_match(msg, "ignore_col_order = TRUE", fixed = TRUE)
+  expect_no_match(msg, "same rows in a different order")
+  expect_success(out <- expect_query_result(
+    by_status, list(orders = orders), expected, "postgres",
+    ignore_col_order = TRUE
+  ))
+  # The query's own result comes back, in the query's order.
+  expect_equal(names(out), c("status", "total", "n"))
+})
+
+test_that("ignore_col_order still needs the same column names and values", {
+  skip_if_no_querytest()
+  renamed <- data.frame(n = c(2, 1), status = c("paid", "refunded"), sum = c(25, 7))
+  failure <- failure_of(expect_query_result(
+    by_status, list(orders = orders), renamed, "postgres",
+    ignore_col_order = TRUE
+  ))
+  expect_match(conditionMessage(failure), "names(actual)", fixed = TRUE)
+  wrong <- data.frame(n = c(2, 1), status = c("paid", "refunded"), total = c(25, 8))
+  failure <- failure_of(expect_query_result(
+    by_status, list(orders = orders), wrong, "postgres",
+    ignore_col_order = TRUE
+  ))
+  expect_match(conditionMessage(failure), "actual$total", fixed = TRUE)
+  expect_no_match(conditionMessage(failure), "different order")
+})
+
+test_that("rows and columns can both be out of order", {
+  skip_if_no_querytest()
+  expected <- data.frame(n = c(1, 2), status = c("refunded", "paid"), total = c(7, 25))
+  failure <- failure_of(
+    expect_query_result(by_status, list(orders = orders), expected, "postgres")
+  )
+  expect_match(conditionMessage(failure), "same columns in a different order")
+  expect_match(conditionMessage(failure), "same rows in a different order")
+  failure <- failure_of(expect_query_result(
+    by_status, list(orders = orders), expected, "postgres",
+    ignore_row_order = TRUE
+  ))
+  expect_match(conditionMessage(failure), "same columns in a different order")
+  expect_no_match(conditionMessage(failure), "same rows in a different order")
+  expect_success(expect_query_result(
+    by_status, list(orders = orders), expected, "postgres",
+    ignore_row_order = TRUE, ignore_col_order = TRUE
+  ))
+})
+
+test_that("duplicate column names are matched in turn", {
+  x <- data.frame(a = 1, b = 2, a = 3, check.names = FALSE)
+  like <- data.frame(b = 0, a = 0, a = 0, check.names = FALSE)
+  out <- order_cols_like(x, like)
+  expect_equal(names(out), c("b", "a", "a"))
+  expect_equal(unname(unlist(out)), c(2, 1, 3))
+  # Different names: left as they are, for the comparison to report.
+  expect_identical(order_cols_like(x, data.frame(z = 1)), x)
+})
+
+test_that("ignore_col_order must be TRUE or FALSE", {
+  skip_if_no_querytest()
+  expect_error(
+    expect_query_result(by_status, list(orders = orders), data.frame(), "postgres",
+                        ignore_col_order = "yes"),
+    class = "querytest_invalid_argument_error"
+  )
+})
