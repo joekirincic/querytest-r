@@ -153,7 +153,9 @@
 #'   `list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))`.
 #'   Parameterized and nested types (`"VARCHAR(10)"`, `"TIMESTAMP(3)"`,
 #'   `"INT[]"`, `"STRUCT(a INT)"`) are rendered as written. Type names are
-#'   case-insensitive. A bare `"DECIMAL"` takes the engine's default
+#'   case-insensitive. To name a type the same way in every dialect, use
+#'   [querytest_type()] in a named list:
+#'   `list(orders = list(id = "INT", placed = querytest_type("DATE")))`. A bare `"DECIMAL"` takes the engine's default
 #'   precision, which on DuckDB is `DECIMAL(18,3)` and rounds `0.0001` to
 #'   `0`: give the precision and scale for money.
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a

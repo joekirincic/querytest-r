@@ -62,6 +62,14 @@ Development version. User-visible changes since the proof of concept.
 
 ## New functions and arguments
 
+* `querytest_type()` names a SQL type for `schemas` independently of the
+  dialect, as a `QueryTestType` member does in Python querytest:
+  `schemas = list(orders = list(placed = querytest_type("TIMESTAMP")))`. A
+  type string is read in `source_dialect`, so with BigQuery `"TIMESTAMP"` is
+  an instant (`TIMESTAMPTZ`), while `querytest_type("TIMESTAMP")` stays a
+  plain `TIMESTAMP`. It takes no parameters; write `"DECIMAL(18, 2)"` as a
+  string (#57).
+
 * `expect_query_result()`, a testthat expectation that compares a query's
   rows with the rows you expect. `ignore_row_order = TRUE` compares the rows
   in any order, and `ignore_col_order = TRUE` matches the columns by name in
