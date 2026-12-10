@@ -146,3 +146,18 @@ Development version. User-visible changes since the proof of concept.
 * The first call in a session checks the version of the Python package. An
   older one than querytest needs is an error, and a newer one than it was
   tested with is a warning.
+
+## Documentation
+
+* `vignette("testing-sql")` has a GitHub Actions recipe for Linux, macOS and
+  Windows (with `REQUIRE_QUERYTEST` and a cache of reticulate's downloads),
+  an example testing a dbplyr pipeline against the same pipeline in memory,
+  and a section on what a passing test does not tell you: that the
+  warehouse still has the mocked columns, that every dialect difference is
+  known, that column names match production (Snowflake upper-cases unquoted
+  aliases), and anything that depends on today's date (#51).
+* `?querytest_available` says which hosts the first call needs, and what to
+  do on an offline or locked-down machine (#51).
+* The vignettes show the notice duckdb now prints when a session first opens
+  a database, and the failure hint `expect_query_result()` gives now (#51).
+* The README no longer calls the package a proof of concept (#51).

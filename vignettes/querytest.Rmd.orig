@@ -117,6 +117,10 @@ rewritten <- to_sql(analyze(sql, list(orders = orders), "postgres"), "duckdb")
 DBI::dbGetQuery(con, rewritten)
 ```
 
+The first `duckdb::duckdb()` of a session may print a notice, as here, about
+where DuckDB keeps the extensions it downloads; `?duckdb::duckdb_storage`
+explains the choices. `run_mocked()`'s own connection does not print it.
+
 ## Types: what your columns become
 
 A column's SQL type comes from its values. Where there are no values to read,

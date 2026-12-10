@@ -44,6 +44,31 @@ or put \code{RETICULATE_PYTHON=managed} in your \code{.Renviron}; or
 }
 }
 
+\section{Offline and locked-down machines}{
+
+The first call needs the network, on Windows, macOS and Linux alike: uv,
+and Python 3.12 or later where there is none, come from Astral's servers
+(see uv's documentation), and the Python packages from PyPI (\code{pypi.org},
+\code{files.pythonhosted.org}). Later calls use the cache and need none of them.
+Where these hosts are blocked, the first call fails with a
+\code{querytest_not_installed_error} that says reticulate could not start
+Python. Two ways round it:
+\itemize{
+\item Point uv at your organisation's package mirror before Python starts, e.g.
+\code{Sys.setenv(UV_INDEX_URL = "https://pypi.example.com/simple")}, so the
+packages come from there; uv itself and Python still have to come from
+somewhere, or be installed already.
+\item Install querytest (\verb{pip install querytest}) into a Python 3.12 or later
+you already have, from wherever you get Python packages, and point
+\code{RETICULATE_PYTHON} at that Python.
+}
+
+DuckDB also downloads extensions on first use, from
+\code{extensions.duckdb.org}: \code{icu} for time zones and \code{current_date}, \code{json}
+for JSON. A query that needs one fails where that host is blocked, unless
+the extension is already installed (see \code{?duckdb::duckdb_storage}).
+}
+
 \section{Versions}{
 
 Each version of the R package needs a minimum version of the Python package
