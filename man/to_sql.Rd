@@ -9,9 +9,8 @@ to_sql(plan, target_dialect = NULL, select_cte = NULL, ..., pretty = FALSE)
 \arguments{
 \item{plan}{A \code{querytest_plan} from \code{\link[=analyze]{analyze()}}.}
 
-\item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
-means the plan's \code{source_dialect}. See the Dialects section of
-\code{\link[=render_mocked]{render_mocked()}} for the valid names.}
+\item{target_dialect}{The dialect to render in, named as for
+\code{source_dialect}. \code{NULL}, the default, means the plan's \code{source_dialect}.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}

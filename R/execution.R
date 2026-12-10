@@ -5,7 +5,7 @@
 
 run_query <- function(con, rendered, mocks, source_dialect, target_dialect,
                       call = NULL) {
-  tryCatch(
+  out <- tryCatch(
     DBI::dbGetQuery(con, rendered$sql),
     error = function(e) {
       abort_execution(
@@ -14,6 +14,51 @@ run_query <- function(con, rendered, mocks, source_dialect, target_dialect,
         call
       )
     }
+  )
+  warn_bigint_precision(out, mocks, rendered$matching, call)
+  out
+}
+
+# A connection that returns BIGINT as doubles, as the default one does,
+# rounds integers beyond 2^53. When a mock the query uses holds integer64
+# values that large, and the result has double columns that large, say so
+# (querytest-r#49): the rows look right and are not.
+warn_bigint_precision <- function(result, mocks, m, call = NULL) {
+  limit <- 2^53
+  used <- names(m$mock_keys)[m$mock_keys %in% m$mocked]
+  big <- unlist(lapply(used, function(table) {
+    df <- mocks[[table]]
+    cols <- names(df)[vapply(df, function(x) {
+      inherits(x, "integer64") &&
+        any(abs(x) > bit64::as.integer64("9007199254740992"), na.rm = TRUE)
+    }, logical(1))]
+    if (length(cols)) paste0(table, ".", cols)
+  }))
+  if (length(big) == 0L || !is.data.frame(result)) {
+    return(invisible())
+  }
+  lossy <- names(result)[vapply(result, function(x) {
+    is.double(x) && !inherits(x, "integer64") && any(abs(x) >= limit, na.rm = TRUE)
+  }, logical(1))]
+  if (length(lossy) == 0L) {
+    return(invisible())
+  }
+  qt_warn(
+    "querytest_bigint_precision_warning",
+    paste0(
+      "Result column", if (length(lossy) > 1L) "s", " ", quoted(lossy),
+      " came back as doubles beyond 2^53, which cannot hold every integer, ",
+      "so ", if (length(lossy) > 1L) "their" else "its", " values may be ",
+      "rounded: the integer64 mock column", if (length(big) > 1L) "s", " ",
+      quoted(big), " ", if (length(big) > 1L) "hold" else "holds",
+      " values that large. The connection returns BIGINT as doubles; for ",
+      "exact 64-bit integers, use one that returns integer64, such as ",
+      "`connection = DBI::dbConnect(duckdb::duckdb(bigint = \"integer64\"))`, ",
+      "or set the `querytest.connection` option (see `?querytest_options`)."
+    ),
+    call = call,
+    columns = lossy,
+    mock_columns = big
   )
 }
 
@@ -111,11 +156,50 @@ execution_hint_table <- list(
       "function ([A-Za-z0-9_.]+)\\(.*\\) does not exist"
     ),
     hint = function(fn, info) {
+      if (identical(dialect_name(info$target_dialect), dialect_name(info$source_dialect))) {
+        return(paste0(
+          "`", fn, "` is not a function in the database that ran the query, ",
+          "which received it as \"", info$target_dialect, "\" SQL. Is `sql` ",
+          "really written in \"", info$source_dialect, "\"? If not, set ",
+          "`source_dialect` to the dialect it is written in."
+        ))
+      }
+      # Translated: most likely a function of the source dialect that has no
+      # equivalent in the engine, passed through as written.
+      engine <- engine_name(info$target_dialect)
       paste0(
-        "`", fn, "` is not a function in the database that ran the query, ",
-        "which received it as \"", info$target_dialect, "\" SQL. Is `sql` ",
-        "really written in \"", info$source_dialect, "\"? If not, set ",
-        "`source_dialect` to the dialect it is written in."
+        "`", fn, "` is not a function in ", engine, ", which ran the query ",
+        "translated from \"", info$source_dialect, "\". If it is a \"",
+        info$source_dialect, "\" function, querytest could not translate it ",
+        "to ", engine, ": run the test on a `connection` to a database that ",
+        "speaks \"", info$source_dialect, "\", where the query runs ",
+        "untranslated. If `sql` is not written in \"", info$source_dialect,
+        "\", set `source_dialect` to the dialect it is written in."
+      )
+    }
+  ),
+  extension = list(
+    patterns = c(
+      "Extension Autoloading Error.*required extension .([A-Za-z0-9_]+)",
+      "Missing Extension Error.*extension .([A-Za-z0-9_]+)"
+    ),
+    hint = function(extension, info) {
+      paste0(
+        "DuckDB needed its `", extension, "` extension for this query and ",
+        "could not download it. DuckDB downloads an extension from ",
+        "extensions.duckdb.org the first time a query needs it",
+        if (identical(extension, "icu")) {
+          paste0(
+            " (`icu` for time zones: `current_date`, `now()`, `AT TIME ZONE`, ",
+            "`DATE_TRUNC` on a `TIMESTAMPTZ`)"
+          )
+        } else if (identical(extension, "json")) {
+          " (`json` for JSON functions and operators)"
+        },
+        ". Where that host is reachable, the query runs as it is. Otherwise ",
+        "install the extension once, from a network that can reach it, into ",
+        "a directory DuckDB keeps (see `?duckdb::duckdb_storage`), or run the ",
+        "test on a `connection` that has it."
       )
     }
   ),
@@ -148,6 +232,10 @@ execution_hint_table <- list(
     }
   )
 )
+
+engine_name <- function(dialect) {
+  switch(dialect_name(dialect), duckdb = "DuckDB", sqlite = "SQLite", dialect)
+}
 
 execution_hints <- function(msg, info) {
   hints <- character()

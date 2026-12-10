@@ -46,5 +46,6 @@ in its language's idiom. Two differences had been kept as R idiom:
 - A project whose `querytest.con` factory would otherwise silently stop
   being used gets an error on its next `run_mocked()` call, whatever
   connection it passes.
-- `strict = TRUE` by default remains the one documented difference in
-  defaults (see `?querytest_options`).
+- `strict = TRUE` by default was then the one documented difference in
+  defaults. Python querytest has since made it its default too, so there is
+  none left.

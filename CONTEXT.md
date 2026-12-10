@@ -51,8 +51,8 @@ no dialect and no parameters (Python's `QueryTestType` member). See
 **Parity**: the R and Python public APIs are meant to be identical in
 function names, argument names, order and defaults, conditions, and the text
 a user would match on, each in its language's idiom. Where they differ, one
-of them is wrong, unless the difference is recorded as deliberate (`strict =
-TRUE` by default, see `?querytest_options`). The connection argument is
+of them is wrong, unless the difference is recorded as deliberate. The
+connection argument is
 `connection` in both, not DBI's `con`. See
 `docs/adr/0002-parity-names-and-renamed-arguments.md`.
 

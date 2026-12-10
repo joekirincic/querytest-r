@@ -141,12 +141,24 @@ from `analyze()`:
 
 ``` r
 con <- DBI::dbConnect(duckdb::duckdb())
+#> duckdb keeps downloaded extensions and secrets in a temporary directory:
+#> ℹ /tmp/Rtmp1EvvG5/duckdb
+#> This is removed when the R session ends.
+#> • Extensions are re-downloaded each session.
+#> • Secrets are lost.
+#> ℹ Run duckdb(shared_home = TRUE) (or create ~/.duckdb) to keep them (suitable for most users).
+#> ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).
+#> ℹ See ?duckdb_storage for details and alternatives.
 rewritten <- to_sql(analyze(sql, list(orders = orders), "postgres"), "duckdb")
 DBI::dbGetQuery(con, rewritten)
 #>     status total
 #> 1     paid    25
 #> 2 refunded     7
 ```
+
+The first `duckdb::duckdb()` of a session may print a notice, as here, about
+where DuckDB keeps the extensions it downloads; `?duckdb::duckdb_storage`
+explains the choices. `run_mocked()`'s own connection does not print it.
 
 ## Types: what your columns become
 
@@ -445,8 +457,9 @@ plan$passthrough
 `source_dialect` is the dialect the query is written in. querytest never
 guesses it, because a wrong dialect tends to parse fine and mean something
 else. Pass it on each call, or set it once for a project with
-`options(querytest.source_dialect = "postgres")`. `?render_mocked` lists the
-valid names, and a misspelled one gets a suggestion.
+`options(querytest.source_dialect = "postgres")`. `?dialects` lists the
+names and the settings a name can carry, and a misspelled one gets a
+suggestion.
 
 `run_mocked()` renders the rewritten query for the database it runs on, and
 the connection decides which dialect that is: DuckDB with no `connection` or a

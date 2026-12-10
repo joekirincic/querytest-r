@@ -24,9 +24,9 @@ qualified name (\code{"analytics.orders"}), and a quoted identifier needs its
 quotes in the name (\code{'"Orders"'} for \verb{FROM "Orders"}). A name that
 matches nothing suggests the one that would have.}
 
-\item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
-\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name. Defaults to the
+\item{source_dialect}{The dialect \code{sql} is written in: a dialect name such
+as \code{"postgres"}, \code{"bigquery"} or \code{"snowflake"}, optionally followed by
+settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
@@ -79,6 +79,7 @@ plan
 }
 \seealso{
 Other querytest API:
+\code{\link{dialects}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

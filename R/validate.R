@@ -20,10 +20,24 @@ dialect_name <- function(x) {
   trimws(sub(",.*$", "", x))
 }
 
-# Only the name is checked here, and sqlglot validates the settings.
+# The name is checked here; settings, if any, by the dialect's parser, whose
+# message is passed on (as querytest-py does).
 check_dialect <- function(x, arg, valid, call = NULL) {
   name <- dialect_name(x)
   if (name %in% valid) {
+    problem <- if (grepl(",", x, fixed = TRUE)) dialect_settings_error(x, call)
+    if (!is.null(problem)) {
+      qt_abort(
+        "querytest_invalid_argument_error",
+        paste0(
+          "`", arg, "` is \"", x, "\": ", problem,
+          " The settings a dialect name takes are listed in `?querytest::dialects`."
+        ),
+        call = call,
+        argument = arg,
+        dialect = x
+      )
+    }
     return(invisible(x))
   }
   # A known alias or a case slip is the answer; edit distance is a fallback.
@@ -38,11 +52,11 @@ check_dialect <- function(x, arg, valid, call = NULL) {
   qt_abort(
     "querytest_invalid_argument_error",
     paste0(
-      "`", arg, "` is \"", x, "\", which is not a sqlglot dialect.",
+      "`", arg, "` is \"", x, "\", which is not a dialect name querytest knows.",
       if (length(near)) {
         paste0(" Did you mean ", paste0("\"", near, "\"", collapse = " or "), "?")
       },
-      " See `?render_mocked` for the valid names."
+      " The accepted names are listed in `?querytest::dialects`."
     ),
     call = call,
     argument = arg,

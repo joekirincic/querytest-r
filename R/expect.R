@@ -90,7 +90,7 @@ expect_query_result <- function(sql,
   }
   check_removed_arguments(names(dots), "run_mocked", call)
 
-  act <- run_mocked(sql, mocks, source_dialect, ..., strict = strict)
+  act <- as_called_from(run_mocked(sql, mocks, source_dialect, ..., strict = strict), call)
 
   actual_rows <- comparable_rows(act)
   expected_rows <- comparable_rows(expected)
@@ -147,6 +147,23 @@ expect_query_result <- function(sql,
   }
   testthat::expect(ok, message)
   invisible(act)
+}
+
+# querytest's conditions from `expr`, attributed to `call`: the user called
+# expect_query_result(), not the run_mocked() inside it (querytest-r#49).
+as_called_from <- function(expr, call) {
+  withCallingHandlers(
+    expr,
+    querytest_error = function(e) {
+      e$call <- call
+      stop(e)
+    },
+    querytest_warning = function(w) {
+      w$call <- call
+      warning(w)
+      invokeRestart("muffleWarning")
+    }
+  )
 }
 
 has_namespace <- function(pkg) requireNamespace(pkg, quietly = TRUE)

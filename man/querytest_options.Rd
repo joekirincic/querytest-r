@@ -44,11 +44,12 @@ makes every call load the ICU extension, and fail where it cannot be
 downloaded.
 }
 }
-\section{Differences from Python querytest}{
+\section{In Python querytest}{
 
-querytest's arguments have the same names and, apart from \code{strict}, the
-same built-in defaults as in Python. \code{strict} defaults to \code{TRUE} in R,
-where Python's default is \code{False}: in R nothing you pass may go unused.
+Python querytest has the same four settings, without the prefix, through
+\code{querytest.options()}: \code{source_dialect}, \code{strict}, \code{strict_translation}
+and \code{connection}, with the same defaults and the same precedence (an
+argument, then the option, then the built-in default).
 }
 
 \examples{
@@ -70,6 +71,7 @@ options(
 \seealso{
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link{dialects}},
 \code{\link{querytest_error}},
 \code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}},

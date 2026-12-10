@@ -14,8 +14,11 @@ querytest brings the Python package
 [reticulate](https://rstudio.github.io/reticulate/). Python does the
 rewrite; the query always runs in R.
 
-> **Status: proof of concept.** The API mirrors Python querytest and
-> works, but expect it to change.
+> **Status: experimental.** The API mirrors Python querytest and is
+> tested on every change, but may still change before version 1.0.
+> Changes that affect your code are listed in NEWS, and an argument that
+> was renamed or removed fails with an error that says what to write
+> instead.
 
 ## Install
 
@@ -26,7 +29,9 @@ pak::pak("joekirincic/querytest-r")
 
 The first time you use querytest, reticulate downloads the Python
 package, and Python 3.12 or later if you don’t have it. If you manage
-Python yourself, see `?querytest_available`.
+Python yourself, see `?querytest_available`. `querytest_sitrep()` says
+which Python querytest uses, why, and the versions of querytest and
+sqlglot in it.
 
 ## Quick start
 
