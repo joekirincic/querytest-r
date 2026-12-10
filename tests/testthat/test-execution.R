@@ -171,3 +171,30 @@ test_that("a function the engine lacks after translation gets a translation hint
   info$target_dialect <- "snowflake"
   expect_match(execution_hints(msg, info), "Is `sql` really written in \"snowflake\"?", fixed = TRUE)
 })
+
+test_that("SQLite's errors get the same hints", {
+  info <- list(mock_columns = list(t = "a"), passthrough = "u",
+               source_dialect = "postgres", target_dialect = "sqlite")
+  expect_match(execution_hints("no such column: b", info), "No mock has a column `b`", fixed = TRUE)
+  expect_match(execution_hints("no such column: t.b", info), "No mock has a column `b`", fixed = TRUE)
+  expect_match(execution_hints("no such function: ratio_to_report", info), "`ratio_to_report`", fixed = TRUE)
+  expect_match(execution_hints("no such table: u", info), "`u` is a passthrough table", fixed = TRUE)
+})
+
+test_that("SQLite's errors from a real query get the hints", {
+  skip_if_no_querytest()
+  skip_if_not_installed("RSQLite")
+  con <- DBI::dbConnect(RSQLite::SQLite())
+  withr::defer(DBI::dbDisconnect(con))
+  err <- expect_error(
+    run_mocked("SELECT b FROM t", list(t = data.frame(a = 1L)), "sqlite", connection = con),
+    class = "querytest_execution_error"
+  )
+  expect_match(err$hint, "No mock has a column `b`", fixed = TRUE)
+  err <- expect_error(
+    run_mocked("SELECT * FROM t JOIN u ON t.a = u.a", list(t = data.frame(a = 1L)), "sqlite",
+               connection = con),
+    class = "querytest_execution_error"
+  )
+  expect_match(err$hint, "`u` is a passthrough table", fixed = TRUE)
+})

@@ -14,6 +14,7 @@ run_mocked(
   strict_translation = getOption("querytest.strict_translation", FALSE),
   select_cte = NULL,
   connection = NULL,
+  params = NULL,
   pretty = FALSE
 )
 }
@@ -79,6 +80,11 @@ renders in). Called \code{connection}, not DBI's usual \code{con}, because the
 argument has the same name as in Python querytest; \verb{con =} is an error
 that says so.}
 
+\item{params}{Values for the query's bind parameters, passed unchanged to
+\code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}} as its \code{params}: \code{NULL} (the default) for none, an
+unnamed list or atomic vector for positional placeholders, or a named
+list for named ones. See Bind parameters.}
+
 \item{pretty}{If \code{TRUE}, format the SQL that is run one clause per line.
 Only the text sent to the database changes.}
 }
@@ -121,6 +127,30 @@ When the query is translated, any construct that may not keep its meaning
 (a translation gap) is reported as one \code{querytest_translation_gap_warning}
 naming every gap, or as an error with \code{strict_translation = TRUE}. To see the SQL that runs, use
 \code{to_sql(analyze(sql, mocks, source_dialect), "duckdb")} (or \code{"sqlite"}).
+}
+
+\section{Bind parameters}{
+
+A query with placeholders runs with \code{params}, as in Python querytest.
+querytest does not read, count or check the values: they go to
+\code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}} as they are, and a wrong number or name is the
+driver's error, as a \code{querytest_execution_error}. The placeholders are
+translated with the rest of the query: from Postgres, \verb{\%s} becomes \verb{?}
+and \verb{\%(name)s} becomes \verb{$name} on DuckDB and \verb{:name} on SQLite. Any other
+connection gets them as written.
+
+duckdb's R driver binds by position only, so on DuckDB, the default
+connection included, use positional placeholders (\verb{?}, \verb{$1}, or \verb{\%s} from
+Postgres) and an unnamed list. This differs from Python querytest, whose
+DuckDB driver binds named parameters too, so a test with named
+placeholders that passes there fails here. RSQLite takes both, but a numbered
+placeholder (\verb{@1}, from Postgres \verb{$1}) needs an unnamed list too.
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{run_mocked(
+  "SELECT id FROM orders WHERE amount > \%s", list(orders = orders),
+  "postgres", params = list(10L)
+)
+}\if{html}{\out{</div>}}
 }
 
 \section{The default connection}{

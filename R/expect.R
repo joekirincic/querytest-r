@@ -39,7 +39,7 @@
 #' @inheritParams run_mocked
 #' @param expected A data frame (or tibble) of the rows you expect.
 #' @param ... Other arguments to [run_mocked()], by name: `schemas`,
-#'   `strict_translation`, `select_cte`, `connection`, `pretty`. The dialect
+#'   `strict_translation`, `select_cte`, `connection`, `params`, `pretty`. The dialect
 #'   the query runs in follows from `connection`, as in [run_mocked()].
 #' @param strict As in [run_mocked()]: `TRUE` by default (or the
 #'   `querytest.strict` option), so a mock or `schemas` key that matches

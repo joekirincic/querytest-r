@@ -73,6 +73,21 @@ check_dialects <- function(source_dialect, target_dialect = NULL, call = NULL) {
   invisible(TRUE)
 }
 
+check_params <- function(params, call = NULL) {
+  if (is.null(params) || is.list(params) || (is.atomic(params) && is.null(dim(params)))) {
+    return(invisible(params))
+  }
+  qt_abort(
+    "querytest_invalid_argument_error",
+    paste0(
+      "`params` must be NULL, a list or an atomic vector of values to bind, ",
+      "not ", describe_obj(params), "."
+    ),
+    call = call,
+    argument = "params"
+  )
+}
+
 check_connection <- function(connection, call = NULL) {
   if (is.null(connection)) {
     return(invisible(connection))

@@ -62,6 +62,11 @@ Development version. User-visible changes since the proof of concept.
 
 ## New functions and arguments
 
+* `run_mocked()` takes bind parameters, `params`, after `connection`, as in
+  Python querytest: passed unchanged to `DBI::dbGetQuery()`, with the
+  placeholders translated with the rest of the query. duckdb's R driver
+  binds by position only, so on DuckDB use positional placeholders and an
+  unnamed list; a named list there gets a hint saying so.
 * `querytest_type()` names a SQL type for `schemas` independently of the
   dialect, as a `QueryTestType` member does in Python querytest:
   `schemas = list(orders = list(placed = querytest_type("TIMESTAMP")))`. A
@@ -110,6 +115,8 @@ Development version. User-visible changes since the proof of concept.
 
 ## Errors and diagnostics
 
+* SQLite's errors ("no such column", "no such function", "no such table")
+  get the same hints as DuckDB's and Postgres's.
 * An unknown dialect name reads as in Python querytest: "`source_dialect`
   is "pg", which is not a dialect name querytest knows. Did you mean
   "postgres"? The accepted names are listed in `?querytest::dialects`." An

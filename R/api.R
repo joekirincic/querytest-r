@@ -236,6 +236,29 @@ render_mocked <- function(sql,
 #' naming every gap, or as an error with `strict_translation = TRUE`. To see the SQL that runs, use
 #' `to_sql(analyze(sql, mocks, source_dialect), "duckdb")` (or `"sqlite"`).
 #'
+#' @section Bind parameters:
+#' A query with placeholders runs with `params`, as in Python querytest.
+#' querytest does not read, count or check the values: they go to
+#' [DBI::dbGetQuery()] as they are, and a wrong number or name is the
+#' driver's error, as a `querytest_execution_error`. The placeholders are
+#' translated with the rest of the query: from Postgres, `%s` becomes `?`
+#' and `%(name)s` becomes `$name` on DuckDB and `:name` on SQLite. Any other
+#' connection gets them as written.
+#'
+#' duckdb's R driver binds by position only, so on DuckDB, the default
+#' connection included, use positional placeholders (`?`, `$1`, or `%s` from
+#' Postgres) and an unnamed list. This differs from Python querytest, whose
+#' DuckDB driver binds named parameters too, so a test with named
+#' placeholders that passes there fails here. RSQLite takes both, but a numbered
+#' placeholder (`@1`, from Postgres `$1`) needs an unnamed list too.
+#'
+#' ```r
+#' run_mocked(
+#'   "SELECT id FROM orders WHERE amount > %s", list(orders = orders),
+#'   "postgres", params = list(10L)
+#' )
+#' ```
+#'
 #' @section The default connection:
 #' With `connection = NULL`, a fresh in-memory DuckDB database is opened for the call
 #' and closed afterwards, so every call is hermetic.
@@ -269,6 +292,10 @@ render_mocked <- function(sql,
 #'   renders in). Called `connection`, not DBI's usual `con`, because the
 #'   argument has the same name as in Python querytest; `con =` is an error
 #'   that says so.
+#' @param params Values for the query's bind parameters, passed unchanged to
+#'   [DBI::dbGetQuery()] as its `params`: `NULL` (the default) for none, an
+#'   unnamed list or atomic vector for positional placeholders, or a named
+#'   list for named ones. See Bind parameters.
 #' @param pretty If `TRUE`, format the SQL that is run one clause per line.
 #'   Only the text sent to the database changes.
 #' @return A data frame of result rows, as returned by the DBI driver. If the
@@ -295,11 +322,13 @@ run_mocked <- function(sql,
                        strict_translation = getOption("querytest.strict_translation", FALSE),
                        select_cte = NULL,
                        connection = NULL,
+                       params = NULL,
                        pretty = FALSE) {
   call <- sys.call()
   check_named_only(..., fn = "run_mocked", after = "source_dialect", call = call)
   check_removed_options(call)
   check_connection(connection, call)
+  check_params(params, call)
   check_source_dialect(source_dialect, call)
   target_dialect <- run_target(source_dialect, connection)
 
@@ -334,11 +363,11 @@ run_mocked <- function(sql,
     connection <- default_con(call)
     on.exit(DBI::dbDisconnect(connection, shutdown = TRUE), add = TRUE)
     return(run_on_default(
-      connection, rendered, mocks, source_dialect, target_dialect, call
+      connection, rendered, mocks, source_dialect, target_dialect, call, params
     ))
   }
 
-  run_query(connection, rendered, mocks, source_dialect, target_dialect, call)
+  run_query(connection, rendered, mocks, source_dialect, target_dialect, call, params)
 }
 
 #' Analyse a query against a set of mocks without rendering it
