@@ -157,10 +157,30 @@ York \verb{2024-01-31 23:30} is \verb{2024-02-01 04:30} in SQL, and falls in
 February for \code{DATE_TRUNC('month', ...)}. When the wall clock matters,
 build the timestamps in UTC: \code{as.POSIXct("2024-01-31 23:30", tz = "UTC")}.
 
+A date-time with \strong{no time zone} is the trap.
+\code{as.POSIXct("2024-01-31 21:00:00")}, with no \code{tz}, is read in the machine's
+time zone, so the same fixture is a different instant on a machine in
+another zone, and a test can pass on a laptop and fail in CI. querytest cannot fix that, since the
+instant is decided before it sees the value, so it signals a
+\code{querytest_timezone_warning} naming every such column as \code{table.column},
+once per call. Give the column a zone where you build it (\code{tz = "UTC"}).
+If the values are already the instants you mean, as from \code{Sys.time()},
+label them with \code{attr(x, "tzone") <- "UTC"}. To silence the warning
+instead, wrap the call in
+\code{suppressWarnings(..., classes = "querytest_timezone_warning")}. A
+\code{POSIXlt} made without \code{tz} while the \code{TZ} environment variable is set
+records that zone's name, so querytest cannot tell it was given none.
+
 For a \code{TIMESTAMPTZ} column, add a schema entry. DuckDB's time-zone-aware
 functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its ICU extension,
 which DuckDB downloads on first use; on a machine without network access
-they fail with an "Extension Autoloading Error".
+they fail with an "Extension Autoloading Error". Once ICU is loaded,
+DuckDB's session time zone is the machine's, and those functions bucket in
+it. A connection that runs \verb{SET TimeZone = 'UTC'} uses UTC instead, but
+that statement loads ICU itself, downloading it if it is not installed. In
+a \code{querytest.con} factory (see \link{querytest_options}) it runs for every call,
+so on a machine that cannot download ICU every query fails, even one that
+never touches a time zone. Do it only if your queries need ICU anyway.
 }
 
 \section{Dialects}{

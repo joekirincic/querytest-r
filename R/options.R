@@ -31,7 +31,10 @@
 #'   Without this option, the default connection keeps DuckDB's downloaded
 #'   extensions where a plain `duckdb::duckdb()` would (see
 #'   `?duckdb::duckdb_storage`), but without duckdb's storage notice or its
-#'   offer to create `~/.duckdb`.
+#'   offer to create `~/.duckdb`. The example below leaves DuckDB's session
+#'   time zone alone: pinning it with `SET TimeZone = 'UTC'` makes every
+#'   call load the ICU extension, and fail where it cannot be downloaded. See
+#'   "Timestamps and time zones" in [render_mocked()].
 #' * `querytest.envname`: the name of the virtual environment
 #'   [install_querytest()] creates and later sessions use. `"r-querytest"` by
 #'   default.
