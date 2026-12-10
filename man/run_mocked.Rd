@@ -48,7 +48,9 @@ SQL types written in \code{source_dialect}, e.g.
 \code{list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))}.
 Parameterized and nested types (\code{"VARCHAR(10)"}, \code{"TIMESTAMP(3)"},
 \code{"INT[]"}, \code{"STRUCT(a INT)"}) are rendered as written. Type names are
-case-insensitive. A bare \code{"DECIMAL"} takes the engine's default
+case-insensitive. To name a type the same way in every dialect, use
+\code{\link[=querytest_type]{querytest_type()}} in a named list:
+\code{list(orders = list(id = "INT", placed = querytest_type("DATE")))}. A bare \code{"DECIMAL"} takes the engine's default
 precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
 \code{0}: give the precision and scale for money.}
 

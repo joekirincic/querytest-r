@@ -217,6 +217,11 @@ bridge_call <- function(fn, ..., call = NULL) {
 
 resolve_type_names <- function(schemas, dialect, call = NULL) {
   types <- unique(unlist(schemas, use.names = FALSE))
+  # querytest_type() names are checked against the type names, not parsed.
+  types <- types[!is_type_marker(types)]
+  if (length(types) == 0L) {
+    return(logical())
+  }
   res <- bridge(call)$resolve_types(as.list(types), dialect)
   vapply(res, isTRUE, logical(1))
 }

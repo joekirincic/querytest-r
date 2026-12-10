@@ -31,6 +31,7 @@ prepare_inputs <- function(sql, mocks, source_dialect, schemas, call,
       encoded$schemas,
       resolve_type_names(encoded$schemas, source_dialect, call),
       sqlglot_type_names(call),
+      source_dialect,
       call
     )
   }

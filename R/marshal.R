@@ -381,8 +381,18 @@ normalize_schemas <- function(schemas, call = NULL) {
   }
   out <- lapply(keys, function(table) {
     s <- schemas[[table]]
+    if (inherits(s, "querytest_type")) {
+      bad_container(paste0(
+        "Schema ", quoted(table), " must name its columns: put the ",
+        "`querytest_type()` in a named list, e.g. ",
+        "`list(placed = querytest_type(\"DATE\"))`."
+      ))
+    }
     if (is.list(s) && all(vapply(s, function(v) is.character(v) && length(v) == 1L, logical(1)))) {
-      s <- unlist(s)
+      # A querytest_type() travels as a marker string (R/types.R).
+      s <- vapply(s, function(v) {
+        if (inherits(v, "querytest_type")) as_type_marker(v) else v
+      }, character(1))
     }
     cols <- names(s)
     if (!is.character(s) || length(s) == 0L || is.null(cols) || anyNA(s) ||
@@ -390,7 +400,8 @@ normalize_schemas <- function(schemas, call = NULL) {
       bad_container(paste0(
         "Schema ", quoted(table), " must be a named character vector of ",
         "type names with unique column names, e.g. ",
-        "`c(id = \"INT\", placed = \"DATE\")`."
+        "`c(id = \"INT\", placed = \"DATE\")`, or a named list of type ",
+        "names and `querytest_type()`s."
       ))
     }
     stats::setNames(unname(s), cols)
@@ -405,25 +416,47 @@ normalize_schemas <- function(schemas, call = NULL) {
 # INT[], STRUCT<a INT>) pass and are sent unchanged, as are aliases such as
 # INTEGER. An unknown name gets a near-miss suggestion from `valid` (sqlglot's
 # type names), and the classes Python's SchemaTypeError maps to.
-resolve_schema_types <- function(schemas, resolved, valid, call = NULL) {
+resolve_schema_types <- function(schemas, resolved, valid, dialect = "source", call = NULL) {
   for (table in names(schemas)) {
     types <- schemas[[table]]
-    ok <- unname(resolved[types])
+    marker <- is_type_marker(types)
+    ok <- ifelse(
+      marker,
+      type_marker_name(types) %in% valid,
+      unname(resolved[types])
+    )
     bad <- is.na(ok) | !ok
     if (any(bad)) {
       i <- which(bad)[[1L]]
       col <- names(types)[[i]]
       type <- types[[i]]
-      base <- trimws(sub("[(<\\[].*$", "", type))
+      base <- if (marker[[i]]) {
+        type_marker_name(type)
+      } else {
+        trimws(sub("[(<\\[].*$", "", type))
+      }
       near <- if (nzchar(base)) suggest(toupper(base), valid) else character()
       qt_abort(
         c("querytest_schema_type_error", "querytest_invalid_schemas_error"),
         paste0(
-          "Schema ", quoted(table), " column ", quoted(col), " has unknown type ",
-          quoted(type), ".",
-          if (length(near)) paste0(" Did you mean ", quoted(near), "?")
+          "`schemas` key ", quoted(table), " column ", quoted(col), ": ",
+          describe_type(type), " is not a SQL type. ",
+          if (marker[[i]]) {
+            "Give `querytest_type()` the name of one"
+          } else {
+            paste0(
+              "Give a `querytest_type()` or a type string in the ", dialect,
+              " dialect, such as \"DECIMAL(18, 2)\""
+            )
+          },
+          ".",
+          if (length(near)) {
+            paste0(" Did you mean ", quoted(near), "?")
+          }
         ),
-        call = call
+        call = call,
+        table = table,
+        column = col
       )
     }
   }
@@ -440,7 +473,13 @@ schemas_payload <- function(schemas) {
   if (is.null(schemas)) {
     return(NULL)
   }
-  lapply(schemas, as.list)
+  # A querytest_type() goes to the bridge as list(querytest_type = name),
+  # which it turns into the enum member.
+  lapply(schemas, function(s) {
+    lapply(s, function(type) {
+      if (is_type_marker(type)) list(querytest_type = type_marker_name(type)) else type
+    })
+  })
 }
 
 quoted <- function(x) paste0("`", x, "`", collapse = ", ")
