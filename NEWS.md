@@ -102,6 +102,14 @@ Development version. User-visible changes since the proof of concept.
 
 ## Errors and diagnostics
 
+* An unknown dialect name reads as in Python querytest: "`source_dialect`
+  is "pg", which is not a dialect name querytest knows. Did you mean
+  "postgres"? The accepted names are listed in `?querytest::dialects`." An
+  unknown setting after the comma, as in `"duckdb, bogus = 1"`, is now a
+  `querytest_invalid_argument_error` quoting the parser, where it was a
+  `querytest_python_error`. A missing `source_dialect` is worded as in
+  Python too.
+
 * SQL that cannot be parsed is a `querytest_parse_error` worded as in
   querytest-py after 0.2.0: "`sql` could not be parsed as postgres SQL:
   ...", with the line and column (#49).
@@ -202,3 +210,8 @@ Development version. User-visible changes since the proof of concept.
 * The vignettes show the notice duckdb now prints when a session first opens
   a database, and the failure hint `expect_query_result()` gives now (#51).
 * The README no longer calls the package a proof of concept (#51).
+* A new help topic, `?dialects`, lists the dialect names and the settings a
+  name can carry, in querytest's words; the arguments that take a dialect
+  are described as "a dialect name such as "postgres", "bigquery" or
+  "snowflake", optionally followed by settings", as in Python querytest.
+  `?querytest_options` says Python querytest has the same four settings.
