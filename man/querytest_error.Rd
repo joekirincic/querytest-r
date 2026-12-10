@@ -38,6 +38,12 @@ the line and column.
 \item \code{querytest_multiple_statements_error}: \code{sql} holds more than one
 statement. querytest rewrites one; run setup statements yourself. A
 trailing \verb{;} or comment does not count.
+\item \code{querytest_unsupported_statement_error}: \code{sql} is not a SELECT
+statement (with or without \code{WITH}, a set operation such as \code{UNION}, or
+\code{VALUES}) but, say, a \verb{CREATE TABLE ... AS}, \code{INSERT}, \code{UPDATE} or
+\code{DELETE}. For \verb{CREATE TABLE ... AS SELECT} or \verb{INSERT ... SELECT}, pass
+that \code{SELECT} on its own. Raised by Python querytest releases after
+0.2.0; 0.2.0 rewrites such a statement as if it were a query.
 \item \code{querytest_mock_key_error}: a \code{mocks} or \code{schemas} key is not exactly one
 table name (\verb{[catalog.][schema.]table}, quoting any part that is not a
 plain identifier), or two keys of one argument name the same table after

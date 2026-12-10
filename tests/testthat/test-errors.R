@@ -64,7 +64,8 @@ test_that("the input errors of querytest-py after 0.2.0 keep their own classes",
     InvalidArgumentError = "querytest_invalid_argument_error",
     InvalidMocksError = "querytest_invalid_mocks_error",
     InvalidSchemasError = "querytest_invalid_schemas_error",
-    UnsupportedColumnError = "querytest_unsupported_column_error"
+    UnsupportedColumnError = "querytest_unsupported_column_error",
+    UnsupportedStatementError = "querytest_unsupported_statement_error"
   )
   for (py in names(expected)) {
     err <- tryCatch(
@@ -75,6 +76,34 @@ test_that("the input errors of querytest-py after 0.2.0 keep their own classes",
     expect_false(inherits(err, "querytest_python_error"))
     expect_equal(err$python_class, py)
     expect_equal(conditionMessage(err), "boom")
+  }
+})
+
+test_that("SQL that is not a SELECT is a querytest_unsupported_statement_error", {
+  skip_if_no_querytest()
+  # querytest-py 0.2.0 has no UnsupportedStatementError and rewrites these
+  # statements as if they were queries; releases after it raise it.
+  if (!reticulate::py_has_attr(querytest_module(), "UnsupportedStatementError")) {
+    skip("this querytest-py has no UnsupportedStatementError")
+  }
+  mocks <- list(t = data.frame(a = 1L))
+  err <- expect_error(
+    render_mocked("CREATE TABLE x AS SELECT a FROM t", mocks, "duckdb"),
+    class = "querytest_unsupported_statement_error"
+  )
+  expect_s3_class(err, "querytest_error")
+  expect_false(inherits(err, "querytest_python_error"))
+  expect_equal(err$python_class, "UnsupportedStatementError")
+  expect_match(
+    conditionMessage(err),
+    "querytest tests SELECT statements (with or without WITH, set operations such as UNION, and VALUES), and this statement is CREATE TABLE.",
+    fixed = TRUE
+  )
+  for (sql in c("INSERT INTO y SELECT a FROM t", "UPDATE t SET a = 2", "DELETE FROM t")) {
+    expect_error(
+      run_mocked(sql, mocks, "duckdb"),
+      class = "querytest_unsupported_statement_error"
+    )
   }
 })
 
