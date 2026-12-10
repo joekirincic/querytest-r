@@ -2,7 +2,7 @@
 <!-- README.md is generated from README.Rmd, which needs querytest's Python
 side to knit. Edit README.Rmd, then run devtools::build_readme(). -->
 
-# querytest
+# querytest <img src="man/figures/logo.png" align="right" height="139" alt="" />
 
 Unit-test SQL queries in R by replacing real table references with CTEs
 built from mock data frames. The rewritten query is self-contained, so
