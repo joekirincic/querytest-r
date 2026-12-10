@@ -17,7 +17,8 @@ The rewrite is done by the Python package
 \href{https://github.com/joekirincic/querytest-py}{querytest} through
 reticulate. Only your mock data and SQL strings cross into Python: the
 query itself always runs in R, over DBI, and its results never pass
-through Python. Run \code{\link[=install_querytest]{install_querytest()}} once to set up the Python side.
+through Python. reticulate sets Python up the first time it is needed: see
+\code{\link[=querytest_available]{querytest_available()}}.
 }
 \section{The functions}{
 

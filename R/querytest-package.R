@@ -10,7 +10,8 @@
 #' [querytest](https://github.com/joekirincic/querytest-py) through
 #' reticulate. Only your mock data and SQL strings cross into Python: the
 #' query itself always runs in R, over DBI, and its results never pass
-#' through Python. Run [install_querytest()] once to set up the Python side.
+#' through Python. reticulate sets Python up the first time it is needed: see
+#' [querytest_available()].
 #'
 #' @section The functions:
 #' The three core functions have the same names and arguments as in Python

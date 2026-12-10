@@ -78,8 +78,9 @@ from another dialect, a missing passthrough table, a value that cannot
 be cast). Fields: \code{sql} (the rewritten SQL that failed), \code{parent} (the
 driver's original condition) and \code{hint} (a character vector, possibly
 empty).
-\item \code{querytest_not_installed_error}: the Python side is not available; run
-\code{\link[=install_querytest]{install_querytest()}}.
+\item \code{querytest_not_installed_error}: the Python side is not available. The
+message says why and what to do; see also \code{\link[=querytest_available]{querytest_available()}}. The
+\code{parent} field holds reticulate's original error.
 \item \code{querytest_python_error}: anything else Python raised. This usually
 means a bug in querytest; the condition's \code{python_traceback} field holds
 the Python traceback.
@@ -94,8 +95,8 @@ Conditions that came from Python carry the original exception name in a
 \item \code{querytest_python_version_error}: the installed querytest Python
 package is older than this version of the R package supports. Its
 \code{found} field holds the installed version and \code{supported} the range.
-Run \code{install_querytest(force = TRUE)}. (A newer version than tested only
-warns: see \link{querytest_warning}.)
+It happens only in a Python you manage yourself: upgrade querytest there.
+(A newer version than tested only warns: see \link{querytest_warning}.)
 \item \code{querytest_dependency_error}: an R package a function needs is not
 installed, such as testthat for \code{\link[=expect_query_result]{expect_query_result()}}.
 }

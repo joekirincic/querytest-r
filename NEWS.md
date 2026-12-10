@@ -128,22 +128,19 @@ Development version. User-visible changes since the proof of concept.
 
 ## Installation
 
-* `install_querytest()` installs the Python package from PyPI. Its `ref`
-  argument is now `version`, a version number such as `"0.2.0"`, and git is
-  no longer needed.
+* `install_querytest()` and the `querytest.envname` option are gone: there is
+  nothing to install. querytest tells reticulate what it needs with
+  `reticulate::py_require()`, and reticulate sets Python up on first use. This
+  needs reticulate 1.44.0 or later: earlier ones do not work with current uv.
+* If you have chosen a Python yourself, querytest now uses that one. If the
+  Python package is not in it, the error says which Python it is and what to
+  do. See `?querytest_available`.
+* If Python is already running without the querytest Python package when
+  querytest is loaded, `library(querytest)` still works, with a
+  `querytest_not_installed_warning` that says what to do.
+* reticulate still uses the `r-querytest` environment `install_querytest()`
+  made. Remove it with `reticulate::virtualenv_remove("r-querytest")`.
 * querytest needs Python 3.12 or later. It needed 3.14.3.
-* `install_querytest()` passes over a Python that cannot create a virtual
-  environment, as the one that comes with Ubuntu often cannot, and goes on to
-  the next one or to uv.
-* When uv downloads Python for `install_querytest()`, the new interpreter is
-  now found whatever the version of reticulate. With reticulate older than
-  1.44.0 the install stopped with "none was found" straight after the
-  download.
-* To pick up the faster rendering and the integer division fix in an existing
-  environment, rerun `install_querytest(force = TRUE)`.
-* `install_querytest()` no longer installs Python's DuckDB, which the R
-  package never used: queries run through the DuckDB R package. The Python
-  environment is about 50 MiB smaller (#38).
-* The first call in a session checks the version of the installed Python
-  package. If it is too old, querytest tells you to rerun
-  `install_querytest(force = TRUE)`; if it is newer than tested, it warns.
+* The first call in a session checks the version of the Python package. An
+  older one than querytest needs is an error, and a newer one than it was
+  tested with is a warning.

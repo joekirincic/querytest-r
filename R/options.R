@@ -39,9 +39,6 @@
 #'   time zone alone: pinning it with `SET TimeZone = 'UTC'` makes every
 #'   call load the ICU extension, and fail where it cannot be downloaded. See
 #'   "Timestamps and time zones" in [render_mocked()].
-#' * `querytest.envname`: the name of the virtual environment
-#'   [install_querytest()] creates and later sessions use. `"r-querytest"` by
-#'   default.
 #'
 #' @section Differences from Python querytest:
 #' querytest's arguments have the same names and, apart from `strict`, the

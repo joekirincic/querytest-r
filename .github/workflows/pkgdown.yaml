@@ -4,9 +4,9 @@
 # * Vignettes are precomputed (vignettes/*.Rmd hold only static output), so
 #   building them needs no Python and nothing here re-knits the .Rmd.orig
 #   sources.
-# * Reference examples use @examplesIf querytest_available(): they show
-#   output only when the pinned version of querytest is on PyPI (the same
-#   gate as R-CMD-check.yaml); otherwise they show code alone.
+# * Reference examples use @examplesIf querytest_available(), and show code
+#   alone without Python. So the Python environment is built first, in a step
+#   that fails if it cannot be.
 # * pkgdown renders every top-level .md, CLAUDE.md included. That page and its
 #   search and sitemap entries are removed after the build.
 # * The site is always uploaded as the `pkgdown-site` workflow artifact.
@@ -49,31 +49,11 @@ jobs:
           extra-packages: any::pkgdown, local::.
           needs: website
 
-      - name: Is the pinned querytest on PyPI?
-        id: gate
-        shell: bash
-        run: |
-          version=$(sed -n 's/^querytest_py_version <- "\(.*\)"$/\1/p' R/python.R)
-          if [ -z "$version" ]; then
-            echo "::error::Could not read querytest_py_version from R/python.R."
-            exit 1
-          fi
-          if curl -fsSL --retry 3 -o /dev/null "https://pypi.org/pypi/querytest/${version}/json"; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Examples built without output::querytest ${version} is not on PyPI, so reference examples show code only."
-          fi
-
-      - uses: astral-sh/setup-uv@v7
-        if: steps.gate.outputs.available == 'true'
-
-      - name: Install querytest's Python side
-        if: steps.gate.outputs.available == 'true'
+      - name: Build the Python environment
         shell: Rscript {0}
         run: |
-          querytest::install_querytest()
-          stopifnot(querytest::querytest_available())
+          library(querytest)
+          stopifnot(querytest_available())
 
       - name: Build site
         shell: Rscript {0}

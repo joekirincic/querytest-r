@@ -312,9 +312,9 @@ for the queries where the text matters, and test rows everywhere else.
 
 ## Skip when Python is not there
 
-Your tests need querytest's Python side, which a fresh machine or a CRAN
-check will not have. Skip rather than fail there, with a helper in
-`tests/testthat/helper-querytest.R`:
+Your tests need querytest's Python side, which a machine with no internet
+connection or a CRAN check will not have. Skip rather than fail there, with a
+helper in `tests/testthat/helper-querytest.R`:
 
 
 ``` r
@@ -343,7 +343,10 @@ skip_if_no_querytest <- function() {
 }
 ```
 
-Set `REQUIRE_QUERYTEST=true` in CI jobs that install the Python side.
+Set `REQUIRE_QUERYTEST=true` in your CI jobs, which need no extra step to
+install Python. If they run `R CMD check`, they also need `NOT_CRAN=true`,
+because `querytest_available()` is `FALSE` in a CRAN check; the r-lib GitHub
+Actions set it for you.
 
 ## Testing against a real database
 
