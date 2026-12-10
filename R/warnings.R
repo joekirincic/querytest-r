@@ -13,26 +13,32 @@ qt_warn <- function(class, message, call = NULL, ...) {
   warning(cnd)
 }
 
-# One warning per call listing every Translation gap, exactly as
-# querytest-py's translation_gaps() reports them: its own (integer division)
-# and sqlglot's "unsupported" messages (querytest-r#25, #37).
-signal_translation_gaps <- function(gaps, dialect, call = NULL) {
+# One warning per run_mocked() call listing every translation gap, exactly as
+# querytest-py's translation_gaps() reports them (querytest-r#25, #37), in
+# Python's TranslationGapWarning wording with the arguments written the R way
+# (querytest-r#55). Only run_mocked() signals it: there the translation was
+# implied by the connection, while to_sql() is an explicit request for
+# another dialect and translation_gaps() is how to ask about one.
+signal_translation_gaps <- function(gaps, source_dialect, target_dialect,
+                                    where, call = NULL) {
   if (length(gaps) == 0L) {
     return(invisible(gaps))
   }
-  n <- length(gaps)
+  gaps <- sort(gaps, method = "radix")
   qt_warn(
-    "querytest_translation_warning",
+    "querytest_translation_gap_warning",
     paste0(
-      n, " translation gap", if (n > 1L) "s", " for ", dialect, ": ",
-      if (n > 1L) "constructs that" else "a construct that",
-      " may not keep ", if (n > 1L) "their" else "its", " meaning.\n",
-      paste0("* ", gaps, collapse = "\n"),
-      "\nSet `strict_translation = TRUE` to make this an error."
+      "run_mocked() runs this query on ", where, ", so it translated it from ",
+      source_dialect, " to ", target_dialect, ", and these constructs may ",
+      "not keep their ", source_dialect, " meaning: ",
+      paste(gaps, collapse = "; "),
+      ". Pass `strict_translation = TRUE` to raise instead, or ",
+      "`connection =` to a ", source_dialect, " database to run it ",
+      "untranslated."
     ),
     call = call,
     gaps = gaps,
-    dialect = dialect
+    dialect = target_dialect
   )
   invisible(gaps)
 }
@@ -99,18 +105,21 @@ signal_python_warnings <- function(reported, call = NULL) {
 #'
 #' Every warning querytest signals inherits from `querytest_warning`, so
 #' `suppressWarnings(expr, classes = "querytest_warning")` silences them and
-#' `testthat::expect_warning(expr, class = "querytest_translation_warning")`
+#' `testthat::expect_warning(expr, class = "querytest_translation_gap_warning")`
 #' tests for one. The more specific classes are:
 #'
-#' * `querytest_translation_warning`: rendering for the target dialect left
-#'   one or more *translation gaps*, constructs that may not keep their
+#' * `querytest_translation_gap_warning`: [run_mocked()] translated the
+#'   query to the dialect of the database it runs on, and the translation
+#'   left one or more *translation gaps*, constructs that may not keep their
 #'   meaning. These are querytest's own (an integer division whose operands
-#'   cannot be proven integer) and the warnings of sqlglot, the SQL engine
-#'   behind querytest (for example `EXTRACT(epoch FROM <timestamptz>)` from
-#'   Postgres to DuckDB). One warning is signalled per call, listing every
-#'   gap; its `gaps` field holds them as a character vector and `dialect`
-#'   the dialect rendered. They are the same gaps [translation_gaps()]
-#'   returns, and with `strict_translation = TRUE` they are an error instead.
+#'   cannot be proven integer) and the warnings of sqlglot, which does the
+#'   translating (for example a seeded `RANDOM(42)` from Snowflake to DuckDB,
+#'   which DuckDB cannot seed). One warning is signalled per call, naming
+#'   every gap; its `gaps` field holds them as a character vector and
+#'   `dialect` the dialect the query was translated to. They are the same
+#'   gaps [translation_gaps()] returns, and with `strict_translation = TRUE`
+#'   they are an error instead. [to_sql()] never signals it: asking for
+#'   another dialect by name is not a surprise.
 #' * `querytest_large_mock_warning`: a mock being rendered has 100,000 rows
 #'   or more. Mocks are meant to be small: one this large is slow to render
 #'   and slower to run, and its SQL may be more than some engines accept in

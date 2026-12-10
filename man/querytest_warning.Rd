@@ -6,20 +6,23 @@
 \description{
 Every warning querytest signals inherits from \code{querytest_warning}, so
 \code{suppressWarnings(expr, classes = "querytest_warning")} silences them and
-\code{testthat::expect_warning(expr, class = "querytest_translation_warning")}
+\code{testthat::expect_warning(expr, class = "querytest_translation_gap_warning")}
 tests for one. The more specific classes are:
 }
 \details{
 \itemize{
-\item \code{querytest_translation_warning}: rendering for the target dialect left
-one or more \emph{translation gaps}, constructs that may not keep their
+\item \code{querytest_translation_gap_warning}: \code{\link[=run_mocked]{run_mocked()}} translated the
+query to the dialect of the database it runs on, and the translation
+left one or more \emph{translation gaps}, constructs that may not keep their
 meaning. These are querytest's own (an integer division whose operands
-cannot be proven integer) and the warnings of sqlglot, the SQL engine
-behind querytest (for example \verb{EXTRACT(epoch FROM <timestamptz>)} from
-Postgres to DuckDB). One warning is signalled per call, listing every
-gap; its \code{gaps} field holds them as a character vector and \code{dialect}
-the dialect rendered. They are the same gaps \code{\link[=translation_gaps]{translation_gaps()}}
-returns, and with \code{strict_translation = TRUE} they are an error instead.
+cannot be proven integer) and the warnings of sqlglot, which does the
+translating (for example a seeded \code{RANDOM(42)} from Snowflake to DuckDB,
+which DuckDB cannot seed). One warning is signalled per call, naming
+every gap; its \code{gaps} field holds them as a character vector and
+\code{dialect} the dialect the query was translated to. They are the same
+gaps \code{\link[=translation_gaps]{translation_gaps()}} returns, and with \code{strict_translation = TRUE}
+they are an error instead. \code{\link[=to_sql]{to_sql()}} never signals it: asking for
+another dialect by name is not a surprise.
 \item \code{querytest_large_mock_warning}: a mock being rendered has 100,000 rows
 or more. Mocks are meant to be small: one this large is slow to render
 and slower to run, and its SQL may be more than some engines accept in

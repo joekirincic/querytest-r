@@ -1,5 +1,5 @@
 # Argument validation that R can do better than Python: dialect names
-# (querytest-r#34) and `con`. Dialect names are checked against the installed
+# (querytest-r#34) and `connection`. Dialect names are checked against the installed
 # sqlglot's own list, fetched once per session, so the list never drifts.
 
 # Names people reach for that sqlglot spells differently. Suggestions only:
@@ -59,30 +59,30 @@ check_dialects <- function(source_dialect, target_dialect = NULL, call = NULL) {
   invisible(TRUE)
 }
 
-check_con <- function(con, call = NULL) {
-  if (is.null(con)) {
-    return(invisible(con))
+check_connection <- function(connection, call = NULL) {
+  if (is.null(connection)) {
+    return(invisible(connection))
   }
-  if (!inherits(con, "DBIConnection")) {
+  if (!inherits(connection, "DBIConnection")) {
     qt_abort(
       "querytest_invalid_argument_error",
       paste0(
-        "`con` must be a DBI connection (a `DBIConnection`, e.g. from ",
-        "`DBI::dbConnect()`) or NULL, not ", describe_obj(con), "."
+        "`connection` must be a DBI connection (a `DBIConnection`, e.g. from ",
+        "`DBI::dbConnect()`) or NULL, not ", describe_obj(connection), "."
       ),
       call = call,
-      argument = "con"
+      argument = "connection"
     )
   }
-  if (!DBI::dbIsValid(con)) {
+  if (!DBI::dbIsValid(connection)) {
     qt_abort(
       "querytest_invalid_argument_error",
-      "`con` is no longer valid: it has been disconnected.",
+      "`connection` is no longer valid: it has been disconnected.",
       call = call,
-      argument = "con"
+      argument = "connection"
     )
   }
-  invisible(con)
+  invisible(connection)
 }
 
 # Arguments after `source_dialect` (after `select_cte` in to_sql()) are
@@ -90,6 +90,10 @@ check_con <- function(con, call = NULL) {
 # `...` there and call this, so an old positional call fails here instead of
 # shifting into the wrong argument. The dots are read with substitute(),
 # never evaluated.
+#
+# An argument that was removed or renamed is not ignored, nor taken for a
+# typo: it fails with a message naming what replaced it. The package is not
+# on CRAN, so there is no deprecation period (docs/adr/0002).
 removed_arguments <- list(
   render_mocked = c(
     target_dialect = paste0(
@@ -106,21 +110,45 @@ removed_arguments <- list(
   run_mocked = c(
     target_dialect = paste0(
       "`run_mocked()` no longer takes `target_dialect`: it renders the query ",
-      "for the database it runs on, DuckDB with no `con`, SQLite for a SQLite ",
-      "`con`, and `source_dialect` for any other. See `?run_mocked`."
+      "for the database it runs on, DuckDB with no `connection`, SQLite for a ",
+      "SQLite `connection`, and `source_dialect` for any other. See ",
+      "`?run_mocked`."
+    ),
+    con = paste0(
+      "`con` is now called `connection`, as in Python querytest: write ",
+      "`connection = con`."
     )
   )
 )
 
-check_named_only <- function(..., fn, after, call = NULL) {
-  dots <- as.list(substitute(list(...)))[-1L]
-  if (length(dots) == 0L) {
-    return(invisible())
+# Options that were renamed, and what replaced them. A set option under its
+# old name is an error, not silently ignored: otherwise a project's default
+# connection would quietly stop being used.
+removed_options <- c(
+  querytest.con = paste0(
+    "The `querytest.con` option is now `querytest.connection`, after ",
+    "`run_mocked()`'s `connection` argument. Set ",
+    "`options(querytest.connection = <your factory>, querytest.con = NULL)`."
+  )
+)
+
+check_removed_options <- function(call = NULL) {
+  set <- names(removed_options)[
+    !vapply(names(removed_options), function(o) is.null(getOption(o)), logical(1))
+  ]
+  if (length(set)) {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      unname(removed_options[[set[[1L]]]]),
+      call = call,
+      argument = set[[1L]]
+    )
   }
-  given <- names(dots)
-  if (is.null(given)) {
-    given <- rep("", length(dots))
-  }
+  invisible()
+}
+
+# The error for a removed argument of `fn`, if any of `given` is one.
+check_removed_arguments <- function(given, fn, call = NULL) {
   removed <- removed_arguments[[fn]]
   hit <- intersect(given, names(removed))
   if (length(hit)) {
@@ -131,6 +159,20 @@ check_named_only <- function(..., fn, after, call = NULL) {
       argument = hit[[1L]]
     )
   }
+  invisible()
+}
+
+check_named_only <- function(..., fn, after, call = NULL) {
+  dots <- as.list(substitute(list(...)))[-1L]
+  if (length(dots) == 0L) {
+    return(invisible())
+  }
+  given <- names(dots)
+  if (is.null(given)) {
+    given <- rep("", length(dots))
+  }
+  check_removed_arguments(given, fn, call)
+  removed <- removed_arguments[[fn]]
   valid <- names(formals(get(fn, mode = "function")))
   valid <- valid[seq_along(valid) > match("...", valid)]
   named <- given[given != ""]

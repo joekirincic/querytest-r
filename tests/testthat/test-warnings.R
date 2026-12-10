@@ -1,20 +1,20 @@
 # Translation gaps, querytest's own and sqlglot's warnings alike, reach R as
-# one classed warning per call (querytest-r#25, #37), instead of going to
-# Python's stderr, and strict_translation makes them an error.
-
-tz_sql <- "SELECT EXTRACT(epoch FROM CAST('2024-01-01' AS TIMESTAMPTZ)) AS e"
-tz_gap <- "EXTRACT from TIMESTAMPTZ"
-
-# The rewritten query in DuckDB: what render_mocked(..., target_dialect =
-# "duckdb") was before the connection decided run_mocked()'s dialect.
-duckdb_sql <- function(sql, mocks = list(), source_dialect = "postgres", ...) {
-  to_sql(analyze(sql, mocks, source_dialect), "duckdb", ...)
-}
+# one classed warning per run_mocked() call (querytest-r#25, #37), worded as
+# Python's TranslationGapWarning (#55), instead of going to Python's stderr,
+# and strict_translation makes them an error. to_sql() is silent.
 
 # A gap on a mocked table, so run_mocked() can run it on the default
-# connection.
+# connection: DuckDB's RANDOM() takes no seed.
 seed_sql <- "SELECT RANDOM(42) AS r FROM t"
 seed_mocks <- list(t = data.frame(x = 1L))
+seed_gap <- "RANDOM with seed is not supported in DuckDB"
+
+# A gap that depends on a mocked column's type: there is one only when
+# `schemas` makes `tm` a TIME.
+nano_sql <- "SELECT EXTRACT(NANOSECOND FROM tm) AS n FROM t"
+nano_mocks <- list(t = data.frame(tm = "10:00:00"))
+nano_schemas <- list(t = c(tm = "TIME"))
+nano_gap <- "Parameter NANOSECOND is not supported with TIME type in DuckDB"
 
 collect_warnings <- function(expr) {
   ws <- list()
@@ -28,43 +28,65 @@ collect_warnings <- function(expr) {
   list(value = value, warnings = ws)
 }
 
-test_that("a sqlglot warning becomes a querytest_translation_warning", {
+test_that("a sqlglot warning becomes a querytest_translation_gap_warning", {
   skip_if_no_querytest()
-  w <- expect_warning(duckdb_sql(tz_sql), class = "querytest_translation_warning")
+  w <- expect_warning(
+    out <- run_mocked(seed_sql, seed_mocks, "snowflake"),
+    class = "querytest_translation_gap_warning"
+  )
+  expect_equal(nrow(out), 1)
   expect_s3_class(w, "querytest_warning")
-  expect_match(conditionMessage(w), tz_gap)
-  expect_match(conditionMessage(w), "for duckdb")
-  expect_match(conditionMessage(w), "strict_translation = TRUE")
-  expect_length(w$gaps, 1)
-  expect_match(w$gaps, paste0("^", tz_gap))
+  # querytest-py's message, word for word, with the arguments written the R
+  # way.
+  expect_equal(
+    conditionMessage(w),
+    paste0(
+      "run_mocked() runs this query on an in-memory DuckDB database (no ",
+      "`connection`), so it translated it from snowflake to duckdb, and these ",
+      "constructs may not keep their snowflake meaning: ", seed_gap, ". Pass ",
+      "`strict_translation = TRUE` to raise instead, or `connection =` to a ",
+      "snowflake database to run it untranslated."
+    )
+  )
+  expect_equal(w$gaps, seed_gap)
   expect_equal(w$dialect, "duckdb")
 })
 
 test_that("every gap of a call arrives in one warning", {
   skip_if_no_querytest()
-  sql <- paste(
-    "SELECT a / b AS r,",
-    "EXTRACT(epoch FROM CAST('2024-01-01' AS TIMESTAMPTZ)) AS e,",
-    "EXTRACT(epoch FROM CAST('2024-02-01' AS TIMESTAMPTZ)) AS f FROM t"
+  sql <- "SELECT RANDOM(42) AS r, EXTRACT(NANOSECOND FROM tm) AS n FROM t"
+  got <- collect_warnings(
+    run_mocked(sql, nano_mocks, "snowflake", schemas = nano_schemas)
   )
-  got <- collect_warnings(duckdb_sql(sql))
   expect_length(got$warnings, 1)
   w <- got$warnings[[1]]
-  expect_s3_class(w, "querytest_translation_warning")
-  expect_length(w$gaps, 2)
-  expect_true(any(grepl("integer division", w$gaps)))
-  expect_true(any(grepl(tz_gap, w$gaps)))
-  expect_match(conditionMessage(w), "^2 translation gaps for duckdb")
+  expect_s3_class(w, "querytest_translation_gap_warning")
+  expect_equal(w$gaps, c(nano_gap, seed_gap))
+  expect_match(conditionMessage(w), paste0(nano_gap, "; ", seed_gap, ". Pass"), fixed = TRUE)
+})
+
+test_that("a gap can come from a mocked column's type", {
+  skip_if_no_querytest()
+  w <- expect_warning(
+    run_mocked(nano_sql, nano_mocks, "snowflake", schemas = nano_schemas),
+    class = "querytest_translation_gap_warning"
+  )
+  expect_equal(w$gaps, nano_gap)
+  # Without the schema entry the column is a string, and there is no gap.
+  expect_equal(
+    translation_gaps(analyze(nano_sql, nano_mocks, "snowflake"), "duckdb"),
+    character()
+  )
 })
 
 test_that("sqlglot warnings are translation gaps", {
   skip_if_no_querytest()
-  plan <- analyze(tz_sql, list(), "postgres")
-  expect_match(translation_gaps(plan, "duckdb"), tz_gap)
+  plan <- analyze(seed_sql, seed_mocks, "snowflake")
+  expect_equal(translation_gaps(plan, "duckdb"), seed_gap)
   expect_equal(translation_gaps(plan), character())
   expect_error(
-    run_mocked(tz_sql, list(), "postgres", strict_translation = TRUE),
-    tz_gap,
+    run_mocked(seed_sql, seed_mocks, "snowflake", strict_translation = TRUE),
+    seed_gap,
     class = "querytest_unfaithful_translation_error"
   )
 })
@@ -79,61 +101,73 @@ test_that("the querytest.strict_translation option makes gaps an error", {
   # An explicit argument wins over the option.
   expect_warning(
     run_mocked(seed_sql, seed_mocks, "snowflake", strict_translation = FALSE),
-    class = "querytest_translation_warning"
+    class = "querytest_translation_gap_warning"
   )
 })
 
 test_that("sqlglot warnings no longer reach Python's stderr", {
   skip_if_no_querytest()
   out <- reticulate::py_capture_output(
-    suppressWarnings(duckdb_sql(tz_sql)),
+    suppressWarnings(run_mocked(seed_sql, seed_mocks, "snowflake")),
     type = "stderr"
   )
   expect_equal(out, "")
 })
 
-test_that("run_mocked() and to_sql() surface the warning too", {
+test_that("only run_mocked() warns; to_sql() is silent, as in Python", {
   skip_if_no_querytest()
-  expect_warning(
-    out <- run_mocked(seed_sql, seed_mocks, "snowflake"),
-    "RANDOM with seed",
-    class = "querytest_translation_warning"
-  )
-  expect_equal(nrow(out), 1)
-  plan <- analyze(tz_sql, list(), "postgres")
-  expect_warning(to_sql(plan, "duckdb"), class = "querytest_translation_warning")
+  plan <- analyze(seed_sql, seed_mocks, "snowflake")
+  # Asking for another dialect by name is not a surprise (#55).
+  expect_no_warning(to_sql(plan, "duckdb"))
   expect_no_warning(to_sql(plan))
+  expect_warning(
+    run_mocked(seed_sql, seed_mocks, "snowflake"),
+    class = "querytest_translation_gap_warning"
+  )
 })
 
-test_that("a select_cte render reports each gap once", {
+test_that("a select_cte run reports each gap once", {
   skip_if_no_querytest()
-  sql <- paste0("WITH x AS (", tz_sql, ") SELECT * FROM x")
-  got <- collect_warnings(duckdb_sql(sql, select_cte = "x"))
+  sql <- paste0("WITH x AS (", seed_sql, ") SELECT * FROM x")
+  got <- collect_warnings(run_mocked(sql, seed_mocks, "snowflake", select_cte = "x"))
   expect_length(got$warnings, 1)
-  expect_length(got$warnings[[1]]$gaps, 1)
+  expect_equal(got$warnings[[1]]$gaps, seed_gap)
 })
 
 test_that("a query sqlglot translates cleanly signals nothing", {
   skip_if_no_querytest()
-  expect_no_warning(duckdb_sql("SELECT 1 AS x"))
+  expect_no_warning(run_mocked("SELECT 1 AS x", list(), "postgres"))
 })
 
 test_that("render_mocked() renders in the source dialect, so it has no gaps", {
   skip_if_no_querytest()
-  expect_no_warning(sql <- render_mocked(tz_sql, list(), "postgres"))
-  expect_equal(sql, to_sql(analyze(tz_sql, list(), "postgres")))
+  expect_no_warning(sql <- render_mocked(seed_sql, seed_mocks, "snowflake"))
+  expect_equal(sql, to_sql(analyze(seed_sql, seed_mocks, "snowflake")))
   # With strict_translation = TRUE there would be nothing to raise on.
   withr::local_options(querytest.strict_translation = TRUE)
   expect_no_error(render_mocked(seed_sql, seed_mocks, "snowflake"))
 })
 
-test_that("the warning message reads in the singular and plural", {
-  w <- tryCatch(signal_translation_gaps("g1", "duckdb"), warning = identity)
-  expect_match(conditionMessage(w), "^1 translation gap for duckdb: a construct that may not keep its meaning")
-  w <- tryCatch(signal_translation_gaps(c("g1", "g2"), "duckdb"), warning = identity)
-  expect_match(conditionMessage(w), "^2 translation gaps for duckdb: constructs that may not keep their meaning")
+test_that("the warning names where the query ran and every gap, sorted", {
+  w <- tryCatch(
+    signal_translation_gaps(c("g2", "g1"), "postgres", "sqlite", "your SQLite connection"),
+    warning = identity
+  )
+  expect_s3_class(w, "querytest_translation_gap_warning")
+  expect_equal(
+    conditionMessage(w),
+    paste0(
+      "run_mocked() runs this query on your SQLite connection, so it ",
+      "translated it from postgres to sqlite, and these constructs may not ",
+      "keep their postgres meaning: g1; g2. Pass `strict_translation = TRUE` ",
+      "to raise instead, or `connection =` to a postgres database to run it ",
+      "untranslated."
+    )
+  )
   expect_equal(w$gaps, c("g1", "g2"))
-  expect_no_warning(signal_translation_gaps(character(), "duckdb"))
+  expect_equal(w$dialect, "sqlite")
+  expect_no_warning(signal_translation_gaps(character(), "postgres", "duckdb", "x"))
+  expect_equal(engine_description(NULL), "an in-memory DuckDB database (no `connection`)")
 })
 
 # A mock date-time column with no time zone (querytest-r#45): its instant

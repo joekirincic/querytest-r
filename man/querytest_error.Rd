@@ -19,7 +19,7 @@ mock with no columns at all. Every such column of the mocked tables is
 reported at once, and the \code{missing} field holds them as a data frame of
 \code{table} and \code{column}.
 \item \code{querytest_ambiguous_type_error}: a value cannot be written in SQL for
-the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{con} in
+the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{connection} in
 \code{\link[=run_mocked]{run_mocked()}}, or \code{to_sql(plan, "sqlite")}).
 \item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree,
 or its column names are empty or duplicated.
@@ -47,7 +47,10 @@ engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
 }
 
-\strong{From the R side:}
+\strong{From the R side:} (Python querytest releases after 0.2.0 raise
+\code{InvalidArgumentError}, \code{InvalidMocksError}, \code{InvalidSchemasError} and
+\code{UnsupportedColumnError} for the same mistakes, which arrive as the
+classes of the same names below.)
 \itemize{
 \item \code{querytest_invalid_mocks_error}: \code{mocks} is not a uniquely named list of
 data frames.
@@ -61,13 +64,14 @@ matched no mock (usually a typo), whether R or Python caught it. Its \code{unuse
 Without \code{strict}, schemas for tables you did not mock are allowed, so a
 shared schema list can be passed whole.
 \item \code{querytest_invalid_argument_error}: another argument is invalid: of the
-wrong type, an unknown dialect name, or a \code{con} that is not a live DBI
-connection. Dialect and \code{con} errors name the argument in an \code{argument}
-field.
-\item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{con = NULL} on a
+wrong type, an unknown dialect name, a \code{connection} that is not a live
+DBI connection, or an argument or option that was renamed (such as
+\code{con}, now \code{connection}), which names its replacement. Dialect and
+\code{connection} errors name the argument in an \code{argument} field.
+\item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{connection = NULL} on a
 query that reads an unmocked table.
 \item \code{querytest_execution_error}: the database rejected the rewritten query
-in \code{\link[=run_mocked]{run_mocked()}}, on any \code{con}. The message is the database's own, with
+in \code{\link[=run_mocked]{run_mocked()}}, on any \code{connection}. The message is the database's own, with
 the internal mock CTE names translated back to your table names, plus a
 hint where querytest can give one (a column no mock has, a function
 from another dialect, a missing passthrough table, a value that cannot

@@ -19,7 +19,13 @@ python_error_classes <- c(
   SchemaTypeError = "querytest_schema_type_error",
   MultipleStatementsError = "querytest_multiple_statements_error",
   UnusedSchemaError = "querytest_unused_schema_error",
-  MockTooLargeError = "querytest_mock_too_large_error"
+  MockTooLargeError = "querytest_mock_too_large_error",
+  # Raised by querytest-py after 0.2.0 for input it rejects itself; R
+  # usually catches the same mistakes first. 0.2.0 never raises them.
+  InvalidArgumentError = "querytest_invalid_argument_error",
+  InvalidMocksError = "querytest_invalid_mocks_error",
+  InvalidSchemasError = "querytest_invalid_schemas_error",
+  UnsupportedColumnError = "querytest_unsupported_column_error"
 )
 
 # Each condition also carries the R class for that kind of mistake, so
@@ -91,7 +97,7 @@ abort_from_python <- function(result, call = NULL) {
 #'   reported at once, and the `missing` field holds them as a data frame of
 #'   `table` and `column`.
 #' * `querytest_ambiguous_type_error`: a value cannot be written in SQL for
-#'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `con` in
+#'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `connection` in
 #'   [run_mocked()], or `to_sql(plan, "sqlite")`).
 #' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,
 #'   or its column names are empty or duplicated.
@@ -118,7 +124,10 @@ abort_from_python <- function(result, call = NULL) {
 #'   engine can take. SQLite takes at most 500 rows in one mock, because a
 #'   mock is written as one `UNION ALL` term per row and SQLite allows 500.
 #'
-#' **From the R side:**
+#' **From the R side:** (Python querytest releases after 0.2.0 raise
+#' `InvalidArgumentError`, `InvalidMocksError`, `InvalidSchemasError` and
+#' `UnsupportedColumnError` for the same mistakes, which arrive as the
+#' classes of the same names below.)
 #'
 #' * `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list of
 #'   data frames.
@@ -132,13 +141,14 @@ abort_from_python <- function(result, call = NULL) {
 #'   Without `strict`, schemas for tables you did not mock are allowed, so a
 #'   shared schema list can be passed whole.
 #' * `querytest_invalid_argument_error`: another argument is invalid: of the
-#'   wrong type, an unknown dialect name, or a `con` that is not a live DBI
-#'   connection. Dialect and `con` errors name the argument in an `argument`
-#'   field.
-#' * `querytest_passthrough_error`: `run_mocked()` with `con = NULL` on a
+#'   wrong type, an unknown dialect name, a `connection` that is not a live
+#'   DBI connection, or an argument or option that was renamed (such as
+#'   `con`, now `connection`), which names its replacement. Dialect and
+#'   `connection` errors name the argument in an `argument` field.
+#' * `querytest_passthrough_error`: `run_mocked()` with `connection = NULL` on a
 #'   query that reads an unmocked table.
 #' * `querytest_execution_error`: the database rejected the rewritten query
-#'   in [run_mocked()], on any `con`. The message is the database's own, with
+#'   in [run_mocked()], on any `connection`. The message is the database's own, with
 #'   the internal mock CTE names translated back to your table names, plus a
 #'   hint where querytest can give one (a column no mock has, a function
 #'   from another dialect, a missing passthrough table, a value that cannot

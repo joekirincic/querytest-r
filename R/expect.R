@@ -34,8 +34,8 @@
 #' @inheritParams run_mocked
 #' @param expected A data frame (or tibble) of the rows you expect.
 #' @param ... Other arguments to [run_mocked()], by name: `schemas`,
-#'   `strict_translation`, `select_cte`, `con`. The dialect the query runs in
-#'   follows from `con`, as in [run_mocked()].
+#'   `strict_translation`, `select_cte`, `connection`, `pretty`. The dialect
+#'   the query runs in follows from `connection`, as in [run_mocked()].
 #' @param strict As in [run_mocked()]: `TRUE` by default (or the
 #'   `querytest.strict` option), so a mock or `schemas` key that matches
 #'   nothing is an error rather than a test of the wrong table.
@@ -73,11 +73,12 @@ expect_query_result <- function(sql,
       "querytest_invalid_argument_error",
       paste0(
         "Arguments in `...` are passed to `run_mocked()` and must be named, ",
-        "e.g. `schemas = list(...)` or `con = con`."
+        "e.g. `schemas = list(...)` or `connection = con`."
       ),
       call = call
     )
   }
+  check_removed_arguments(names(dots), "run_mocked", call)
 
   act <- run_mocked(sql, mocks, source_dialect, ..., strict = strict)
 
@@ -195,13 +196,13 @@ compare_rows <- function(actual, expected) {
 # The SQL that ran, for the failure message: as run_mocked() rendered it, in
 # the dialect of the connection it ran on, but pretty-printed and cut short.
 rendered_for_failure <- function(sql, mocks, source_dialect, dots, max_lines = 30L) {
-  target <- run_target(source_dialect, dots$con)
+  target <- run_target(source_dialect, dots[["connection"]])
   rendered <- tryCatch(
     suppressWarnings(
       render_impl(
         sql, mocks, source_dialect, target,
-        schemas = dots$schemas, strict = FALSE, strict_translation = FALSE,
-        select_cte = dots$select_cte, call = NULL, pretty = TRUE
+        schemas = dots[["schemas"]], strict = FALSE, strict_translation = FALSE,
+        select_cte = dots[["select_cte"]], call = NULL, pretty = TRUE
       )$sql,
       classes = "querytest_warning"
     ),

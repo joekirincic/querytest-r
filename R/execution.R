@@ -132,7 +132,7 @@ execution_hint_table <- list(
       }
       paste0(
         "`", table, "` is a passthrough table (no mock matched it), so it ",
-        "was read from `con`, which has no such table. Mock it, or check ",
+        "was read from `connection`, which has no such table. Mock it, or check ",
         "its name."
       )
     }

@@ -20,15 +20,19 @@ error. If you share one fixture list across queries, so that keys go
 unused by design, set \code{options(querytest.strict = FALSE)} or pass
 \code{strict = FALSE} on those calls.
 \item \code{querytest.strict_translation}: the default \code{strict_translation} of
-\code{\link[=run_mocked]{run_mocked()}} and \code{\link[=expect_query_result]{expect_query_result()}}, \code{FALSE} by default. With \code{FALSE}, translation gaps are reported as one
-\code{querytest_translation_warning} per call; with \code{TRUE} they are an error.
-\item \code{querytest.con}: configures the default in-memory database that
-\code{\link[=run_mocked]{run_mocked()}} opens when \code{con = NULL}. A function of no arguments that
+\code{\link[=run_mocked]{run_mocked()}} and \code{\link[=expect_query_result]{expect_query_result()}}, \code{FALSE} by default. With
+\code{FALSE}, translation gaps are reported as one
+\code{querytest_translation_gap_warning} per call; with \code{TRUE} they are an
+error.
+\item \code{querytest.connection}: configures the default in-memory database that
+\code{\link[=run_mocked]{run_mocked()}} opens when \code{connection = NULL}. A function of no arguments that
 returns a \strong{DuckDB} connection. It is called once per \code{run_mocked()}
 call and the connection is disconnected afterwards, so every call stays
-hermetic. Everything else about \code{con = NULL} is unchanged:
+hermetic. Everything else about \code{connection = NULL} is unchanged:
 the query is still rendered for DuckDB, and every table the query
-reads must still be mocked. To query real tables, pass \code{con} instead.
+reads must still be mocked. To query real tables, pass \code{connection}
+instead. (It was called \code{querytest.con}; that name is now an error that
+says so.)
 Without this option, the default connection keeps DuckDB's downloaded
 extensions where a plain \code{duckdb::duckdb()} would (see
 \code{?duckdb::duckdb_storage}), but without duckdb's storage notice or its
@@ -53,7 +57,7 @@ where Python's default is \code{False}: in R nothing you pass may go unused.
 # tests/testthat/setup.R
 options(
   querytest.source_dialect = "postgres",
-  querytest.con = function() {
+  querytest.connection = function() {
     # 64-bit integers come back as bit64::integer64 (this needs bit64).
     # `shared_home = FALSE` (duckdb 1.5.5 or later) keeps downloaded
     # extensions in a per-session temporary directory, without duckdb's

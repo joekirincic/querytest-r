@@ -19,7 +19,7 @@ test_that("run_mocked() runs a query against mock rows", {
   expect_equal(as.integer(out$total), c(25L, 7L))
 })
 
-test_that("with con = NULL, other dialects are translated to DuckDB", {
+test_that("with connection = NULL, other dialects are translated to DuckDB", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT status FROM orders WHERE status ILIKE 'PAID' LIMIT 1",
@@ -128,7 +128,7 @@ test_that("a supplied connection resolves passthrough tables", {
     "SELECT c.name, o.amount FROM orders o JOIN customers c ON o.id = c.id ORDER BY o.id",
     list(orders = orders),
     "duckdb",
-    con = con
+    connection = con
   )
   expect_equal(out$name, c("ann", "bo"))
 })
@@ -157,7 +157,9 @@ test_that("to_sql() and translation_gaps() work on a plan", {
   expect_equal(plan$cte_names, character())
   expect_length(translation_gaps(plan, "duckdb"), 1)
   expect_length(translation_gaps(plan), 0)
-  expect_warning(sql <- to_sql(plan, target_dialect = "duckdb"), class = "querytest_translation_warning")
+  # Asking for another dialect by name is not a surprise: to_sql() is silent,
+  # as Python's RewritePlan.to_sql() is (#55).
+  expect_no_warning(sql <- to_sql(plan, target_dialect = "duckdb"))
   expect_type(sql, "character")
 })
 

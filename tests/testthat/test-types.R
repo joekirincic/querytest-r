@@ -129,7 +129,7 @@ test_that("integer64 mock columns are exact BIGINTs end to end", {
     "SELECT id, typeof(id) AS ty, CAST(id AS VARCHAR) AS s FROM t",
     list(t = data.frame(id = ids)),
     "duckdb",
-    con = con
+    connection = con
   )
   expect_equal(unique(out$ty), "BIGINT")
   expect_equal(out$s, c("9007199254740993", "1", NA))

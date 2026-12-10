@@ -178,7 +178,7 @@ they fail with an "Extension Autoloading Error". Once ICU is loaded,
 DuckDB's session time zone is the machine's, and those functions bucket in
 it. A connection that runs \verb{SET TimeZone = 'UTC'} uses UTC instead, but
 that statement loads ICU itself, downloading it if it is not installed. In
-a \code{querytest.con} factory (see \link{querytest_options}) it runs for every call,
+a \code{querytest.connection} factory (see \link{querytest_options}) it runs for every call,
 so on a machine that cannot download ICU every query fails, even one that
 never touches a time zone. Do it only if your queries need ICU anyway.
 }

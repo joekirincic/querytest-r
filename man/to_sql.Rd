@@ -34,8 +34,10 @@ such as the DuckDB SQL that \code{\link[=run_mocked]{run_mocked()}} runs:
 \code{to_sql(analyze(sql, mocks, "postgres"), "duckdb")}.
 }
 \details{
-Translation gaps are reported as one \code{querytest_translation_warning},
-as in \code{\link[=run_mocked]{run_mocked()}} with \code{strict_translation = FALSE}.
+Translating is what you asked for here, so translation gaps are not
+signalled, as in Python's \code{RewritePlan.to_sql()}: ask \code{\link[=translation_gaps]{translation_gaps()}}
+for them. (Only \code{\link[=run_mocked]{run_mocked()}}, which translates without being asked,
+warns.)
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}

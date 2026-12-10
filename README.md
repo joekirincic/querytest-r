@@ -50,7 +50,7 @@ run_mocked(
 
 By default, `run_mocked()` runs the rewritten query on a fresh in-memory
 DuckDB database, translating it to DuckDB’s dialect on the way. Pass
-`con =` to run it on your own DBI connection instead, so
+`connection =` to run it on your own DBI connection instead, so
 dialect-specific functions and types behave as they would in production.
 
 Column types come from your data: integers, doubles, strings, logicals,
@@ -147,7 +147,7 @@ query runs in R, over DBI, and its results never pass through Python.
 
 `run_mocked()` renders the query for the database it runs on, so you can
 write Postgres- or Redshift-flavoured SQL, say, and run it on DuckDB.
-The connection decides: with no `con`, or a DuckDB one, the query is
+The connection decides: with no `connection`, or a DuckDB one, the query is
 translated to DuckDB; with a SQLite one, to SQLite; any other connection
 gets the query in its `source_dialect`, untranslated. Where a construct
 may not keep its meaning, such as an integer division whose operands
