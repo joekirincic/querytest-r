@@ -96,10 +96,10 @@ test_that("`con` is an error that names `connection`", {
   expect_identical(err$call[[1]], quote(expect_query_result))
 })
 
-test_that("`connection` follows `select_cte` and precedes `pretty`, as in Python", {
+test_that("`connection` and `params` follow `select_cte` and precede `pretty`, as in Python", {
   args <- names(formals(run_mocked))
   expect_equal(
     args[seq(match("...", args) + 1L, length(args))],
-    c("schemas", "strict", "strict_translation", "select_cte", "connection", "pretty")
+    c("schemas", "strict", "strict_translation", "select_cte", "connection", "params", "pretty")
   )
 })

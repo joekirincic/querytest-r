@@ -37,7 +37,7 @@ Dialects section for every valid name. Defaults to the
 \link{querytest_options}).}
 
 \item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name: \code{schemas},
-\code{strict_translation}, \code{select_cte}, \code{connection}, \code{pretty}. The dialect
+\code{strict_translation}, \code{select_cte}, \code{connection}, \code{params}, \code{pretty}. The dialect
 the query runs in follows from \code{connection}, as in \code{\link[=run_mocked]{run_mocked()}}.}
 
 \item{strict}{As in \code{\link[=run_mocked]{run_mocked()}}: \code{TRUE} by default (or the

@@ -62,6 +62,12 @@ Development version. User-visible changes since the proof of concept.
 
 ## New functions and arguments
 
+* `run_mocked()` takes bind parameters, `params`, after `connection`, as in
+  Python querytest: passed unchanged to `DBI::dbGetQuery()`, with the
+  placeholders translated with the rest of the query. duckdb's R driver
+  binds by position only, so on DuckDB use positional placeholders and an
+  unnamed list; a named list there gets a hint saying so.
+
 * `expect_query_result()`, a testthat expectation that compares a query's
   rows with the rows you expect. `ignore_row_order = TRUE` compares the rows
   in any order, and `ignore_col_order = TRUE` matches the columns by name in
@@ -101,6 +107,9 @@ Development version. User-visible changes since the proof of concept.
   or a misspelt argument name, which gets a suggestion.
 
 ## Errors and diagnostics
+
+* SQLite's errors ("no such column", "no such function", "no such table")
+  get the same hints as DuckDB's and Postgres's.
 
 * SQL that cannot be parsed is a `querytest_parse_error` worded as in
   querytest-py after 0.2.0: "`sql` could not be parsed as postgres SQL:

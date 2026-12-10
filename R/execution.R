@@ -4,9 +4,13 @@
 # names translated back to table names and, where querytest can tell, a hint.
 
 run_query <- function(con, rendered, mocks, source_dialect, target_dialect,
-                      call = NULL) {
+                      call = NULL, params = NULL) {
   out <- tryCatch(
-    DBI::dbGetQuery(con, rendered$sql),
+    if (is.null(params)) {
+      DBI::dbGetQuery(con, rendered$sql)
+    } else {
+      DBI::dbGetQuery(con, rendered$sql, params = params)
+    },
     error = function(e) {
       abort_execution(
         e, rendered$sql,
@@ -119,8 +123,8 @@ mock_cte_base <- function(names) {
   paste0("__qt_mock__", gsub("[^A-Za-z0-9_]", "_", body))[seq_along(names)]
 }
 
-# Each hint: the error-message patterns it answers (DuckDB's and Postgres's
-# wording), and a function of the captured name that returns the hint, or
+# Each hint: the error-message patterns it answers (DuckDB's, Postgres's and
+# SQLite's wording), and a function of the captured name that returns the hint, or
 # NULL when querytest cannot be sure. A wrong hint is worse than none, so
 # each one fires only when the facts back it.
 execution_hint_table <- list(
@@ -129,7 +133,8 @@ execution_hint_table <- list(
       'Referenced column "([^"]+)" not found',
       'does not have a column named "([^"]+)"',
       'column "([^"]+)" does not exist',
-      "column [A-Za-z0-9_]+\\.([A-Za-z0-9_]+) does not exist"
+      "column [A-Za-z0-9_]+\\.([A-Za-z0-9_]+) does not exist",
+      "no such column: (?:[A-Za-z0-9_]+\\.)?([A-Za-z0-9_]+)"
     ),
     hint = function(col, info) {
       cols <- info$mock_columns
@@ -153,7 +158,8 @@ execution_hint_table <- list(
   unknown_function = list(
     patterns = c(
       "Function with name \"?([A-Za-z0-9_.]+)\"? does not exist",
-      "function ([A-Za-z0-9_.]+)\\(.*\\) does not exist"
+      "function ([A-Za-z0-9_.]+)\\(.*\\) does not exist",
+      "no such function: ([A-Za-z0-9_.]+)"
     ),
     hint = function(fn, info) {
       if (identical(dialect_name(info$target_dialect), dialect_name(info$source_dialect))) {
@@ -206,7 +212,8 @@ execution_hint_table <- list(
   missing_table = list(
     patterns = c(
       "Table with name \"?([A-Za-z0-9_.]+)\"? does not exist",
-      'relation "([^"]+)" does not exist'
+      'relation "([^"]+)" does not exist',
+      "no such table: ([A-Za-z0-9_.]+)"
     ),
     hint = function(table, info) {
       p <- tolower(info$passthrough)
@@ -218,6 +225,16 @@ execution_hint_table <- list(
         "`", table, "` is a passthrough table (no mock matched it), so it ",
         "was read from `connection`, which has no such table. Mock it, or check ",
         "its name."
+      )
+    }
+  ),
+  named_params = list(
+    patterns = "`params` must not be named",
+    hint = function(match, info) {
+      paste0(
+        "duckdb's R driver binds parameters by position only. Write the ",
+        "placeholders as `?` or `$1` (`%s` from Postgres) and pass `params` ",
+        "as an unnamed list, in order."
       )
     }
   ),
@@ -241,7 +258,7 @@ execution_hints <- function(msg, info) {
   hints <- character()
   for (entry in execution_hint_table) {
     for (pattern in entry$patterns) {
-      m <- regmatches(msg, regexec(pattern, msg))[[1L]]
+      m <- regmatches(msg, regexec(pattern, msg, perl = TRUE))[[1L]]
       if (length(m)) {
         h <- entry$hint(if (length(m) > 1L) m[[2L]] else m[[1L]], info)
         if (!is.null(h)) {

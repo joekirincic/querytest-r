@@ -136,12 +136,12 @@ default_con <- function(call = NULL) {
 # A `querytest.connection` factory is the user's own configuration, and is
 # left as it is.
 run_on_default <- function(con, rendered, mocks, source_dialect, target_dialect,
-                           call = NULL) {
+                           call = NULL, params = NULL) {
   own <- is.null(getOption("querytest.connection"))
   pinned <- own && pin_utc(con)
-  out <- run_query(con, rendered, mocks, source_dialect, target_dialect, call)
+  out <- run_query(con, rendered, mocks, source_dialect, target_dialect, call, params)
   if (own && !pinned && icu_state(con)$loaded && pin_utc(con)) {
-    out <- run_query(con, rendered, mocks, source_dialect, target_dialect, call)
+    out <- run_query(con, rendered, mocks, source_dialect, target_dialect, call, params)
   }
   out
 }
