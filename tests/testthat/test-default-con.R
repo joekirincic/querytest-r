@@ -140,3 +140,161 @@ test_that("a duckdb.home the user chose is still honoured by the default connect
   )
   expect_false(dir.exists(file.path(home, ".duckdb")))
 })
+
+# The default connection runs in UTC wherever ICU is involved, as Python
+# querytest's does (querytest-r#58). R's duckdb does not bundle ICU, so the
+# tests that need it install it into a fresh extension directory, and skip
+# where it cannot be downloaded.
+
+# A fresh, empty DuckDB home for the rest of the test: no ICU installed.
+local_fresh_duckdb_home <- function(env = parent.frame()) {
+  home <- withr::local_tempdir(.local_envir = env)
+  withr::local_options(duckdb.home = home, .local_envir = env)
+  home
+}
+
+# Count the times run_mocked() runs the query, and record ICU's state on the
+# connection just before each run.
+local_count_runs <- function(env = parent.frame()) {
+  runs <- new.env()
+  runs$icu <- list()
+  real <- run_query
+  local_mocked_bindings(
+    run_query = function(con, ...) {
+      runs$icu[[length(runs$icu) + 1L]] <- icu_state(con)
+      real(con, ...)
+    },
+    .env = env
+  )
+  runs
+}
+
+# Install ICU into the current DuckDB home, or skip.
+install_icu_or_skip <- function() {
+  con <- DBI::dbConnect(default_duckdb_driver())
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  ok <- tryCatch(
+    {
+      DBI::dbExecute(con, "INSTALL icu")
+      TRUE
+    },
+    error = function(e) FALSE
+  )
+  skip_if_not(ok, "DuckDB's ICU extension cannot be downloaded here")
+}
+
+skip_if_icu_built_in <- function() {
+  con <- DBI::dbConnect(default_duckdb_driver())
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  skip_if(icu_state(con)$loaded, "this duckdb has ICU built in")
+}
+
+test_that("a query that needs no ICU runs once and loads nothing", {
+  skip_if_no_querytest()
+  local_fresh_duckdb_home()
+  skip_if_icu_built_in()
+  runs <- local_count_runs()
+  expect_equal(run_mocked("SELECT 1 AS x", list(), "duckdb")$x, 1)
+  expect_length(runs$icu, 1)
+  expect_false(runs$icu[[1]]$loaded)
+  expect_false(runs$icu[[1]]$installed)
+})
+
+test_that("an ICU that will not load leaves the zone alone", {
+  skip_if_no_querytest()
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  local_mocked_bindings(icu_state = function(con) list(installed = TRUE, loaded = FALSE))
+  local_mocked_bindings(dbExecute = function(...) stop("cannot load"), .package = "DBI")
+  expect_false(pin_utc(con))
+  # The query still runs.
+  local_mocked_bindings(pin_utc = function(con) FALSE)
+  expect_equal(run_mocked("SELECT 1 AS x", list(), "duckdb")$x, 1)
+})
+
+test_that("when the query loads ICU, the default connection pins UTC and runs it again", {
+  skip_if_no_querytest()
+  pinned <- 0L
+  local_mocked_bindings(
+    # ICU is not installed before the query, and loaded after it.
+    pin_utc = function(con) {
+      pinned <<- pinned + 1L
+      pinned > 1L
+    },
+    icu_state = function(con) list(installed = TRUE, loaded = TRUE)
+  )
+  runs <- local_count_runs()
+  run_mocked("SELECT 1 AS x", list(), "duckdb")
+  expect_length(runs$icu, 2)
+  expect_equal(pinned, 2L)
+  # Pinned up front: one run.
+  pinned <- 1L
+  runs$icu <- list()
+  run_mocked("SELECT 1 AS x", list(), "duckdb")
+  expect_length(runs$icu, 1)
+})
+
+test_that("a querytest.connection factory's zone is left alone", {
+  skip_if_no_querytest()
+  local_mocked_bindings(pin_utc = function(con) stop("pinned a factory connection"))
+  withr::local_options(querytest.connection = function() DBI::dbConnect(duckdb::duckdb()))
+  runs <- local_count_runs()
+  expect_equal(run_mocked("SELECT 1 AS x", list(), "duckdb")$x, 1)
+  expect_length(runs$icu, 1)
+})
+
+test_that("with ICU installed, the default connection runs in UTC", {
+  skip_if_no_querytest()
+  local_fresh_duckdb_home()
+  install_icu_or_skip()
+  withr::local_envvar(TZ = "America/New_York")
+  runs <- local_count_runs()
+  out <- run_mocked("SELECT current_setting('TimeZone') AS tz", list(), "duckdb")
+  expect_equal(out$tz, "UTC")
+  expect_length(runs$icu, 1)
+  # 02:00 UTC on 1 February is 21:00 on 31 January in New York: it buckets
+  # on the UTC day.
+  out <- run_mocked(
+    "SELECT CAST(DATE_TRUNC('day', ts) AS VARCHAR) AS d FROM t",
+    list(t = data.frame(ts = as.POSIXct("2024-02-01 02:00:00", tz = "UTC"))),
+    "duckdb",
+    schemas = list(t = c(ts = "TIMESTAMPTZ"))
+  )
+  expect_match(out$d, "^2024-02-01")
+})
+
+test_that("a query that downloads ICU runs again in UTC", {
+  skip_if_no_querytest()
+  # Proof that ICU can be downloaded, in a home of its own.
+  local({
+    local_fresh_duckdb_home()
+    install_icu_or_skip()
+  })
+  local_fresh_duckdb_home()
+  skip_if_icu_built_in()
+  withr::local_envvar(TZ = "America/New_York")
+  runs <- local_count_runs()
+  out <- run_mocked("SELECT current_setting('TimeZone') AS tz", list(), "duckdb")
+  expect_equal(out$tz, "UTC")
+  expect_length(runs$icu, 2)
+  expect_false(runs$icu[[1]]$loaded)
+  # ICU is installed now, so the next call pins it up front.
+  runs$icu <- list()
+  out <- run_mocked("SELECT current_setting('TimeZone') AS tz", list(), "duckdb")
+  expect_equal(out$tz, "UTC")
+  expect_length(runs$icu, 1)
+})
+
+test_that("your own connection keeps its zone", {
+  skip_if_no_querytest()
+  local_fresh_duckdb_home()
+  install_icu_or_skip()
+  con <- DBI::dbConnect(default_duckdb_driver())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbExecute(con, "SET TimeZone = 'America/New_York'")
+  out <- run_mocked(
+    "SELECT current_setting('TimeZone') AS tz", list(), "duckdb",
+    connection = con
+  )
+  expect_equal(out$tz, "America/New_York")
+})

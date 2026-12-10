@@ -40,6 +40,14 @@ values that are already the instants you mean with
 \code{attr(x, "tzone") <- "UTC"}; or silence it with
 \code{suppressWarnings(expr, classes = "querytest_timezone_warning")}. See the
 Timestamps and time zones section of \code{\link[=render_mocked]{render_mocked()}}.
+\item \code{querytest_bigint_precision_warning}: \code{\link[=run_mocked]{run_mocked()}} read back a
+result with double columns beyond \code{2^53} while a mock the query uses
+holds \code{integer64} values that large. A connection that returns \code{BIGINT}
+as doubles, as the default one does, rounds such integers, so the rows
+may look right and not be. Its \code{columns} field holds the result columns
+and \code{mock_columns} the mock columns, as \code{table.column}. Use a connection
+that returns \code{integer64}, such as
+\code{DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}.
 \item \code{querytest_python_version_warning}: the installed querytest Python
 package is newer than this version of the R package was tested with.
 It probably works; the message says how to use a tested version.

@@ -77,6 +77,15 @@ and is tested with it and later versions up to the next minor release: for
 Python checks the version in use. An older one is a
 \code{querytest_python_version_error}; a newer one, a
 \code{querytest_python_version_warning}.
+
+sqlglot, which does querytest's parsing and translation, can change
+results as well as formatting from one version to the next, and querytest
+asks only for a minimum, so two machines that set Python up months apart
+can differ. To hold it still for a project or in CI, ask reticulate for
+an exact version before Python starts, for example at the top of
+\code{tests/testthat/setup.R}: \code{reticulate::py_require("sqlglot==30.39.0")}
+(that is reticulate's managed environment; in a Python you chose, install
+that version into it). \code{\link[=querytest_sitrep]{querytest_sitrep()}} shows the versions in use.
 }
 
 \examples{

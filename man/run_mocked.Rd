@@ -131,6 +131,9 @@ must be mocked. If one is not, you get a \code{querytest_passthrough_error}
 naming it. Pass your own \code{connection} to let unmocked tables resolve against a
 real database.
 
+Its session time zone is UTC wherever DuckDB's ICU extension is involved:
+see "Timestamps and time zones" in \code{\link[=render_mocked]{render_mocked()}}.
+
 The default connection returns \code{BIGINT} results as doubles. For exact
 64-bit results, pass
 \code{connection = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or

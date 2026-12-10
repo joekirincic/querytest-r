@@ -99,8 +99,10 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_ambiguous_type_error`: a value cannot be written in SQL for
 #'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `connection` in
 #'   [run_mocked()], or `to_sql(plan, "sqlite")`).
-#' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,
-#'   or its column names are empty or duplicated.
+#' * `querytest_mock_shape_error`: a mock's columns and its schema disagree
+#'   (a `schemas` column the mock does not have is named, with the mock
+#'   column it was probably meant for), or its column names are empty or
+#'   duplicated.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
 #'   matched no table (an *unused mock*). The message suggests the table it
 #'   was probably meant for, such as `analytics.orders` for `orders`.
@@ -109,6 +111,8 @@ abort_from_python <- function(result, call = NULL) {
 #'   `strict_translation = TRUE`, a construct may not keep its meaning in the
 #'   dialect [run_mocked()] translated the query to for its connection.
 #' * `querytest_parse_error`: `sql` could not be parsed in `source_dialect`.
+#'   The message, "`sql` could not be parsed as <dialect> SQL: ...", gives
+#'   the line and column.
 #' * `querytest_multiple_statements_error`: `sql` holds more than one
 #'   statement. querytest rewrites one; run setup statements yourself. A
 #'   trailing `;` or comment does not count.
@@ -157,7 +161,8 @@ abort_from_python <- function(result, call = NULL) {
 #'   empty).
 #' * `querytest_not_installed_error`: the Python side is not available. The
 #'   message says why and what to do; see also [querytest_available()]. The
-#'   `parent` field holds reticulate's original error.
+#'   `parent` field holds reticulate's original error. [querytest_sitrep()]
+#'   reports which Python querytest uses and why.
 #' * `querytest_python_error`: anything else Python raised. This usually
 #'   means a bug in querytest; the condition's `python_traceback` field holds
 #'   the Python traceback.

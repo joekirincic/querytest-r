@@ -112,6 +112,15 @@ querytest_requirement <- function() paste0("querytest>=", querytest_py_version)
 #' `querytest_python_version_error`; a newer one, a
 #' `querytest_python_version_warning`.
 #'
+#' sqlglot, which does querytest's parsing and translation, can change
+#' results as well as formatting from one version to the next, and querytest
+#' asks only for a minimum, so two machines that set Python up months apart
+#' can differ. To hold it still for a project or in CI, ask reticulate for
+#' an exact version before Python starts, for example at the top of
+#' `tests/testthat/setup.R`: `reticulate::py_require("sqlglot==30.39.0")`
+#' (that is reticulate's managed environment; in a Python you chose, install
+#' that version into it). [querytest_sitrep()] shows the versions in use.
+#'
 #' @return A single logical.
 #' @export
 #' @examples

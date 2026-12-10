@@ -36,14 +36,25 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
   payload <- vector("list", length(mocks))
   names(payload) <- names(mocks)
   needs_schema <- list()
+  schema_extra <- list()
+  no_columns <- character()
   for (table in names(mocks)) {
     df <- mocks[[table]]
     keys <- names(schema_keys)[schema_keys == mock_keys[[table]]]
     declared <- unique(unlist(lapply(schemas[keys], names), use.names = FALSE))
     payload[[table]] <- encode_mock(df, table, call)
+    if (ncol(df) == 0L) {
+      no_columns <- c(no_columns, table)
+    }
     if (nrow(df) == 0L) {
       for (key in keys) {
         check_zero_row_shape(df, schemas[[key]], table, call)
+      }
+    } else {
+      # A schema column the mock lacks: usually a typo in `schemas`.
+      extra <- setdiff(declared, names(df))
+      if (length(extra)) {
+        schema_extra[[table]] <- data.frame(table = table, column = extra)
       }
     }
 
@@ -79,13 +90,16 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
   # zero-row mocks reordered) but not yet converted: type names are validated
   # against Python first. `needs_schema` lists the columns whose type nothing
   # can supply: entirely-NA logical columns with no schema entry.
+  # `schema_extra` lists the schema columns a mock with rows does not have,
+  # and `no_columns` the mocks with no columns at all; both are errors for a
+  # mock the query uses (check_mock_columns()).
+  empty <- data.frame(table = character(), column = character())
   list(
     mocks = payload,
     schemas = if (length(schemas)) schemas else NULL,
-    needs_schema = do.call(
-      rbind,
-      c(list(data.frame(table = character(), column = character())), unname(needs_schema))
-    )
+    needs_schema = do.call(rbind, c(list(empty), unname(needs_schema))),
+    schema_extra = do.call(rbind, c(list(empty), unname(schema_extra))),
+    no_columns = no_columns
   )
 }
 
