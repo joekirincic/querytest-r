@@ -100,7 +100,7 @@ def _quiet_sqlglot():
         logger.removeHandler(handler)
 
 
-def _call(fn, *args, **kwargs) -> dict[str, Any]:
+def _call(fn, *args, _dialect=None, **kwargs) -> dict[str, Any]:
     show = _warnings.showwarning
     with _quiet_sqlglot(), _warnings.catch_warnings(record=True) as caught:
         for cls in _REPORTED_WARNINGS:
@@ -108,6 +108,8 @@ def _call(fn, *args, **kwargs) -> dict[str, Any]:
             # should report its own.
             _warnings.simplefilter("always", cls)
         result = _call_inner(fn, *args, **kwargs)
+    if not result["ok"] and result["error_class"] in _PARSE_ERRORS:
+        result["message"] = _parse_message(result["message"], _dialect)
     reported = []
     for w in caught:
         if isinstance(w.message, _REPORTED_WARNINGS):
@@ -121,6 +123,20 @@ def _call(fn, *args, **kwargs) -> dict[str, Any]:
     return result
 
 
+# querytest-py after 0.2.0 raises its own ParseError for SQL it cannot
+# parse, worded "`sql` could not be parsed as <dialect> SQL: <sqlglot's
+# message>"; 0.2.0 lets sqlglot's ParseError or TokenError through bare.
+# Both reach R in the newer wording (querytest-r#49).
+_PARSE_ERRORS = ("ParseError", "TokenError")
+_PARSE_PREFIX = "`sql` could not be parsed as "
+
+
+def _parse_message(message, dialect):
+    if dialect is None or message.startswith(_PARSE_PREFIX):
+        return message
+    return f"{_PARSE_PREFIX}{dialect} SQL: {message}"
+
+
 def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
     try:
         return {"ok": True, "value": fn(*args, **kwargs)}
@@ -128,7 +144,7 @@ def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
         return {
             "ok": False,
             "error_class": type(e).__name__,
-            "message": str(e),
+            "message": _ANSI.sub("", str(e)),
             "traceback": "",
             "argument": getattr(e, "argument", None),
         }
@@ -152,7 +168,8 @@ def _analyze(sql, mocks, source_dialect, schemas):
 
 
 def analyze(sql, mocks, source_dialect, schemas=None):
-    return _call(_analyze, sql, mocks, source_dialect, schemas)
+    return _call(_analyze, sql, mocks, source_dialect, schemas,
+                 _dialect=source_dialect)
 
 
 def _render(sql, mocks, source_dialect, target_dialect, schemas,
@@ -184,7 +201,7 @@ def _render(sql, mocks, source_dialect, target_dialect, schemas,
 def render(sql, mocks, source_dialect, target_dialect=None, schemas=None,
            strict_translation=False, select_cte=None, pretty=False):
     return _call(_render, sql, mocks, source_dialect, target_dialect, schemas,
-                 strict_translation, select_cte, pretty)
+                 strict_translation, select_cte, pretty, _dialect=source_dialect)
 
 
 def _gaps(sql, mocks, source_dialect, schemas, target_dialect):
@@ -193,7 +210,8 @@ def _gaps(sql, mocks, source_dialect, schemas, target_dialect):
 
 
 def translation_gaps(sql, mocks, source_dialect, schemas=None, target_dialect=None):
-    return _call(_gaps, sql, mocks, source_dialect, schemas, target_dialect)
+    return _call(_gaps, sql, mocks, source_dialect, schemas, target_dialect,
+                 _dialect=source_dialect)
 
 
 def type_names() -> list[str]:
@@ -271,4 +289,5 @@ def match_tables(sql, mock_keys, schema_keys, dialect):
     #32, #35): normalized mock and schema keys, which tables were mocked or
     passed through, and a writable mock key for each passthrough table. Only
     the keys cross: the rows are not needed to match tables."""
-    return _call(_match_tables, sql, mock_keys, schema_keys, dialect)
+    return _call(_match_tables, sql, mock_keys, schema_keys, dialect,
+                 _dialect=dialect)

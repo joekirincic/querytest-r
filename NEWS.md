@@ -102,6 +102,29 @@ Development version. User-visible changes since the proof of concept.
 
 ## Errors and diagnostics
 
+* SQL that cannot be parsed is a `querytest_parse_error` worded as in
+  querytest-py after 0.2.0: "`sql` could not be parsed as postgres SQL:
+  ...", with the line and column (#49).
+* A `schemas` column the mock does not have names the column, suggests the
+  mock column it was probably meant for, and lists the mock's columns, in
+  place of a Python list (#49).
+* A mock with no columns (`data.frame()`) says so; it used to say the mock
+  had zero rows (#49).
+* A function DuckDB or SQLite lacks after translation, such as Snowflake's
+  `RATIO_TO_REPORT`, gets a hint that querytest could not translate it and
+  that a `connection` to a database of the source dialect runs it as
+  written; it used to ask whether `sql` was really in the source dialect
+  (#49).
+* A DuckDB extension that cannot be downloaded (`icu` for time zones and
+  `current_date`, `json` for JSON) gets a hint naming it and what to do
+  (#48).
+* Errors and warnings from `expect_query_result()` name
+  `expect_query_result()`, not the `run_mocked()` call inside it (#49).
+* A new `querytest_bigint_precision_warning` says when a result has double
+  columns beyond 2^53 while a mock the query uses holds `integer64` values
+  that large: the default connection returns `BIGINT` as doubles, which
+  round such values (#49).
+
 * querytest-py's `InvalidArgumentError`, `InvalidMocksError`,
   `InvalidSchemasError` and `UnsupportedColumnError`, raised by releases
   after 0.2.0, arrive as `querytest_invalid_argument_error`,
@@ -150,6 +173,16 @@ Development version. User-visible changes since the proof of concept.
   `querytest_not_installed_warning` that says what to do.
 * reticulate still uses the `r-querytest` environment `install_querytest()`
   made. Remove it with `reticulate::virtualenv_remove("r-querytest")`.
+* `querytest_sitrep()` reports which Python querytest uses and why, and the
+  versions that decide what a query rewrites to and returns: the querytest
+  Python package (beside the range this R package supports), sqlglot, and
+  DuckDB. It is specific to the R wrapper and has no Python counterpart
+  (#46, #47).
+* sqlglot, which does querytest's parsing and translation, changes results as
+  well as formatting between versions, and querytest only sets a minimum.
+  `?querytest_available` now shows how to hold it still for a project or CI,
+  with `reticulate::py_require("sqlglot==<version>")` before Python starts
+  (#47).
 * querytest needs Python 3.12 or later. It needed 3.14.3.
 * The first call in a session checks the version of the Python package. An
   older one than querytest needs is an error, and a newer one than it was

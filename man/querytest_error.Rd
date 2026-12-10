@@ -21,8 +21,10 @@ reported at once, and the \code{missing} field holds them as a data frame of
 \item \code{querytest_ambiguous_type_error}: a value cannot be written in SQL for
 the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{connection} in
 \code{\link[=run_mocked]{run_mocked()}}, or \code{to_sql(plan, "sqlite")}).
-\item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree,
-or its column names are empty or duplicated.
+\item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree
+(a \code{schemas} column the mock does not have is named, with the mock
+column it was probably meant for), or its column names are empty or
+duplicated.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key
 matched no table (an \emph{unused mock}). The message suggests the table it
 was probably meant for, such as \code{analytics.orders} for \code{orders}.
@@ -31,6 +33,8 @@ was probably meant for, such as \code{analytics.orders} for \code{orders}.
 \code{strict_translation = TRUE}, a construct may not keep its meaning in the
 dialect \code{\link[=run_mocked]{run_mocked()}} translated the query to for its connection.
 \item \code{querytest_parse_error}: \code{sql} could not be parsed in \code{source_dialect}.
+The message, "\code{sql} could not be parsed as \if{html}{\out{<dialect>}} SQL: ...", gives
+the line and column.
 \item \code{querytest_multiple_statements_error}: \code{sql} holds more than one
 statement. querytest rewrites one; run setup statements yourself. A
 trailing \verb{;} or comment does not count.
@@ -80,7 +84,8 @@ driver's original condition) and \code{hint} (a character vector, possibly
 empty).
 \item \code{querytest_not_installed_error}: the Python side is not available. The
 message says why and what to do; see also \code{\link[=querytest_available]{querytest_available()}}. The
-\code{parent} field holds reticulate's original error.
+\code{parent} field holds reticulate's original error. \code{\link[=querytest_sitrep]{querytest_sitrep()}}
+reports which Python querytest uses and why.
 \item \code{querytest_python_error}: anything else Python raised. This usually
 means a bug in querytest; the condition's \code{python_traceback} field holds
 the Python traceback.

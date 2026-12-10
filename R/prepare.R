@@ -24,6 +24,7 @@ prepare_inputs <- function(sql, mocks, source_dialect, schemas, call,
     mocks, schemas, matching$mock_keys, matching$schema_keys, call
   )
   if (render) {
+    check_mock_columns(encoded, mocks, matching, call)
     check_missing_schemas(encoded$needs_schema, matching, schemas, call)
   }
   if (!is.null(encoded$schemas)) {

@@ -137,6 +137,14 @@ signal_python_warnings <- function(reported, call = NULL) {
 #'   `attr(x, "tzone") <- "UTC"`; or silence it with
 #'   `suppressWarnings(expr, classes = "querytest_timezone_warning")`. See the
 #'   Timestamps and time zones section of [render_mocked()].
+#' * `querytest_bigint_precision_warning`: [run_mocked()] read back a
+#'   result with double columns beyond `2^53` while a mock the query uses
+#'   holds `integer64` values that large. A connection that returns `BIGINT`
+#'   as doubles, as the default one does, rounds such integers, so the rows
+#'   may look right and not be. Its `columns` field holds the result columns
+#'   and `mock_columns` the mock columns, as `table.column`. Use a connection
+#'   that returns `integer64`, such as
+#'   `DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`.
 #' * `querytest_python_version_warning`: the installed querytest Python
 #'   package is newer than this version of the R package was tested with.
 #'   It probably works; the message says how to use a tested version.

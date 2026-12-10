@@ -133,3 +133,41 @@ test_that("execution errors are wrapped on a supplied connection too", {
   )
   expect_match(err$hint, "`fx` is a passthrough table", fixed = TRUE)
 })
+
+test_that("an extension DuckDB cannot download gets a hint naming it", {
+  msg <- paste0(
+    "Extension Autoloading Error: An error occurred while trying to automatically ",
+    "install the required extension 'icu:\nFailed to download extension \"icu\" at URL ",
+    "\"http://extensions.duckdb.org/v2.0.1/linux_amd64/icu.duckdb_extension.gz\""
+  )
+  info <- list(mock_columns = list(), passthrough = character(),
+               source_dialect = "postgres", target_dialect = "duckdb")
+  hint <- execution_hints(msg, info)
+  expect_length(hint, 1)
+  expect_match(hint, "DuckDB needed its `icu` extension for this query and could not download it", fixed = TRUE)
+  expect_match(hint, "`current_date`", fixed = TRUE)
+  expect_match(hint, "?duckdb::duckdb_storage", fixed = TRUE)
+})
+
+test_that("an extension download failure from a real query gets the hint", {
+  skip_if_no_querytest()
+  # Where ICU is already installed or can be downloaded, there is no error.
+  res <- tryCatch(
+    run_mocked("SELECT current_setting('TimeZone') AS tz", list(), "duckdb"),
+    querytest_execution_error = identity
+  )
+  skip_if_not(inherits(res, "querytest_execution_error"), "DuckDB loaded ICU here")
+  expect_match(res$hint, "`icu` extension", fixed = TRUE)
+})
+
+test_that("a function the engine lacks after translation gets a translation hint", {
+  info <- list(mock_columns = list(), passthrough = character(),
+               source_dialect = "snowflake", target_dialect = "duckdb")
+  msg <- "Catalog Error: Aggregate Function with name ratio_to_report does not exist!"
+  hint <- execution_hints(msg, info)
+  expect_match(hint, "`ratio_to_report` is not a function in DuckDB, which ran the query translated from \"snowflake\"", fixed = TRUE)
+  expect_match(hint, "`connection` to a database that speaks \"snowflake\"", fixed = TRUE)
+  # Untranslated, the question is still whether `sql` is in that dialect.
+  info$target_dialect <- "snowflake"
+  expect_match(execution_hints(msg, info), "Is `sql` really written in \"snowflake\"?", fixed = TRUE)
+})

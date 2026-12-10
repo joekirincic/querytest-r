@@ -77,3 +77,92 @@ test_that("the input errors of querytest-py after 0.2.0 keep their own classes",
     expect_equal(conditionMessage(err), "boom")
   }
 })
+
+# Rough edges in messages (querytest-r#49).
+
+test_that("SQL that cannot be parsed says so, in querytest-py's words", {
+  skip_if_no_querytest()
+  err <- expect_error(
+    render_mocked("SELECT a FROM t WHERE (a = 1", list(t = data.frame(a = 1L)), "postgres"),
+    class = "querytest_parse_error"
+  )
+  # The wording querytest-py raises after 0.2.0, and no doubled prefix there.
+  expect_match(
+    conditionMessage(err),
+    "^`sql` could not be parsed as postgres SQL: Expecting \\)\\. Line 1, Col: 28\\."
+  )
+  expect_no_match(conditionMessage(err), "\033", fixed = TRUE)
+  expect_equal(lengths(regmatches(conditionMessage(err), gregexpr("could not be parsed", conditionMessage(err)))), 1L)
+})
+
+test_that("a schemas column the mock lacks is named, with a suggestion", {
+  skip_if_no_querytest()
+  mocks <- list("billing.orders" = data.frame(amount = 1, order_id = 1L, status = "a"))
+  err <- expect_error(
+    render_mocked("SELECT amount FROM billing.orders", mocks, "postgres",
+                  schemas = list("billing.orders" = c(amont = "INT"))),
+    class = "querytest_mock_shape_error"
+  )
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`schemas` gives a type for a column that mock `billing.orders` does not ",
+      "have: `amont` (did you mean `amount`?). Its columns are `amount`, ",
+      "`order_id`, `status`."
+    )
+  )
+  expect_equal(err$columns, "amont")
+  # Only for a mock the query uses, as in querytest-py.
+  expect_type(
+    render_mocked("SELECT 1 AS x FROM u", c(mocks, list(u = data.frame(x = 1L))), "postgres",
+                  schemas = list("billing.orders" = c(amont = "INT")), strict = FALSE),
+    "character"
+  )
+})
+
+test_that("a mock with no columns says so, not that it has no rows", {
+  skip_if_no_querytest()
+  err <- expect_error(
+    render_mocked("SELECT * FROM t", list(t = data.frame()), "postgres"),
+    class = "querytest_missing_schema_error"
+  )
+  expect_match(conditionMessage(err), "^Mock `t` has no columns")
+  expect_no_match(conditionMessage(err), "zero rows")
+})
+
+test_that("errors and warnings in expect_query_result() name expect_query_result()", {
+  skip_if_no_querytest()
+  err <- expect_error(
+    expect_query_result("SELECT * FROM t", list(t = data.frame(a = 1L)), data.frame(a = 1L),
+                        "duckdb", schemas = list(u = c(a = "INT"))),
+    class = "querytest_unused_schema_error"
+  )
+  expect_identical(conditionCall(err)[[1]], quote(expect_query_result))
+  w <- expect_warning(
+    expect_query_result("SELECT RANDOM(42) IS NULL AS r FROM t", list(t = data.frame(a = 1L)),
+                        data.frame(r = FALSE), "snowflake"),
+    class = "querytest_translation_gap_warning"
+  )
+  expect_identical(conditionCall(w)[[1]], quote(expect_query_result))
+})
+
+test_that("integer64 mocks that come back rounded draw a warning", {
+  skip_if_no_querytest()
+  skip_if_not_installed("bit64")
+  id <- bit64::as.integer64(c("9007199254740993", "1"))
+  w <- expect_warning(
+    out <- run_mocked("SELECT id FROM t", list(t = data.frame(id = id)), "duckdb"),
+    class = "querytest_bigint_precision_warning"
+  )
+  expect_s3_class(w, "querytest_warning")
+  expect_equal(w$columns, "id")
+  expect_equal(w$mock_columns, "t.id")
+  expect_match(conditionMessage(w), "bigint = \"integer64\"", fixed = TRUE)
+  # Exact on a connection that returns integer64, and then quiet.
+  con <- DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  expect_no_warning(out <- run_mocked("SELECT id FROM t", list(t = data.frame(id = id)), "duckdb", connection = con))
+  expect_equal(as.character(out$id), c("9007199254740993", "1"))
+  # Small integer64 values are exact as doubles: no warning.
+  expect_no_warning(run_mocked("SELECT id FROM t", list(t = data.frame(id = bit64::as.integer64(1:3))), "duckdb"))
+})
