@@ -374,9 +374,10 @@ test_that("joins against the real customer table", {
 ```
 
 Here the database is a throwaway DuckDB database in memory; in your own tests
-it might be a Postgres container or a staging warehouse. When `con` is not
-DuckDB, set `source_dialect` (and, if they differ, `target_dialect`) to what
-that engine speaks. A database error comes back as a
+it might be a Postgres container or a staging warehouse. querytest translates
+the query for a DuckDB or SQLite `con`, and sends any other the query as
+written, so write it in the dialect that engine speaks and set
+`source_dialect` to match. A database error comes back as a
 `querytest_execution_error` carrying the SQL that failed.
 
 

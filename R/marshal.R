@@ -307,6 +307,34 @@ format_posixct <- function(x) {
   out
 }
 
+# Mock date-time columns with no time zone (querytest-r#45), as a data frame
+# of `table` and `column`. A POSIXct with an empty or missing `tzone` was
+# usually made from text in the machine's time zone
+# (`as.POSIXct("2024-01-31 21:00:00")`), so the same fixture is a different
+# instant on a machine in another zone. Only a column with a value counts: an
+# empty or all-NA column is the same everywhere. A POSIXlt made without `tz`
+# records the zone's name when the TZ environment variable is set, and then
+# cannot be told apart from one given that zone.
+tzless_datetime_columns <- function(mocks) {
+  found <- lapply(names(mocks), function(table) {
+    df <- mocks[[table]]
+    cols <- names(df)[vapply(df, has_no_time_zone, logical(1))]
+    data.frame(table = rep(table, length(cols)), column = cols)
+  })
+  do.call(
+    rbind,
+    c(list(data.frame(table = character(), column = character())), found)
+  )
+}
+
+has_no_time_zone <- function(x) {
+  if (!inherits(x, "POSIXt") || !is.null(dim(x)) || all(is.na(x))) {
+    return(FALSE)
+  }
+  tz <- attr(x, "tzone")
+  length(tz) == 0L || is.na(tz[[1L]]) || !nzchar(tz[[1L]])
+}
+
 # For a zero-row mock, Python takes the columns from the schema alone, so the
 # data frame's own column names never reach it. A schema column the data
 # frame lacks would silently add a column, so it is an error. Columns the

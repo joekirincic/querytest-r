@@ -116,6 +116,25 @@ test_that("a long rewritten query is cut in the failure message", {
     expect_query_result("SELECT COUNT(*) AS n FROM t", list(t = big), data.frame(n = 0L), "duckdb")
   )
   expect_match(conditionMessage(failure), "more lines: see `render_mocked(..., pretty = TRUE)`", fixed = TRUE)
+  # A translated query points to the SQL in the dialect that ran.
+  failure <- failure_of(
+    expect_query_result("SELECT COUNT(*) AS n FROM t", list(t = big), data.frame(n = 0L), "postgres")
+  )
+  expect_match(
+    conditionMessage(failure),
+    "more lines: see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`",
+    fixed = TRUE
+  )
+})
+
+test_that("the failure message shows the SQL in the dialect of `con`", {
+  skip_if_no_querytest()
+  con <- DBI::dbConnect(duckdb::duckdb())
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  failure <- failure_of(
+    expect_query_result("SELECT 7 / 2 AS r", list(), data.frame(r = 0), "postgres", con = con)
+  )
+  expect_match(conditionMessage(failure), "7 // 2", fixed = TRUE)
 })
 
 test_that("a string where `expected` goes is a classed error with a hint", {

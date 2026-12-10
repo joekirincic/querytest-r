@@ -19,7 +19,8 @@ mock with no columns at all. Every such column of the mocked tables is
 reported at once, and the \code{missing} field holds them as a data frame of
 \code{table} and \code{column}.
 \item \code{querytest_ambiguous_type_error}: a value cannot be written in SQL for
-the target: a \code{NaN} with a SQLite \code{target_dialect}.
+the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{con} in
+\code{\link[=run_mocked]{run_mocked()}}, or \code{to_sql(plan, "sqlite")}).
 \item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree,
 or its column names are empty or duplicated.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key
@@ -27,8 +28,8 @@ matched no table (an \emph{unused mock}). The message suggests the table it
 was probably meant for, such as \code{analytics.orders} for \code{orders}.
 \item \code{querytest_unknown_cte_error}: \code{select_cte} names no top-level CTE.
 \item \code{querytest_unfaithful_translation_error}: with
-\code{strict_translation = TRUE}, a construct may not keep its meaning in
-\code{target_dialect}.
+\code{strict_translation = TRUE}, a construct may not keep its meaning in the
+dialect \code{\link[=run_mocked]{run_mocked()}} translated the query to for its connection.
 \item \code{querytest_parse_error}: \code{sql} could not be parsed in \code{source_dialect}.
 \item \code{querytest_multiple_statements_error}: \code{sql} holds more than one
 statement. querytest rewrites one; run setup statements yourself. A
@@ -73,8 +74,6 @@ from another dialect, a missing passthrough table, a value that cannot
 be cast). Fields: \code{sql} (the rewritten SQL that failed), \code{parent} (the
 driver's original condition) and \code{hint} (a character vector, possibly
 empty).
-\item \code{querytest_dialect_mismatch_error}: \code{run_mocked()} on a DuckDB \code{con} with
-a non-DuckDB \code{source_dialect} and no \code{target_dialect}.
 \item \code{querytest_not_installed_error}: the Python side is not available; run
 \code{\link[=install_querytest]{install_querytest()}}.
 \item \code{querytest_python_error}: anything else Python raised. This usually
