@@ -89,16 +89,16 @@ rewritten query in another dialect, use \code{\link[=to_sql]{to_sql()}} on a pla
 
 One rule: \strong{a column's SQL type comes from its values.} Where there are
 no values to read it from (a zero-row mock, or a column that is entirely
-\code{NA}), or where a value has no literal form (dates, date-times, 64-bit
-integers, \code{NaN} and infinities), the type comes from the column's R class
+\code{NA}), or where a bare literal would not carry it (doubles, dates,
+date-times, 64-bit integers), the type comes from the column's R class
 instead. An entry in \code{schemas}
 always wins over both.
 
 Columns with values become bare literals:
 \itemize{
-\item integer becomes an integer literal, double a decimal literal. In R, \code{1} is
-a double: write \code{1L} (or \code{1:3}) for an integer column, or pin the type
-with \code{schemas}.
+\item integer becomes an integer literal. In R, \code{1} is a double, which is a
+\code{DOUBLE} (below): write \code{1L} (or \code{1:3}) for an integer column, or pin the
+type with \code{schemas}.
 \item character and factor (its labels) become strings; logical becomes
 \code{TRUE}/\code{FALSE}; \code{NA} of every type becomes \code{NULL}.
 }
@@ -108,17 +108,17 @@ Columns typed from their class:\tabular{ll}{
    \code{Date} \tab \code{DATE} \cr
    \code{POSIXct}, \code{POSIXlt} \tab \code{TIMESTAMP} \cr
    \code{integer64} (bit64) \tab \code{BIGINT} \cr
-   double containing \code{NaN}, \code{Inf} or \code{-Inf} \tab \code{DOUBLE} \cr
+   double \tab \code{DOUBLE} \cr
    integer, zero rows or all \code{NA} \tab \code{INT} \cr
-   double, zero rows or all \code{NA} \tab \code{DOUBLE} \cr
    character or factor, zero rows or all \code{NA} \tab \code{VARCHAR} \cr
    logical, zero rows \tab \code{BOOLEAN} \cr
 }
 
 
-So a zero-row mock needs no schema, and a partial one is fine. A zero-row
-double column is \code{DOUBLE} while a double column with values renders as a
-decimal literal; both bind the same way.
+So a zero-row mock needs no schema, and a partial one is fine. A double is
+a \code{DOUBLE} with or without values, as a Python \code{float} is in querytest-py:
+a bare decimal literal such as \code{0.1} would be a \code{DECIMAL} in DuckDB, so
+arithmetic on it would be decimal arithmetic.
 
 The one column that still needs a schema entry is an \strong{entirely \code{NA}
 logical column} (a bare \code{NA}), because its class is usually not what you
@@ -135,9 +135,8 @@ when rendering for SQLite). Any other column class (list-columns,
 
 An \code{integer64} column (from the bit64 package) is sent exactly and typed
 \code{BIGINT}, so ids beyond \code{2^53} survive. A double column is not treated
-specially, however large its whole numbers: \code{3000000000} is a decimal
-literal (\code{3000000000.0}), so \verb{CAST(id AS VARCHAR)} gives
-\code{"3000000000.0"}. Use \code{bit64::as.integer64()} or a \code{BIGINT} schema entry
+specially, however large its whole numbers: \code{3000000000} is a \code{DOUBLE},
+so \verb{CAST(id AS VARCHAR)} gives \code{"3000000000.0"}. Use \code{bit64::as.integer64()} or a \code{BIGINT} schema entry
 for ids.
 
 Results come back as the DBI driver returns them. The default DuckDB
@@ -158,6 +157,13 @@ A \code{TIMESTAMP} column (the inferred type) holds that UTC wall clock: a New
 York \verb{2024-01-31 23:30} is \verb{2024-02-01 04:30} in SQL, and falls in
 February for \code{DATE_TRUNC('month', ...)}. When the wall clock matters,
 build the timestamps in UTC: \code{as.POSIXct("2024-01-31 23:30", tz = "UTC")}.
+
+querytest-py types the same instant, an aware Python \code{datetime}, as a
+\code{TIMESTAMPTZ} instead. DuckDB's R driver returns a \code{TIMESTAMP} as a
+\code{POSIXct} labelled UTC, the instant you put in, while its Python driver
+returns one without a time zone; each package picks the type that
+round-trips (see \code{docs/adr/0004-datetime-mock-types-differ-from-python.md}
+in the source repository). A \code{schemas} entry pins the type in either.
 
 A date-time with \strong{no time zone} is the trap.
 \code{as.POSIXct("2024-01-31 21:00:00")}, with no \code{tz}, is read in the machine's

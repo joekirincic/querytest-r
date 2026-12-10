@@ -20,16 +20,16 @@
 #' @section Mocks and types:
 #' One rule: **a column's SQL type comes from its values.** Where there are
 #' no values to read it from (a zero-row mock, or a column that is entirely
-#' `NA`), or where a value has no literal form (dates, date-times, 64-bit
-#' integers, `NaN` and infinities), the type comes from the column's R class
+#' `NA`), or where a bare literal would not carry it (doubles, dates,
+#' date-times, 64-bit integers), the type comes from the column's R class
 #' instead. An entry in `schemas`
 #' always wins over both.
 #'
 #' Columns with values become bare literals:
 #'
-#' * integer becomes an integer literal, double a decimal literal. In R, `1` is
-#'   a double: write `1L` (or `1:3`) for an integer column, or pin the type
-#'   with `schemas`.
+#' * integer becomes an integer literal. In R, `1` is a double, which is a
+#'   `DOUBLE` (below): write `1L` (or `1:3`) for an integer column, or pin the
+#'   type with `schemas`.
 #' * character and factor (its labels) become strings; logical becomes
 #'   `TRUE`/`FALSE`; `NA` of every type becomes `NULL`.
 #'
@@ -40,15 +40,15 @@
 #' | `Date` | `DATE` |
 #' | `POSIXct`, `POSIXlt` | `TIMESTAMP` |
 #' | `integer64` (bit64) | `BIGINT` |
-#' | double containing `NaN`, `Inf` or `-Inf` | `DOUBLE` |
+#' | double | `DOUBLE` |
 #' | integer, zero rows or all `NA` | `INT` |
-#' | double, zero rows or all `NA` | `DOUBLE` |
 #' | character or factor, zero rows or all `NA` | `VARCHAR` |
 #' | logical, zero rows | `BOOLEAN` |
 #'
-#' So a zero-row mock needs no schema, and a partial one is fine. A zero-row
-#' double column is `DOUBLE` while a double column with values renders as a
-#' decimal literal; both bind the same way.
+#' So a zero-row mock needs no schema, and a partial one is fine. A double is
+#' a `DOUBLE` with or without values, as a Python `float` is in querytest-py:
+#' a bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
+#' arithmetic on it would be decimal arithmetic.
 #'
 #' The one column that still needs a schema entry is an **entirely `NA`
 #' logical column** (a bare `NA`), because its class is usually not what you
@@ -63,9 +63,8 @@
 #' @section 64-bit integers:
 #' An `integer64` column (from the bit64 package) is sent exactly and typed
 #' `BIGINT`, so ids beyond `2^53` survive. A double column is not treated
-#' specially, however large its whole numbers: `3000000000` is a decimal
-#' literal (`3000000000.0`), so `CAST(id AS VARCHAR)` gives
-#' `"3000000000.0"`. Use `bit64::as.integer64()` or a `BIGINT` schema entry
+#' specially, however large its whole numbers: `3000000000` is a `DOUBLE`,
+#' so `CAST(id AS VARCHAR)` gives `"3000000000.0"`. Use `bit64::as.integer64()` or a `BIGINT` schema entry
 #' for ids.
 #'
 #' Results come back as the DBI driver returns them. The default DuckDB
@@ -84,6 +83,13 @@
 #' York `2024-01-31 23:30` is `2024-02-01 04:30` in SQL, and falls in
 #' February for `DATE_TRUNC('month', ...)`. When the wall clock matters,
 #' build the timestamps in UTC: `as.POSIXct("2024-01-31 23:30", tz = "UTC")`.
+#'
+#' querytest-py types the same instant, an aware Python `datetime`, as a
+#' `TIMESTAMPTZ` instead. DuckDB's R driver returns a `TIMESTAMP` as a
+#' `POSIXct` labelled UTC, the instant you put in, while its Python driver
+#' returns one without a time zone; each package picks the type that
+#' round-trips (see `docs/adr/0004-datetime-mock-types-differ-from-python.md`
+#' in the source repository). A `schemas` entry pins the type in either.
 #'
 #' A date-time with **no time zone** is the trap.
 #' `as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the machine's

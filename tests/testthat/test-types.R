@@ -156,3 +156,16 @@ test_that("NaN and Inf need no schema and round-trip (#30)", {
                     schemas = list(t = c(x = "FLOAT")))
   expect_identical(out$x, x)
 })
+
+test_that("a double column is a DOUBLE, so its arithmetic is floating point", {
+  skip_if_no_querytest()
+  mocks <- list(t = data.frame(price = 0.1, qty = 3L))
+  sql <- render_mocked("SELECT price FROM t", mocks, "duckdb")
+  expect_match(sql, "CAST(0.1 AS DOUBLE)", fixed = TRUE)
+  out <- run_mocked(
+    "SELECT price * qty AS total, typeof(price) AS ty FROM t", mocks, "duckdb"
+  )
+  # As in R, and not the 0.3 a DECIMAL would give.
+  expect_identical(out$total, 0.1 * 3)
+  expect_equal(out$ty, "DOUBLE")
+})
