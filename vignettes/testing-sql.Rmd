@@ -189,7 +189,7 @@ test_that("a wrong expectation shows what the query returned", {
 #> ), per_customer AS (
 #>   SELECT
 #>     customer_id,
-#> ... 13 more lines: see `render_mocked(..., pretty = TRUE)`.
+#> ... 13 more lines: see `to_sql(analyze(...), "duckdb", pretty = TRUE)`.
 #> Error:
 #> ! Test failed with 1 failure and 0 successes.
 ```
