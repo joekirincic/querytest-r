@@ -95,7 +95,21 @@ test_that("parameterized and nested schema types are sent as written (#27)", {
   expect_equal(as.numeric(out$rate), c(1.2345, 0.0001))
   expect_equal(as.numeric(out$converted), c(123.45, 0.01))
   expect_equal(out$ty[[1]], "DECIMAL(18,4)")
-  bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = list(fx = c(rate = "decimal")))
+  # querytest-py after 0.2.0 reports that rounding as a translation gap
+  # (a bare Postgres NUMERIC is unbounded); 0.2.0 does not. Expect the
+  # warning exactly where translation_gaps() lists it.
+  bare_schema <- list(fx = c(rate = "decimal"))
+  gaps <- translation_gaps(analyze(sql, list(fx = fx), "postgres", schemas = bare_schema), "duckdb")
+  if (length(gaps)) {
+    expect_match(gaps, "NUMERIC without a precision", fixed = TRUE)
+    w <- expect_warning(
+      bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = bare_schema),
+      class = "querytest_translation_gap_warning"
+    )
+    expect_equal(w$gaps, gaps)
+  } else {
+    expect_no_warning(bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = bare_schema))
+  }
   expect_equal(bare$ty[[1]], "DECIMAL(18,3)")
 
   out <- run_mocked(
