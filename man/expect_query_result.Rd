@@ -35,8 +35,9 @@ Dialects section for every valid name. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
-\item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name: \code{target_dialect},
-\code{schemas}, \code{strict_translation}, \code{select_cte}, \code{con}.}
+\item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name: \code{schemas},
+\code{strict_translation}, \code{select_cte}, \code{con}. The dialect the query runs in
+follows from \code{con}, as in \code{\link[=run_mocked]{run_mocked()}}.}
 
 \item{strict}{As in \code{\link[=run_mocked]{run_mocked()}}: \code{TRUE} by default (or the
 \code{querytest.strict} option), so a mock or \code{schemas} key that matches

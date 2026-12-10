@@ -136,14 +136,16 @@ three rows, and the query reads from that instead.
 
 This split is the heart of the R package. Python does the rewrite; R does the
 running. Only your mock rows and the SQL string go into Python, and the query
-results never pass through it. `run_mocked()` is `render_mocked()` followed by
-`DBI::dbGetQuery()`, so you can always do that second step yourself, on any
-DBI connection:
+results never pass through it. `run_mocked()` is the same rewrite, rendered for
+the database it runs on, followed by `DBI::dbGetQuery()`, so you can always do
+that second step yourself, on any DBI connection. `render_mocked()` keeps the
+query in its source dialect; to render it for DuckDB, use `to_sql()` on a plan
+from `analyze()`:
 
 
 ``` r
 con <- DBI::dbConnect(duckdb::duckdb())
-rewritten <- render_mocked(sql, list(orders = orders), "postgres", target_dialect = "duckdb")
+rewritten <- to_sql(analyze(sql, list(orders = orders), "postgres"), "duckdb")
 DBI::dbGetQuery(con, rewritten)
 #>     status total
 #> 1     paid    25
@@ -448,8 +450,12 @@ else. Pass it on each call, or set it once for a project with
 `options(querytest.source_dialect = "postgres")`. `?render_mocked` lists the
 valid names, and a misspelled one gets a suggestion.
 
-`target_dialect` is the dialect to render the rewritten query in. It defaults
-to `source_dialect`, except that `run_mocked()` with no `con` uses `"duckdb"`.
+`run_mocked()` renders the rewritten query for the database it runs on, and
+the connection decides which dialect that is: DuckDB with no `con` or a DuckDB
+one, SQLite with a SQLite one, and `source_dialect`, untranslated, with any
+other. A driver such as RPostgres or odbc does not say which dialect its
+database speaks, so querytest does not guess. `render_mocked()` always renders
+in `source_dialect`, and `to_sql()` renders a plan in any dialect you name.
 
 Translation is done by sqlglot, with targeted fixes where its output would
 change a query's meaning. Integer division is the classic case: in Postgres
@@ -475,14 +481,14 @@ of them:
 
 
 ``` r
-gapped <- render_mocked("SELECT a / b AS ratio FROM real_table", list(), "postgres", "duckdb")
-#> Warning in render_mocked("SELECT a / b AS ratio FROM real_table", list(), : 1 translation gap for duckdb: a construct that may not keep its meaning.
+gapped <- to_sql(analyze("SELECT a / b AS ratio FROM real_table", list(), "postgres"), "duckdb")
+#> Warning in to_sql(analyze("SELECT a / b AS ratio FROM real_table", list(), : 1 translation gap for duckdb: a construct that may not keep its meaning.
 #> * integer division not provably faithful: a / b
 #> Set `strict_translation = TRUE` to make this an error.
 ```
 
-`strict_translation = TRUE` makes translation gaps an error, and
-`translation_gaps()` lists them for a plan.
+`strict_translation = TRUE` on `run_mocked()` makes translation gaps an
+error, and `translation_gaps()` lists them for a plan.
 
 ## Testing one CTE at a time
 

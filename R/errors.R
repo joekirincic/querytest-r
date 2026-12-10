@@ -91,7 +91,8 @@ abort_from_python <- function(result, call = NULL) {
 #'   reported at once, and the `missing` field holds them as a data frame of
 #'   `table` and `column`.
 #' * `querytest_ambiguous_type_error`: a value cannot be written in SQL for
-#'   the target: a `NaN` with a SQLite `target_dialect`.
+#'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `con` in
+#'   [run_mocked()], or `to_sql(plan, "sqlite")`).
 #' * `querytest_mock_shape_error`: a mock's columns and its schema disagree,
 #'   or its column names are empty or duplicated.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
@@ -99,8 +100,8 @@ abort_from_python <- function(result, call = NULL) {
 #'   was probably meant for, such as `analytics.orders` for `orders`.
 #' * `querytest_unknown_cte_error`: `select_cte` names no top-level CTE.
 #' * `querytest_unfaithful_translation_error`: with
-#'   `strict_translation = TRUE`, a construct may not keep its meaning in
-#'   `target_dialect`.
+#'   `strict_translation = TRUE`, a construct may not keep its meaning in the
+#'   dialect [run_mocked()] translated the query to for its connection.
 #' * `querytest_parse_error`: `sql` could not be parsed in `source_dialect`.
 #' * `querytest_multiple_statements_error`: `sql` holds more than one
 #'   statement. querytest rewrites one; run setup statements yourself. A
@@ -144,8 +145,6 @@ abort_from_python <- function(result, call = NULL) {
 #'   be cast). Fields: `sql` (the rewritten SQL that failed), `parent` (the
 #'   driver's original condition) and `hint` (a character vector, possibly
 #'   empty).
-#' * `querytest_dialect_mismatch_error`: `run_mocked()` on a DuckDB `con` with
-#'   a non-DuckDB `source_dialect` and no `target_dialect`.
 #' * `querytest_not_installed_error`: the Python side is not available; run
 #'   [install_querytest()].
 #' * `querytest_python_error`: anything else Python raised. This usually

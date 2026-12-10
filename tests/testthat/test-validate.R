@@ -44,7 +44,7 @@ test_that("unknown dialects are classed end to end, not querytest_python_error",
   t <- list(t = data.frame(x = 1L))
   expect_error(render_mocked("SELECT 1", list(), "postgresql"),
                "Did you mean \"postgres\"", class = "querytest_invalid_argument_error")
-  expect_error(render_mocked("SELECT 1", list(), "duckdb", target_dialect = "mssql"),
+  expect_error(to_sql(analyze("SELECT 1", list(), "duckdb"), target_dialect = "mssql"),
                "Did you mean \"tsql\"", class = "querytest_invalid_argument_error")
   expect_error(run_mocked("SELECT 1", list(), "pg"),
                class = "querytest_invalid_argument_error")

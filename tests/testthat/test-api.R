@@ -166,7 +166,7 @@ test_that("every Python-side error arrives as its classed R condition", {
   one <- list(t = data.frame(x = 1L))
   # Dates, NaN and Inf are typed by inference (#23, #30); what is left of
   # AmbiguousTypeError is a NaN that the target cannot store (SQLite).
-  expect_error(render_mocked("SELECT * FROM t", list(t = data.frame(x = NaN)), "duckdb", "sqlite"),
+  expect_error(to_sql(analyze("SELECT * FROM t", list(t = data.frame(x = NaN)), "duckdb"), "sqlite"),
                class = "querytest_ambiguous_type_error")
   expect_error(render_mocked("SELECT * FROM t", list(t = data.frame(x = NA)), "duckdb"),
                class = "querytest_missing_schema_error")
@@ -178,26 +178,19 @@ test_that("every Python-side error arrives as its classed R condition", {
                class = "querytest_unmocked_table_error")
   expect_error(render_mocked("SELECT * FROM t", one, "duckdb", select_cte = "nope"),
                class = "querytest_unknown_cte_error")
-  expect_error(render_mocked("SELECT a / b FROM t", one, "postgres", "duckdb", strict_translation = TRUE),
+  expect_error(run_mocked("SELECT a / b FROM t", one, "postgres", strict_translation = TRUE),
                class = "querytest_unfaithful_translation_error")
   expect_error(render_mocked("SELECT (", list(), "duckdb"), class = "querytest_parse_error")
   expect_error(render_mocked("SELECT * FROM t", one, "duckdb", schemas = list(t = c(x = "INTEGR"))),
                class = "querytest_invalid_schemas_error")
 })
 
-test_that("run_mocked() guards the default connection and the DuckDB dialect", {
+test_that("run_mocked() guards the default connection", {
   skip_if_no_querytest()
   expect_error(
     run_mocked("SELECT * FROM orders JOIN customers USING (id)", list(orders = orders), "duckdb"),
     class = "querytest_passthrough_error"
   )
-  con <- DBI::dbConnect(duckdb::duckdb())
-  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
-  expect_error(
-    run_mocked("SELECT 1", list(), "postgres", con = con),
-    class = "querytest_dialect_mismatch_error"
-  )
-  expect_equal(nrow(run_mocked("SELECT 1 AS x", list(), "postgres", "duckdb", con = con)), 1)
 })
 
 test_that("bad arguments are classed errors", {

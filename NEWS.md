@@ -37,6 +37,11 @@ Development version. User-visible changes since the proof of concept.
 * New options for project-wide defaults: `querytest.source_dialect`,
   `querytest.strict`, `querytest.strict_translation` and `querytest.con`, a
   factory for the default DuckDB connection. See `?querytest_options`.
+* The default DuckDB connection no longer prints duckdb's notice about where
+  it keeps extensions and secrets, and no longer asks, in an interactive
+  session, whether to create `~/.duckdb` (#44). Extensions still go where
+  duckdb itself would put them: an existing `~/.duckdb`, a location set with
+  `options(duckdb.home =)`, or a per-session temporary directory.
 * Translation gaps produce one `querytest_translation_warning` per call,
   listing every gap, by default. sqlglot's own translation warnings are now
   translation gaps too. They no longer print to Python's stderr, and
@@ -48,6 +53,31 @@ Development version. User-visible changes since the proof of concept.
   rows with the rows you expect.
 * `pretty = TRUE` on `render_mocked()`, `to_sql()` and `run_mocked()` lays the
   rewritten SQL out one clause per line, for readable snapshots.
+
+## Dialects
+
+* `run_mocked()` renders the query in the dialect of the database it runs
+  on, worked out from the connection, and no longer takes `target_dialect`.
+  With no `con` or a DuckDB connection, the query is translated to DuckDB;
+  with an RSQLite connection, to SQLite; any other connection gets it in its
+  `source_dialect`, untranslated, because a driver does not say which dialect
+  its database speaks. A DuckDB `con` with a non-DuckDB `source_dialect` now
+  translates, where it was an error, and `querytest_dialect_mismatch_error`
+  is gone.
+* `render_mocked()` no longer takes `target_dialect` or
+  `strict_translation`: it returns the rewritten query in its
+  `source_dialect`, which has no translation gaps. For the query in another
+  dialect, such as the DuckDB SQL that `run_mocked()` runs, use
+  `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
+* `expect_query_result()` no longer passes `target_dialect` on to
+  `run_mocked()`.
+* The arguments of `render_mocked()` and `run_mocked()` after
+  `source_dialect`, and `pretty` in `to_sql()`, must be named, as they are
+  keyword-only in Python querytest. An old call such as
+  `render_mocked(sql, mocks, "postgres", "duckdb")` is a
+  `querytest_invalid_argument_error` that says what to write instead, where
+  it used to put `"duckdb"` into `schemas`. So is `target_dialect = ` by name,
+  or a misspelt argument name, which gets a suggestion.
 
 ## Errors and diagnostics
 
