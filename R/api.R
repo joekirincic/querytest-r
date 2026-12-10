@@ -122,23 +122,10 @@
 #' ICU every query fails, even one that never touches a time zone.
 #'
 #' @section Dialects:
-#' `source_dialect`, and the dialect argument of [to_sql()] and
-#' [translation_gaps()], take the dialect names of the installed sqlglot,
-#' which are checked before anything is rewritten. With
-#' the sqlglot that querytest currently installs they are: `"athena"`,
-#' `"bigquery"`, `"clickhouse"`, `"databricks"`, `"dax"`, `"doris"`,
-#' `"dremio"`, `"drill"`, `"druid"`, `"duckdb"`, `"dune"`, `"exasol"`,
-#' `"fabric"`, `"hive"`, `"materialize"`, `"mysql"`, `"oracle"`,
-#' `"postgres"`, `"presto"`, `"prql"`, `"redshift"`, `"risingwave"`,
-#' `"singlestore"`, `"snowflake"`, `"solr"`, `"spark"`, `"spark2"`,
-#' `"sqlite"`, `"starrocks"`, `"tableau"`, `"teradata"`, `"trino"` and
-#' `"tsql"` (SQL Server). Names are case-sensitive, as in sqlglot: write
-#' `"postgres"`, not `"postgresql"` or `"Postgres"`, and `"tsql"` for SQL
-#' Server. An unknown name signals a `querytest_invalid_argument_error` that
-#' suggests the nearest valid one.
-#'
-#' A dialect may carry sqlglot dialect settings after a comma, such as
-#' `"duckdb, normalization_strategy = case_sensitive"`.
+#' `source_dialect` is a dialect name such as `"postgres"`, `"bigquery"` or
+#' `"snowflake"`, optionally followed by settings: see [dialects] for the
+#' names and settings. An unknown name is a `querytest_invalid_argument_error`
+#' that suggests the nearest names.
 #'
 #' @param sql The query under test, as a character vector. A vector longer
 #'   than one is joined with newlines, so `readLines("query.sql")` works.
@@ -154,9 +141,9 @@
 #'   named, as they are keyword-only in Python querytest, so a call that
 #'   passes them by position fails with a `querytest_invalid_argument_error`
 #'   instead of shifting a value into the wrong argument.
-#' @param source_dialect The sqlglot dialect `sql` is written in, such as
-#'   `"duckdb"`, `"postgres"`, `"snowflake"` or `"bigquery"`. See the
-#'   Dialects section for every valid name. Defaults to the
+#' @param source_dialect The dialect `sql` is written in: a dialect name such
+#'   as `"postgres"`, `"bigquery"` or `"snowflake"`, optionally followed by
+#'   settings. [dialects] lists the names and settings. Defaults to the
 #'   `querytest.source_dialect` option; with neither, it is an error (see
 #'   [querytest_options]).
 #' @param schemas Column types that override the ones querytest infers (see
@@ -172,8 +159,8 @@
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
 #'   mock key matched no table in the query, and a
 #'   `querytest_unused_schema_error` when a `schemas` key matched no mock
-#'   (both usually typos). **`TRUE` by default in R**, unlike Python
-#'   querytest; the `querytest.strict` option changes the default. Pass
+#'   (both usually typos). **`TRUE` by default**, as in Python querytest;
+#'   the `querytest.strict` option changes the default. Pass
 #'   `FALSE` when one shared fixture list is meant to cover several queries.
 #' @param select_cte The name of a top-level CTE whose rows to return instead
 #'   of the query's final `SELECT`.
@@ -428,9 +415,8 @@ analyze <- function(sql,
 #' warns.)
 #'
 #' @param plan A `querytest_plan` from [analyze()].
-#' @param target_dialect The dialect to render the rewritten query in. `NULL`
-#'   means the plan's `source_dialect`. See the Dialects section of
-#'   [render_mocked()] for the valid names.
+#' @param target_dialect The dialect to render in, named as for
+#'   `source_dialect`. `NULL`, the default, means the plan's `source_dialect`.
 #' @param ... Must be empty. `pretty` must be named, as it is keyword-only in
 #'   Python's `RewritePlan.to_sql()`.
 #' @inheritParams render_mocked
@@ -461,17 +447,19 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
 #' and what a `querytest_translation_gap_warning` from [run_mocked()] names
 #' otherwise.
 #'
-#' They are querytest's own gaps (an integer division whose operands cannot
-#' be proven integer) and every warning sqlglot gives while translating, such
-#' as "RANDOM with seed is not supported in DuckDB" for Snowflake's
-#' `RANDOM(42)`, on mocked columns as on passthrough ones. A gap can depend on
+#' A gap is a construct that may not keep its meaning in `target_dialect`,
+#' such as an integer division whose operands cannot be proven integer, or
+#' Snowflake's `RANDOM(42)` ("RANDOM with seed is not supported in DuckDB"),
+#' on mocked columns as on passthrough ones. Their texts are querytest's and
+#' those of sqlglot, the library it translates with. A gap can depend on
 #' a mocked column's type: Snowflake's `EXTRACT(NANOSECOND FROM tm)` is one
 #' for DuckDB when `schemas` types `tm` as `TIME`. Rendering in the source
 #' dialect itself has none.
 #'
 #' @param plan A `querytest_plan` from [analyze()].
-#' @param target_dialect The dialect the translation would be to. `NULL`
-#'   means the plan's `source_dialect`, which has no gaps.
+#' @param target_dialect The dialect to translate to, named as for
+#'   `source_dialect`. `NULL`, the default, means the plan's `source_dialect`,
+#'   for which there are no gaps.
 #' @return A sorted character vector, empty when there are no gaps.
 #' @family plan
 #' @export

@@ -111,10 +111,10 @@ signal_python_warnings <- function(reported, call = NULL) {
 #' * `querytest_translation_gap_warning`: [run_mocked()] translated the
 #'   query to the dialect of the database it runs on, and the translation
 #'   left one or more *translation gaps*, constructs that may not keep their
-#'   meaning. These are querytest's own (an integer division whose operands
-#'   cannot be proven integer) and the warnings of sqlglot, which does the
-#'   translating (for example a seeded `RANDOM(42)` from Snowflake to DuckDB,
-#'   which DuckDB cannot seed). One warning is signalled per call, naming
+#'   meaning, such as an integer division whose operands cannot be proven
+#'   integer, or a seeded `RANDOM(42)` from Snowflake, which DuckDB cannot
+#'   seed. (Their texts are querytest's and those of sqlglot, the library it
+#'   translates with.) One warning is signalled per call, naming
 #'   every gap; its `gaps` field holds them as a character vector and
 #'   `dialect` the dialect the query was translated to. They are the same
 #'   gaps [translation_gaps()] returns, and with `strict_translation = TRUE`

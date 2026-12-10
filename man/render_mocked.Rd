@@ -28,9 +28,9 @@ qualified name (\code{"analytics.orders"}), and a quoted identifier needs its
 quotes in the name (\code{'"Orders"'} for \verb{FROM "Orders"}). A name that
 matches nothing suggests the one that would have.}
 
-\item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
-\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name. Defaults to the
+\item{source_dialect}{The dialect \code{sql} is written in: a dialect name such
+as \code{"postgres"}, \code{"bigquery"} or \code{"snowflake"}, optionally followed by
+settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
@@ -53,8 +53,8 @@ precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a
 \code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
-(both usually typos). \strong{\code{TRUE} by default in R}, unlike Python
-querytest; the \code{querytest.strict} option changes the default. Pass
+(both usually typos). \strong{\code{TRUE} by default}, as in Python querytest;
+the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
@@ -196,23 +196,10 @@ ICU every query fails, even one that never touches a time zone.
 
 \section{Dialects}{
 
-\code{source_dialect}, and the dialect argument of \code{\link[=to_sql]{to_sql()}} and
-\code{\link[=translation_gaps]{translation_gaps()}}, take the dialect names of the installed sqlglot,
-which are checked before anything is rewritten. With
-the sqlglot that querytest currently installs they are: \code{"athena"},
-\code{"bigquery"}, \code{"clickhouse"}, \code{"databricks"}, \code{"dax"}, \code{"doris"},
-\code{"dremio"}, \code{"drill"}, \code{"druid"}, \code{"duckdb"}, \code{"dune"}, \code{"exasol"},
-\code{"fabric"}, \code{"hive"}, \code{"materialize"}, \code{"mysql"}, \code{"oracle"},
-\code{"postgres"}, \code{"presto"}, \code{"prql"}, \code{"redshift"}, \code{"risingwave"},
-\code{"singlestore"}, \code{"snowflake"}, \code{"solr"}, \code{"spark"}, \code{"spark2"},
-\code{"sqlite"}, \code{"starrocks"}, \code{"tableau"}, \code{"teradata"}, \code{"trino"} and
-\code{"tsql"} (SQL Server). Names are case-sensitive, as in sqlglot: write
-\code{"postgres"}, not \code{"postgresql"} or \code{"Postgres"}, and \code{"tsql"} for SQL
-Server. An unknown name signals a \code{querytest_invalid_argument_error} that
-suggests the nearest valid one.
-
-A dialect may carry sqlglot dialect settings after a comma, such as
-\code{"duckdb, normalization_strategy = case_sensitive"}.
+\code{source_dialect} is a dialect name such as \code{"postgres"}, \code{"bigquery"} or
+\code{"snowflake"}, optionally followed by settings: see \link{dialects} for the
+names and settings. An unknown name is a \code{querytest_invalid_argument_error}
+that suggests the nearest names.
 }
 
 \section{Errors}{
@@ -234,6 +221,7 @@ cat(render_mocked(
 \seealso{
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link{dialects}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

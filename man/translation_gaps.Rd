@@ -9,8 +9,9 @@ translation_gaps(plan, target_dialect = NULL)
 \arguments{
 \item{plan}{A \code{querytest_plan} from \code{\link[=analyze]{analyze()}}.}
 
-\item{target_dialect}{The dialect the translation would be to. \code{NULL}
-means the plan's \code{source_dialect}, which has no gaps.}
+\item{target_dialect}{The dialect to translate to, named as for
+\code{source_dialect}. \code{NULL}, the default, means the plan's \code{source_dialect},
+for which there are no gaps.}
 }
 \value{
 A sorted character vector, empty when there are no gaps.
@@ -23,10 +24,11 @@ and what a \code{querytest_translation_gap_warning} from \code{\link[=run_mocked
 otherwise.
 }
 \details{
-They are querytest's own gaps (an integer division whose operands cannot
-be proven integer) and every warning sqlglot gives while translating, such
-as "RANDOM with seed is not supported in DuckDB" for Snowflake's
-\code{RANDOM(42)}, on mocked columns as on passthrough ones. A gap can depend on
+A gap is a construct that may not keep its meaning in \code{target_dialect},
+such as an integer division whose operands cannot be proven integer, or
+Snowflake's \code{RANDOM(42)} ("RANDOM with seed is not supported in DuckDB"),
+on mocked columns as on passthrough ones. Their texts are querytest's and
+those of sqlglot, the library it translates with. A gap can depend on
 a mocked column's type: Snowflake's \verb{EXTRACT(NANOSECOND FROM tm)} is one
 for DuckDB when \code{schemas} types \code{tm} as \code{TIME}. Rendering in the source
 dialect itself has none.

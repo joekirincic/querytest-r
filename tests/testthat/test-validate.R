@@ -3,8 +3,10 @@
 
 dialects <- c("bigquery", "duckdb", "mysql", "postgres", "snowflake", "tsql")
 
-test_that("a known dialect passes, with or without sqlglot settings", {
+test_that("a known dialect passes, with or without settings", {
   expect_silent(check_dialect("postgres", "source_dialect", dialects))
+  # Settings are checked by the dialect's parser, through the bridge.
+  local_mocked_bindings(dialect_settings_error = function(x, call = NULL) NULL)
   expect_silent(check_dialect(
     "duckdb, normalization_strategy = case_sensitive", "source_dialect", dialects
   ))
@@ -15,8 +17,15 @@ test_that("an unknown dialect is an invalid-argument error with a suggestion", {
     check_dialect("postgresql", "source_dialect", dialects),
     class = "querytest_invalid_argument_error"
   )
-  expect_match(conditionMessage(err), "`source_dialect`")
-  expect_match(conditionMessage(err), "Did you mean \"postgres\"\\?")
+  # querytest-py's wording, with the R list in place of its web page.
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`source_dialect` is \"postgresql\", which is not a dialect name querytest ",
+      "knows. Did you mean \"postgres\"? The accepted names are listed in ",
+      "`?querytest::dialects`."
+    )
+  )
   expect_equal(err$argument, "source_dialect")
   expect_equal(err$dialect, "postgresql")
 })
@@ -36,7 +45,41 @@ test_that("common aliases suggest the sqlglot name", {
 test_that("a far-off dialect gets no misleading suggestion, but points to the list", {
   msg <- conditionMessage(tryCatch(check_dialect("xyzzy", "d", dialects), error = identity))
   expect_no_match(msg, "Did you mean")
-  expect_match(msg, "render_mocked")
+  expect_match(msg, "?querytest::dialects", fixed = TRUE)
+})
+
+test_that("an unknown setting passes on the parser's words", {
+  local_mocked_bindings(
+    dialect_settings_error = function(x, call = NULL) "Unknown setting 'bogus'."
+  )
+  err <- expect_error(
+    check_dialect("duckdb, bogus = 1", "source_dialect", dialects),
+    class = "querytest_invalid_argument_error"
+  )
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`source_dialect` is \"duckdb, bogus = 1\": Unknown setting 'bogus'. ",
+      "The settings a dialect name takes are listed in `?querytest::dialects`."
+    )
+  )
+  expect_equal(err$argument, "source_dialect")
+  expect_equal(err$dialect, "duckdb, bogus = 1")
+})
+
+test_that("an unknown setting is classed end to end", {
+  skip_if_no_querytest()
+  err <- expect_error(
+    render_mocked("SELECT 1 AS x", list(), "duckdb, bogus = 1"),
+    class = "querytest_invalid_argument_error"
+  )
+  expect_match(conditionMessage(err), "Unknown setting 'bogus'", fixed = TRUE)
+  expect_error(
+    to_sql(analyze("SELECT 1 AS x", list(), "duckdb"), "postgres, normalization_strategy = nope"),
+    "`target_dialect` is",
+    class = "querytest_invalid_argument_error"
+  )
+  expect_type(render_mocked("SELECT 1 AS x", list(), "postgres, version = 14"), "character")
 })
 
 test_that("unknown dialects are classed end to end, not querytest_python_error", {

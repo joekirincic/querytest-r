@@ -23,8 +23,10 @@ querytest brings the Python package
 [reticulate](https://rstudio.github.io/reticulate/). Python does the rewrite;
 the query always runs in R.
 
-> **Status: proof of concept.** The API mirrors Python querytest and works,
-> but expect it to change.
+> **Status: experimental.** The API mirrors Python querytest and is tested on
+> every change, but may still change before version 1.0. Changes that affect
+> your code are listed in NEWS, and an argument that was renamed or removed
+> fails with an error that says what to write instead.
 
 ## Install
 
