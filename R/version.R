@@ -1,14 +1,15 @@
 # Version sync with querytest-py (querytest-r#12).
 #
-# The pinned version `querytest_py_version` (in R/python.R) is the one place
-# to change: it is what install_querytest() installs from PyPI, and the
-# supported range is derived from it, from it up to (not including) the next
-# minor. querytest-py is 0.x, where a minor release may break the API.
+# `querytest_py_version` (in R/python.R) is the one place to change: it is the
+# oldest version the package asks reticulate for, and the range it was tested
+# with is derived from it, from it up to (not including) the next minor.
+# querytest-py is 0.x, where a minor release may break the API.
 #
 # The check runs once per session, when the bridge first loads, and reads the
 # installed version from package metadata before the bridge module is
 # imported, so an incompatible install gets this message rather than an
-# AttributeError from inside the bridge.
+# AttributeError from inside the bridge. An older version can only come from a
+# Python the user manages: reticulate's own meets the requirement.
 
 querytest_py_supported <- function(version = querytest_py_version) {
   pinned <- numeric_version(sub("^v", "", version))
@@ -38,7 +39,8 @@ check_querytest_version <- function(found, supported = querytest_py_supported(),
       paste0(
         "The installed querytest Python package is version ", found,
         ", but this version of the R package needs ", range, ". ",
-        "Run `querytest::install_querytest(force = TRUE)`, then restart R."
+        "Run `reticulate::py_install(\"", querytest_requirement(),
+        "\")`, then restart R."
       ),
       call = call,
       found = found,
@@ -51,8 +53,9 @@ check_querytest_version <- function(found, supported = querytest_py_supported(),
       paste0(
         "The installed querytest Python package is version ", found,
         ", newer than this version of the R package was tested with (",
-        range, "). It probably works. To install the tested version, run ",
-        "`querytest::install_querytest(force = TRUE)` and restart R."
+        range, "). It probably works. To use a tested version, restart R and ",
+        "first run `reticulate::py_require(\"querytest<", supported[["below"]],
+        "\")`."
       ),
       call = call,
       found = found,

@@ -29,9 +29,6 @@ call and the connection is disconnected afterwards, so every call stays
 hermetic. Everything else about \code{con = NULL} is unchanged:
 \code{target_dialect} still defaults to \code{"duckdb"}, and every table the query
 reads must still be mocked. To query real tables, pass \code{con} instead.
-\item \code{querytest.envname}: the name of the virtual environment
-\code{\link[=install_querytest]{install_querytest()}} creates and later sessions use. \code{"r-querytest"} by
-default.
 }
 }
 \section{Differences from Python querytest}{

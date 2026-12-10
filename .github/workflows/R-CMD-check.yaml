@@ -1,13 +1,12 @@
 # R CMD check, with and without querytest's Python side (querytest-r#19).
 #
-# * `check` runs R CMD check --as-cran with no Python, as CRAN would. Every
-#   bridge test skips; the pure-R layer runs. It always runs.
-# * `check-python` installs the Python package with `install_querytest()` and
-#   runs the same check with QUERYTEST_REQUIRE_PYTHON=true, so a skipped
-#   bridge test fails the job instead of passing silently. It runs only when
-#   the version of querytest that R/python.R pins is on PyPI. When it is not
-#   (the pin was bumped ahead of the Python release), the job is skipped with
-#   a notice, not failed.
+# * `check` runs R CMD check --as-cran with NOT_CRAN=false, as CRAN would. The
+#   package then leaves Python alone: every bridge test skips and the pure-R
+#   layer runs.
+# * `check-python` runs the same check with NOT_CRAN=true. reticulate builds
+#   the Python environment itself, from what the package declares with
+#   py_require(). QUERYTEST_REQUIRE_PYTHON=true makes a skipped bridge test
+#   fail the job instead of passing silently.
 #
 # Two widths, to keep Actions minutes down (macOS bills at 10x, Windows 2x):
 #
@@ -42,10 +41,9 @@ permissions:
 
 jobs:
   setup:
-    name: Choose the matrix; is the pinned querytest on PyPI?
+    name: Choose the matrix
     runs-on: ubuntu-latest
     outputs:
-      python: ${{ steps.gate.outputs.available }}
       plain: ${{ steps.matrix.outputs.plain }}
       with-python: ${{ steps.matrix.outputs.with-python }}
     steps:
@@ -61,23 +59,6 @@ jobs:
             echo 'with-python=[{"os":"ubuntu-latest","r":"release"}]' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v5
-
-      - id: gate
-        run: |
-          version=$(sed -n 's/^querytest_py_version <- "\(.*\)"$/\1/p' R/python.R)
-          if [ -z "$version" ]; then
-            echo "::error::Could not read querytest_py_version from R/python.R."
-            exit 1
-          fi
-          if curl -fsSL --retry 3 -o /dev/null "https://pypi.org/pypi/querytest/${version}/json"; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "querytest ${version} is on PyPI: the Python-backed check will run."
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Python-backed check skipped::querytest ${version} is not on PyPI, so the bridge tests cannot run in CI. See the header of .github/workflows/R-CMD-check.yaml."
-          fi
-
   check:
     name: no Python, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
     needs: setup
@@ -89,6 +70,8 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # setup-r would set it to true.
+      NOT_CRAN: "false"
     steps:
       - uses: actions/checkout@v5
 
@@ -113,7 +96,6 @@ jobs:
   check-python:
     name: with Python, ${{ matrix.config.os }} (R ${{ matrix.config.r }})
     needs: setup
-    if: needs.setup.outputs.python == 'true'
     runs-on: ${{ matrix.config.os }}
     strategy:
       fail-fast: false
@@ -122,6 +104,7 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      NOT_CRAN: "true"
       # Fail, don't skip, if the bridge tests cannot find Python.
       QUERYTEST_REQUIRE_PYTHON: "true"
     steps:
@@ -139,14 +122,14 @@ jobs:
           extra-packages: any::rcmdcheck, local::.
           needs: check
 
-      # install_querytest() asks uv for Python when it finds no usable one.
-      - uses: astral-sh/setup-uv@v7
-
-      - name: Install querytest's Python side
+      # Optional: the check would do this itself. Here its output is easier to
+      # find, and the check reuses the result from uv's cache.
+      - name: Build the Python environment
         shell: Rscript {0}
         run: |
-          querytest::install_querytest()
-          stopifnot(querytest::querytest_available())
+          library(querytest)
+          stopifnot(querytest_available())
+          reticulate::py_config()
 
       - uses: r-lib/actions/check-r-package@v2
         with:

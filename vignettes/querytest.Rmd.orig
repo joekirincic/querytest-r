@@ -29,38 +29,35 @@ resolve against whatever database runs the query).
 
 ## Setup
 
-The rewrite is done by the Python package querytest, through reticulate.
-Set up the Python side once per machine:
-
-```{r, eval = FALSE}
-querytest::install_querytest()
-```
-
-This creates a Python virtual environment called `r-querytest` and installs
-querytest into it from PyPI.
-querytest needs Python 3.12 or later; if no usable one is found and
-[uv](https://docs.astral.sh/uv/) is installed, it downloads one, which takes a
-few seconds. Restart R afterwards.
+The rewrite is done by the Python package querytest, through reticulate. You
+don't have to install it: the first querytest call that needs Python has
+reticulate download it, and Python itself if necessary. That takes a few
+seconds and an internet connection, once.
 
 `querytest_available()` reports whether the Python side is ready. It never
-installs anything and never fails, so it is safe to use anywhere:
+fails, so it is safe to use anywhere:
 
 ```{r}
 library(querytest)
 querytest_available()
 ```
 
-If it is `FALSE`, every querytest function stops with the same advice:
+If you have chosen a Python yourself, for example by activating a virtual
+environment, reticulate uses that one and installs nothing in it. Without
+querytest in it, querytest functions stop and tell you your options:
 
 ```
 Error in `run_mocked()`:
-! The querytest Python package is not available. Run
-  `querytest::install_querytest()` once, then restart R.
+! The querytest Python package could not be loaded from the Python that
+  reticulate is using: ModuleNotFoundError: No module named 'querytest'
+* Python: /project/.venv/bin/python (chosen by VIRTUAL_ENV)
+* To let reticulate set up Python instead, restart R and first run
+  `Sys.setenv(RETICULATE_PYTHON = "managed")`.
+* To keep this Python, which must be 3.12 or later, run
+  `reticulate::py_install("querytest>=0.2.0")`.
 ```
 
-The first call in a session also checks the Python package's version. If it
-is older than this version of the R package supports, the error tells you to
-run `install_querytest(force = TRUE)`.
+See `?querytest_available` for more.
 
 ## Your first mocked query
 

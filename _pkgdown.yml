@@ -34,7 +34,6 @@ reference:
   desc: Project-wide defaults, and querytest's Python side.
   contents:
   - querytest_options
-  - install_querytest
   - querytest_available
 
 articles:

@@ -11,20 +11,49 @@ A single logical.
 }
 \description{
 Returns \code{TRUE} if the querytest Python package can be used in this session,
-\code{FALSE} otherwise. It never installs anything and never errors, so it is
-safe in \verb{@examplesIf}, \code{testthat::skip_if_not()}, and your own tests.
+\code{FALSE} otherwise. It never errors, so it is safe in \verb{@examplesIf},
+\code{testthat::skip_if_not()}, and your own tests.
 }
 \details{
-Python is looked for, in order: an already-initialized Python; the
-\code{RETICULATE_PYTHON} environment variable; the virtual environment
-\code{\link[=install_querytest]{install_querytest()}} creates. If none applies it returns \code{FALSE} without
-starting Python.
+Finding out starts Python, so the first call can take as long as the first
+call to any other querytest function. The exception is \verb{R CMD check} as CRAN
+runs it (without the environment variable \code{NOT_CRAN=true}): unless Python is
+already running the answer there is \code{FALSE}, so that checking a package that
+uses querytest downloads nothing.
 }
+\section{Where Python comes from}{
+
+There is nothing to install. Loading querytest tells reticulate which Python
+packages it needs, with \code{\link[reticulate:py_require]{reticulate::py_require()}}, and the first call that
+needs Python makes reticulate build an environment that has them. The first
+time, it downloads them, and Python 3.12 or later and
+\href{https://docs.astral.sh/uv/}{uv} if you don't have them. After that they are
+cached.
+
+reticulate does this only if you have not chosen a Python yourself. A Python
+set with \code{RETICULATE_PYTHON} or \code{\link[reticulate:use_virtualenv]{reticulate::use_virtualenv()}}, an activated
+virtual environment, a \code{.venv} in the working directory, and an environment
+named \code{r-querytest} or \code{r-reticulate} all come first: see reticulate's
+\href{https://rstudio.github.io/reticulate/articles/versions.html#order-of-discovery}{order of discovery}.
+If querytest is not in the one found, you can either:
+\itemize{
+\item ignore it and let reticulate build an environment: run
+\code{Sys.setenv(RETICULATE_PYTHON = "managed")} at the start of the R session,
+or put \code{RETICULATE_PYTHON=managed} in your \code{.Renviron}; or
+\item install querytest in it: \code{reticulate::py_install("querytest")}.
+}
+}
+
+\section{Versions}{
+
+Each version of the R package needs a minimum version of the Python package
+and is tested with it and later versions up to the next minor release: for
+0.2.0, versions 0.2.0 up to (not including) 0.3.0. The first call that needs
+Python checks the version in use. An older one is a
+\code{querytest_python_version_error}; a newer one, a
+\code{querytest_python_version_warning}.
+}
+
 \examples{
 querytest_available()
 }
-\seealso{
-Other installation:
-\code{\link[=install_querytest]{install_querytest()}}
-}
-\concept{installation}

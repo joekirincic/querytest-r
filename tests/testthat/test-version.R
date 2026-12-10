@@ -1,5 +1,5 @@
-# Version sync with querytest-py (querytest-r#12), and what
-# install_querytest() installs and from which Python.
+# Version sync with querytest-py (querytest-r#12), and how the package asks
+# reticulate for Python.
 
 test_that("the supported range runs from the pin to the next minor", {
   expect_equal(querytest_py_supported("0.1.0"), c(min = "0.1.0", below = "0.2.0"))
@@ -18,7 +18,7 @@ test_that("a version inside the range passes silently", {
 test_that("an older version is a classed error naming the fix", {
   err <- expect_error(
     check_querytest_version("0.0.9", c(min = "0.1.0", below = "0.2.0")),
-    "install_querytest(force = TRUE)",
+    "reticulate::py_install(\"querytest>=0.2.0\")",
     fixed = TRUE,
     class = "querytest_python_version_error"
   )
@@ -33,19 +33,18 @@ test_that("a newer version warns", {
     class = "querytest_python_version_warning"
   )
   expect_s3_class(w, "querytest_warning")
+  expect_match(conditionMessage(w), "py_require(\"querytest<0.2.0\")", fixed = TRUE)
   expect_warning(
     check_querytest_version("1.0.0", c(min = "0.1.0", below = "0.2.0")),
     class = "querytest_python_version_warning"
   )
 })
 
-test_that("the installed querytest-py is the pinned version", {
-  # Catches a pin that was bumped without the environment, or the reverse.
-  # In CI the environment is built from the pin by install_querytest().
+test_that("the installed querytest-py is in the tested range", {
+  # reticulate installs the newest querytest-py, so in CI this is what notices
+  # a release that the R package has not caught up with.
   skip_if_no_querytest()
-  found <- installed_querytest_version()
-  expect_silent(check_querytest_version(found))
-  expect_equal(as.character(release_version(found)), querytest_py_version)
+  expect_silent(check_querytest_version(installed_querytest_version()))
 })
 
 test_that("the type names the docs use resolve against the live sqlglot", {
@@ -67,124 +66,134 @@ test_that("the type names the docs use resolve against the live sqlglot", {
                     "BOOLEAN", "DATE", "TIMESTAMP", "TIMESTAMPTZ") %in% sqlglot_type_names()))
 })
 
-test_that("install_querytest() installs one version from PyPI", {
-  expect_equal(querytest_requirement("0.2.0"), "querytest==0.2.0")
-  expect_equal(querytest_requirement("0.3.0rc1"), "querytest==0.3.0rc1")
-  expect_equal(
-    querytest_requirement(querytest_py_version),
-    paste0("querytest==", querytest_py_version)
-  )
+test_that("loading the package declares what it needs from Python", {
+  declared <- reticulate::py_require()
+  expect_true("querytest>=0.2.0" %in% declared$packages)
+  from_querytest <- Filter(function(x) x$requested_from == "querytest", declared$history)
+  expect_equal(from_querytest[[1L]]$python_version, ">=3.12")
 })
 
-test_that("a `version` that is not a version number is rejected before anything is touched", {
-  bad <- list(
-    "main", "v0.2.0", ">=0.2", "", NA_character_, c("0.2.0", "0.2.1"), 0.2,
-    "git+https://github.com/joekirincic/querytest-py"
-  )
-  for (version in bad) {
-    err <- expect_error(
-      install_querytest(envname = "querytest-test-no-such-env", version = version),
-      "`version` must be a single version number",
-      fixed = TRUE,
-      class = "querytest_invalid_argument_error"
-    )
-    expect_equal(err$argument, "version")
-  }
-  expect_false(reticulate::virtualenv_exists("querytest-test-no-such-env"))
+test_that("a check as CRAN runs it does not start Python", {
+  withr::local_envvar("_R_CHECK_PACKAGE_NAME_" = "somepackage", NOT_CRAN = NA)
+  local_mocked_bindings(py_available = function(...) FALSE, .package = "reticulate")
+  local_mocked_bindings(querytest_module = function() started <<- TRUE)
+  started <- FALSE
+  expect_false(querytest_available())
+  expect_false(started)
 })
 
-# No machine has a Python this new, so reticulate finds none and the uv
-# fallback is what gets exercised.
-no_such_python <- ">=3.99"
-
-test_that("without uv, a missing Python is an error that suggests uv", {
-  local_mocked_bindings(find_uv = function() "")
-  expect_error(
-    find_starter_python(no_such_python),
-    "install uv",
-    class = "querytest_not_installed_error"
-  )
-})
-
-test_that("a Python uv already has is used without installing another", {
+test_that("errors reticulate recovers from are shown only if no Python works", {
+  # What reticulate does with a broken environment it finds on the way.
   local_mocked_bindings(
-    find_uv = function() "uv",
-    uv_find_python = function(uv, python_version) "/uv/python3.99",
-    uv_install_python = function(uv, version) stop("should not install")
-  )
-  expect_equal(find_starter_python(no_such_python), "/uv/python3.99")
-})
-
-test_that("a Python uv installs is found by asking uv, not reticulate", {
-  # reticulate before 1.44.0 cannot see uv's Pythons (querytest-r review).
-  installed <- character()
-  local_mocked_bindings(
-    find_uv = function() "uv",
-    uv_find_python = function(uv, python_version) {
-      if (length(installed)) "/uv/python3.99" else NULL
-    },
-    uv_install_python = function(uv, version) {
-      installed <<- version
-      TRUE
+    querytest_module = function() {
+      try(stop("broken r-reticulate"))
+      if (fail) stop("no Python") else "querytest"
     }
   )
-  expect_message(
-    starter <- find_starter_python(no_such_python),
-    "installing 3.99 with uv"
+  fail <- FALSE
+  shown <- capture.output(module <- import_querytest(), type = "message")
+  expect_equal(module, "querytest")
+  expect_equal(shown, character())
+
+  fail <- TRUE
+  shown <- capture.output(
+    expect_error(import_querytest(), "no Python"),
+    type = "message"
   )
-  expect_equal(starter, "/uv/python3.99")
-  expect_equal(installed, "3.99")
+  expect_match(shown, "broken r-reticulate", all = FALSE)
+  expect_null(getOption("try.outFile"))
 })
 
-test_that("when uv cannot install Python, the error does not suggest installing uv", {
-  local_mocked_bindings(
-    find_uv = function() "uv",
-    uv_find_python = function(uv, python_version) NULL,
-    uv_install_python = function(uv, version) FALSE
-  )
-  err <- expect_error(
-    suppressMessages(find_starter_python(no_such_python)),
-    "uv could not install one",
-    class = "querytest_not_installed_error"
-  )
-  expect_no_match(conditionMessage(err), "install uv", fixed = TRUE)
+test_that("only R CMD check without NOT_CRAN counts as CRAN", {
+  as_cran <- function(check, not_cran) {
+    withr::local_envvar("_R_CHECK_PACKAGE_NAME_" = check, NOT_CRAN = not_cran)
+    checking_as_cran()
+  }
+  expect_true(as_cran("somepackage", NA))
+  expect_true(as_cran("somepackage", "false"))
+  expect_false(as_cran("somepackage", "true"))
+  expect_false(as_cran(NA, NA))
 })
 
-test_that("a Python that cannot create a virtual environment is passed over", {
-  # Ubuntu 24.04's own Python is 3.12, but has no pip, venv or libpython.
+test_that("a Python without querytest is an error that says which and what to do", {
+  missing <- "ModuleNotFoundError: No module named 'querytest'\nRun `reticulate::py_last_error()`"
+  msg <- python_unavailable_message(
+    missing,
+    list(python = "/proj/.venv/bin/python", forced = "VIRTUAL_ENV")
+  )
+  expect_match(msg, "No module named 'querytest'", fixed = TRUE)
+  expect_no_match(msg, "py_last_error", fixed = TRUE)
+  expect_match(msg, "/proj/.venv/bin/python (chosen by VIRTUAL_ENV)", fixed = TRUE)
+  expect_match(msg, "Sys.setenv(RETICULATE_PYTHON = \"managed\")", fixed = TRUE)
+  expect_match(msg, "reticulate::py_install(\"querytest>=0.2.0\")", fixed = TRUE)
+
+  # An environment named r-reticulate is used without being "forced".
+  msg <- python_unavailable_message(missing, list(python = "/r-reticulate/bin/python"))
+  expect_no_match(msg, "chosen by", fixed = TRUE)
+})
+
+test_that("a Python reticulate manages gets different advice", {
+  # Another package started it before querytest was loaded.
+  msg <- python_unavailable_message("nope", list(python = "/uv/python", ephemeral = TRUE))
+  expect_match(msg, "Restart R and run `library(querytest)`", fixed = TRUE)
+  expect_no_match(msg, "managed", fixed = TRUE)
+  # It never started, for example with no internet connection.
+  expect_match(python_unavailable_message("nope"), "could not start Python .* nope")
+})
+
+test_that("an import that fails is a querytest_not_installed_error", {
+  local_mocked_bindings(py_available = function(...) FALSE, .package = "reticulate")
+  local_mocked_bindings(querytest_module = function() stop("no Python here"))
+  old <- the$bridge
+  withr::defer(the$bridge <- old)
+  the$bridge <- NULL
+  err <- expect_error(bridge(), "no Python here", class = "querytest_not_installed_error")
+  expect_s3_class(err, "querytest_error")
+  expect_equal(conditionMessage(err$parent), "no Python here")
+})
+
+test_that("loading sets up a delayed import that passes on reticulate's error", {
+  old <- the$querytest
+  withr::defer(the$querytest <- old)
   local_mocked_bindings(
-    virtualenv_starter = function(version, all) {
-      data.frame(path = c("/usr/bin/python3.99", "/opt/python3.99"))
+    py_require = function(...) NULL,
+    import = function(module, delay_load = FALSE, ...) {
+      list(module = module, delay_load = delay_load)
     },
     .package = "reticulate"
   )
-  local_mocked_bindings(can_create_virtualenv = function(python) python == "/opt/python3.99")
-  expect_equal(find_starter_python(no_such_python), "/opt/python3.99")
+  .onLoad("lib", "querytest")
+  expect_equal(the$querytest$module, "querytest")
+  expect_error(the$querytest$delay_load$on_error(simpleError("why")), "why")
+})
 
-  # With none usable, uv is the next resort, and then an error naming them.
+test_that("loading with Python running but no querytest warns and does not fail", {
+  old <- the$querytest
+  withr::defer(the$querytest <- old)
+  the$querytest <- NULL
   local_mocked_bindings(
-    can_create_virtualenv = function(python) FALSE,
-    find_uv = function() "uv",
-    uv_find_python = function(uv, python_version) "/uv/python3.99"
+    py_require = function(...) NULL,
+    import = function(module, ...) stop("No module named 'querytest'"),
+    py_available = function(...) TRUE,
+    py_config = function() list(python = "/uv/python", ephemeral = TRUE),
+    .package = "reticulate"
   )
-  expect_equal(find_starter_python(no_such_python), "/uv/python3.99")
-
-  local_mocked_bindings(find_uv = function() "")
-  expect_error(
-    find_starter_python(no_such_python),
-    "/usr/bin/python3.99",
+  expect_warning(
+    .onLoad("lib", "querytest"),
+    "Restart R and run `library(querytest)`",
     fixed = TRUE,
-    class = "querytest_not_installed_error"
+    class = "querytest_not_installed_warning"
   )
+  expect_null(the$querytest)
 })
 
-test_that("can_create_virtualenv() is FALSE, quietly, for a Python that cannot", {
-  expect_silent(ok <- can_create_virtualenv(tempfile("no-such-python")))
-  expect_false(ok)
-})
-
-test_that("uv_find_python() returns NULL when uv has no such Python", {
-  uv <- find_uv()
-  skip_if_not(nzchar(uv), "uv is not installed")
-  expect_null(uv_find_python(uv, no_such_python))
+test_that("a module that could not be imported at load is tried again", {
+  old <- the$querytest
+  withr::defer(the$querytest <- old)
+  the$querytest <- NULL
+  local_mocked_bindings(
+    import = function(module, ...) stop("still missing"),
+    .package = "reticulate"
+  )
+  expect_error(querytest_module(), "still missing")
 })

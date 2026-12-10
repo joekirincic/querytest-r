@@ -28,9 +28,6 @@
 #'   hermetic. Everything else about `con = NULL` is unchanged:
 #'   `target_dialect` still defaults to `"duckdb"`, and every table the query
 #'   reads must still be mocked. To query real tables, pass `con` instead.
-#' * `querytest.envname`: the name of the virtual environment
-#'   [install_querytest()] creates and later sessions use. `"r-querytest"` by
-#'   default.
 #'
 #' @section Differences from Python querytest:
 #' querytest's arguments have the same names and, apart from `strict`, the
