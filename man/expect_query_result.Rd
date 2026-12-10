@@ -30,9 +30,9 @@ matches nothing suggests the one that would have.}
 
 \item{expected}{A data frame (or tibble) of the rows you expect.}
 
-\item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
-\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name. Defaults to the
+\item{source_dialect}{The dialect \code{sql} is written in: a dialect name such
+as \code{"postgres"}, \code{"bigquery"} or \code{"snowflake"}, optionally followed by
+settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 

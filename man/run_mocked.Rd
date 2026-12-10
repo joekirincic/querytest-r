@@ -31,9 +31,9 @@ qualified name (\code{"analytics.orders"}), and a quoted identifier needs its
 quotes in the name (\code{'"Orders"'} for \verb{FROM "Orders"}). A name that
 matches nothing suggests the one that would have.}
 
-\item{source_dialect}{The sqlglot dialect \code{sql} is written in, such as
-\code{"duckdb"}, \code{"postgres"}, \code{"snowflake"} or \code{"bigquery"}. See the
-Dialects section for every valid name. Defaults to the
+\item{source_dialect}{The dialect \code{sql} is written in: a dialect name such
+as \code{"postgres"}, \code{"bigquery"} or \code{"snowflake"}, optionally followed by
+settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
@@ -56,8 +56,8 @@ precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query, and a
 \code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
-(both usually typos). \strong{\code{TRUE} by default in R}, unlike Python
-querytest; the \code{querytest.strict} option changes the default. Pass
+(both usually typos). \strong{\code{TRUE} by default}, as in Python querytest;
+the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
 \item{strict_translation}{If \code{TRUE}, signal a
@@ -185,6 +185,7 @@ run_mocked(
 \seealso{
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link{dialects}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

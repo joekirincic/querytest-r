@@ -37,7 +37,7 @@ Development version. User-visible changes since the proof of concept.
 
 ## Defaults and options
 
-* `strict` defaults to `TRUE`, unlike in Python querytest. A mock that
+* `strict` defaults to `TRUE`, as it now does in Python querytest. A mock that
   matches no table, or a `schemas` entry that matches no mock, is an error.
   Pass `strict = FALSE`, or set `options(querytest.strict = FALSE)`, to allow
   shared lists.
@@ -110,6 +110,13 @@ Development version. User-visible changes since the proof of concept.
 
 * SQLite's errors ("no such column", "no such function", "no such table")
   get the same hints as DuckDB's and Postgres's.
+* An unknown dialect name reads as in Python querytest: "`source_dialect`
+  is "pg", which is not a dialect name querytest knows. Did you mean
+  "postgres"? The accepted names are listed in `?querytest::dialects`." An
+  unknown setting after the comma, as in `"duckdb, bogus = 1"`, is now a
+  `querytest_invalid_argument_error` quoting the parser, where it was a
+  `querytest_python_error`. A missing `source_dialect` is worded as in
+  Python too.
 
 * SQL that cannot be parsed is a `querytest_parse_error` worded as in
   querytest-py after 0.2.0: "`sql` could not be parsed as postgres SQL:
@@ -196,3 +203,23 @@ Development version. User-visible changes since the proof of concept.
 * The first call in a session checks the version of the Python package. An
   older one than querytest needs is an error, and a newer one than it was
   tested with is a warning.
+
+## Documentation
+
+* `vignette("testing-sql")` has a GitHub Actions recipe for Linux, macOS and
+  Windows (with `REQUIRE_QUERYTEST` and a cache of reticulate's downloads),
+  an example testing a dbplyr pipeline against the same pipeline in memory,
+  and a section on what a passing test does not tell you: that the
+  warehouse still has the mocked columns, that every dialect difference is
+  known, that column names match production (Snowflake upper-cases unquoted
+  aliases), and anything that depends on today's date (#51).
+* `?querytest_available` says which hosts the first call needs, and what to
+  do on an offline or locked-down machine (#51).
+* The vignettes show the notice duckdb now prints when a session first opens
+  a database, and the failure hint `expect_query_result()` gives now (#51).
+* The README no longer calls the package a proof of concept (#51).
+* A new help topic, `?dialects`, lists the dialect names and the settings a
+  name can carry, in querytest's words; the arguments that take a dialect
+  are described as "a dialect name such as "postgres", "bigquery" or
+  "snowflake", optionally followed by settings", as in Python querytest.
+  `?querytest_options` says Python querytest has the same four settings.

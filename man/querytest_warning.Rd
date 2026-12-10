@@ -14,10 +14,10 @@ tests for one. The more specific classes are:
 \item \code{querytest_translation_gap_warning}: \code{\link[=run_mocked]{run_mocked()}} translated the
 query to the dialect of the database it runs on, and the translation
 left one or more \emph{translation gaps}, constructs that may not keep their
-meaning. These are querytest's own (an integer division whose operands
-cannot be proven integer) and the warnings of sqlglot, which does the
-translating (for example a seeded \code{RANDOM(42)} from Snowflake to DuckDB,
-which DuckDB cannot seed). One warning is signalled per call, naming
+meaning, such as an integer division whose operands cannot be proven
+integer, or a seeded \code{RANDOM(42)} from Snowflake, which DuckDB cannot
+seed. (Their texts are querytest's and those of sqlglot, the library it
+translates with.) One warning is signalled per call, naming
 every gap; its \code{gaps} field holds them as a character vector and
 \code{dialect} the dialect the query was translated to. They are the same
 gaps \code{\link[=translation_gaps]{translation_gaps()}} returns, and with \code{strict_translation = TRUE}
@@ -62,6 +62,7 @@ is a \code{querytest_not_installed_error} unless it has been fixed by then.
 
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link{dialects}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link[=render_mocked]{render_mocked()}},

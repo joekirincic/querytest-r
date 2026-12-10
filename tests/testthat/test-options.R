@@ -3,11 +3,20 @@
 orders <- data.frame(id = 1:2, amount = c(10L, 5L))
 
 test_that("source_dialect is required unless the option sets it", {
-  expect_error(
+  err <- expect_error(
     render_mocked("SELECT 1", list()),
-    "querytest.source_dialect",
     class = "querytest_invalid_argument_error"
   )
+  # querytest-py's wording, with R's way of setting the option.
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`source_dialect` is required: pass the dialect the SQL is written in, ",
+      "or set it once for the project with ",
+      "`options(querytest.source_dialect = \"postgres\")`."
+    )
+  )
+  expect_equal(err$argument, "source_dialect")
   expect_error(run_mocked("SELECT 1", list()), class = "querytest_invalid_argument_error")
   expect_error(analyze("SELECT 1", list()), class = "querytest_invalid_argument_error")
 })

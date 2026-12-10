@@ -82,6 +82,28 @@ querytest_requirement <- function() paste0("querytest>=", querytest_py_version)
 #'   or put `RETICULATE_PYTHON=managed` in your `.Renviron`; or
 #' * install querytest in it: `reticulate::py_install("querytest")`.
 #'
+#' @section Offline and locked-down machines:
+#' The first call needs the network, on Windows, macOS and Linux alike: uv,
+#' and Python 3.12 or later where there is none, come from Astral's servers
+#' (see uv's documentation), and the Python packages from PyPI (`pypi.org`,
+#' `files.pythonhosted.org`). Later calls use the cache and need none of them.
+#' Where these hosts are blocked, the first call fails with a
+#' `querytest_not_installed_error` that says reticulate could not start
+#' Python. Two ways round it:
+#'
+#' * Point uv at your organisation's package mirror before Python starts, e.g.
+#'   `Sys.setenv(UV_INDEX_URL = "https://pypi.example.com/simple")`, so the
+#'   packages come from there; uv itself and Python still have to come from
+#'   somewhere, or be installed already.
+#' * Install querytest (`pip install querytest`) into a Python 3.12 or later
+#'   you already have, from wherever you get Python packages, and point
+#'   `RETICULATE_PYTHON` at that Python.
+#'
+#' DuckDB also downloads extensions on first use, from
+#' `extensions.duckdb.org`: `icu` for time zones and `current_date`, `json`
+#' for JSON. A query that needs one fails where that host is blocked, unless
+#' the extension is already installed (see `?duckdb::duckdb_storage`).
+#'
 #' @section Versions:
 #' Each version of the R package needs a minimum version of the Python package
 #' and is tested with it and later versions up to the next minor release: for
@@ -235,6 +257,12 @@ sqlglot_type_names <- function(call = NULL) {
     the$type_names <- as.character(unlist(bridge(call)$type_names()))
   }
   the$type_names
+}
+
+# The parser's complaint about a dialect's settings, or NULL.
+dialect_settings_error <- function(x, call = NULL) {
+  out <- bridge(call)$dialect_error(x)
+  if (is.null(out)) NULL else as.character(out)
 }
 
 sqlglot_dialects <- function(call = NULL) {

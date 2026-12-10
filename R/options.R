@@ -42,10 +42,11 @@
 #'   makes every call load the ICU extension, and fail where it cannot be
 #'   downloaded.
 #'
-#' @section Differences from Python querytest:
-#' querytest's arguments have the same names and, apart from `strict`, the
-#' same built-in defaults as in Python. `strict` defaults to `TRUE` in R,
-#' where Python's default is `False`: in R nothing you pass may go unused.
+#' @section In Python querytest:
+#' Python querytest has the same four settings, without the prefix, through
+#' `querytest.options()`: `source_dialect`, `strict`, `strict_translation`
+#' and `connection`, with the same defaults and the same precedence (an
+#' argument, then the option, then the built-in default).
 #'
 #' @examples
 #' \dontrun{
@@ -72,7 +73,7 @@ check_source_dialect <- function(source_dialect, call = NULL) {
     qt_abort(
       "querytest_invalid_argument_error",
       paste0(
-        "`source_dialect` is required: pass the dialect `sql` is written in, ",
+        "`source_dialect` is required: pass the dialect the SQL is written in, ",
         "or set it once for the project with ",
         "`options(querytest.source_dialect = \"postgres\")`."
       ),
