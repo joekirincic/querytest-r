@@ -445,6 +445,11 @@ run_mocked("SELECT status, SUM(amont) AS total FROM orders GROUP BY status", lis
   `querytest_multiple_statements_error`; a trailing `;` or comment is fine.
   Run setup statements, such as `CREATE TEMP TABLE`, yourself on your
   `connection` first.
+* **SELECT statements only.** querytest tests a `SELECT` (with or without
+  `WITH`), a set operation such as `UNION`, or `VALUES`. Anything else, such
+  as `CREATE TABLE ... AS SELECT` or `INSERT ... SELECT`, raises a
+  `querytest_unsupported_statement_error` (from Python querytest releases
+  after 0.2.0): pass the `SELECT` on its own.
 * **Mixed-case mock column names on case-folding engines.** A column you
   refer to as `"OrderId"` in Postgres or Snowflake cannot be mocked yet.
 * **Mocks are meant to be small.** Every mock row becomes a line of SQL, so

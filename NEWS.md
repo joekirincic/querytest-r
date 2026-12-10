@@ -159,6 +159,11 @@ Development version. User-visible changes since the proof of concept.
   `querytest_invalid_mocks_error`, `querytest_invalid_schemas_error` and
   `querytest_unsupported_column_error`, not as `querytest_python_error`.
 
+* querytest-py's `UnsupportedStatementError`, raised by releases after 0.2.0
+  when `sql` is not a SELECT statement (such as `CREATE TABLE ... AS`,
+  `INSERT`, `UPDATE` or `DELETE`), arrives as
+  `querytest_unsupported_statement_error`, not as `querytest_python_error`.
+
 * Database errors from `run_mocked()` are `querytest_execution_error`s. They
   carry the rewritten SQL (`sql`), the driver's error (`parent`) and, where a
   reliable one exists, a `hint`. Internal CTE names in the message are

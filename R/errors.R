@@ -25,7 +25,10 @@ python_error_classes <- c(
   InvalidArgumentError = "querytest_invalid_argument_error",
   InvalidMocksError = "querytest_invalid_mocks_error",
   InvalidSchemasError = "querytest_invalid_schemas_error",
-  UnsupportedColumnError = "querytest_unsupported_column_error"
+  UnsupportedColumnError = "querytest_unsupported_column_error",
+  # Raised by querytest-py after 0.2.0 for SQL that is not a SELECT; 0.2.0
+  # rewrites such statements as if they were one.
+  UnsupportedStatementError = "querytest_unsupported_statement_error"
 )
 
 # Each condition also carries the R class for that kind of mistake, so
@@ -116,6 +119,12 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_multiple_statements_error`: `sql` holds more than one
 #'   statement. querytest rewrites one; run setup statements yourself. A
 #'   trailing `;` or comment does not count.
+#' * `querytest_unsupported_statement_error`: `sql` is not a SELECT
+#'   statement (with or without `WITH`, a set operation such as `UNION`, or
+#'   `VALUES`) but, say, a `CREATE TABLE ... AS`, `INSERT`, `UPDATE` or
+#'   `DELETE`. For `CREATE TABLE ... AS SELECT` or `INSERT ... SELECT`, pass
+#'   that `SELECT` on its own. Raised by Python querytest releases after
+#'   0.2.0; 0.2.0 rewrites such a statement as if it were a query.
 #' * `querytest_mock_key_error`: a `mocks` or `schemas` key is not exactly one
 #'   table name (`[catalog.][schema.]table`, quoting any part that is not a
 #'   plain identifier), or two keys of one argument name the same table after
