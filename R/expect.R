@@ -16,8 +16,13 @@
 #'   tolerance.
 #' * Date-times compare as instants: a different time zone attribute alone
 #'   is not a difference. A `TIMESTAMP` comes back from DuckDB labelled UTC.
-#' * Column names and their order must match, and every other type
-#'   difference (Date against character, factor against character) counts.
+#' * Column names must match, and every other type difference (Date against
+#'   character, factor against character) counts.
+#' * Column order counts too, because a query fixes it with its `SELECT`
+#'   list. Pass `ignore_col_order = TRUE` to match columns by name instead,
+#'   for an `expected` built in another order, as `dplyr::summarise()` or
+#'   `tibble::tribble()` may build it. If the columns match apart from their
+#'   order, the failure says so.
 #' * Row order counts, because SQL only promises an order the query asks for
 #'   with `ORDER BY`. Pass `ignore_row_order = TRUE` to compare the rows as a
 #'   set. If the rows match apart from their order, the failure says so.
@@ -40,6 +45,9 @@
 #'   `querytest.strict` option), so a mock or `schemas` key that matches
 #'   nothing is an error rather than a test of the wrong table.
 #' @param ignore_row_order If `TRUE`, compare the rows in any order.
+#' @param ignore_col_order If `TRUE`, compare the columns in any order,
+#'   matching them by name. Both sides must still have the same column
+#'   names.
 #' @return The result rows, invisibly, so expectations can be chained.
 #' @family testing
 #' @export
@@ -62,11 +70,13 @@ expect_query_result <- function(sql,
                                 source_dialect = getOption("querytest.source_dialect"),
                                 ...,
                                 strict = getOption("querytest.strict", TRUE),
-                                ignore_row_order = FALSE) {
+                                ignore_row_order = FALSE,
+                                ignore_col_order = FALSE) {
   call <- sys.call()
   check_expect_installed(call)
   check_expected(expected, call)
   check_flag(ignore_row_order, "ignore_row_order", call)
+  check_flag(ignore_col_order, "ignore_col_order", call)
   dots <- list(...)
   if (length(dots) && (is.null(names(dots)) || any(names(dots) == ""))) {
     qt_abort(
@@ -84,6 +94,9 @@ expect_query_result <- function(sql,
 
   actual_rows <- comparable_rows(act)
   expected_rows <- comparable_rows(expected)
+  if (ignore_col_order) {
+    actual_rows <- order_cols_like(actual_rows, expected_rows)
+  }
   if (ignore_row_order) {
     actual_rows <- sort_rows(actual_rows)
     expected_rows <- sort_rows(expected_rows)
@@ -92,12 +105,33 @@ expect_query_result <- function(sql,
   ok <- length(diff) == 0L
 
   message <- if (ok) "" else {
-    reordered <- !ignore_row_order &&
-      length(compare_rows(sort_rows(actual_rows), sort_rows(expected_rows))) == 0L
+    # Say which orders differ: a hint fires when putting that order right is
+    # needed, and with the other put right too, enough.
+    same_if <- function(rows, cols) {
+      a <- if (cols) order_cols_like(actual_rows, expected_rows) else actual_rows
+      e <- expected_rows
+      if (rows) {
+        a <- sort_rows(a)
+        e <- sort_rows(e)
+      }
+      length(compare_rows(a, e)) == 0L
+    }
+    same_in_any_order <- same_if(rows = TRUE, cols = TRUE)
+    reordered_cols <- !ignore_col_order && same_in_any_order &&
+      !same_if(rows = TRUE, cols = FALSE)
+    reordered <- !ignore_row_order && same_in_any_order &&
+      !same_if(rows = FALSE, cols = TRUE)
     rendered <- rendered_for_failure(sql, mocks, source_dialect, dots)
     paste(
       c(
         "The query's rows differ from `expected`.",
+        if (reordered_cols) {
+          paste0(
+            "They are the same columns in a different order. If the order ",
+            "does not matter, pass `ignore_col_order = TRUE`; otherwise match ",
+            "the query's `SELECT` list."
+          )
+        },
         if (reordered) {
           paste0(
             "They are the same rows in a different order. If the query should ",
@@ -174,6 +208,22 @@ comparable_rows <- function(x) {
     x[[i]] <- col
   }
   x
+}
+
+# `x` with its columns in the order of `like`'s, matched by name, when the
+# two have the same names (duplicates matched in turn). Otherwise `x` as it
+# is, so the comparison reports the names that differ.
+order_cols_like <- function(x, like) {
+  have <- make.unique(names(x))
+  want <- make.unique(names(like))
+  if (length(have) != length(want) || !setequal(have, want)) {
+    return(x)
+  }
+  idx <- match(want, have)
+  out <- x[idx]
+  # `[` would make duplicate names unique.
+  names(out) <- names(x)[idx]
+  out
 }
 
 sort_rows <- function(x) {

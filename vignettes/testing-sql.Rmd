@@ -127,11 +127,14 @@ It compares rows, not containers. These differences are ignored:
   type the database returns for a `SUM()`;
 * the time zone attribute of a date-time: date-times compare as instants.
 
-These still count: column names and their order, every other type
-difference (a `Date` against a string, say), and **row order**. SQL only
+These still count: column names, every other type difference (a `Date`
+against a string, say), **column order** and **row order**. SQL only
 promises an order the query asks for with `ORDER BY`, so a query without one
-should be tested with `ignore_row_order = TRUE`. If the rows match apart from
-their order, the failure says so.
+should be tested with `ignore_row_order = TRUE`. The `SELECT` list does fix
+the column order, but if you build `expected` in another order (with
+`dplyr::summarise()`, say), pass `ignore_col_order = TRUE` to match columns
+by name. If the rows or the columns match apart from their order, the
+failure says so.
 
 On failure you see the differences and the rewritten SQL that ran:
 

@@ -55,7 +55,9 @@ Development version. User-visible changes since the proof of concept.
 ## New functions and arguments
 
 * `expect_query_result()`, a testthat expectation that compares a query's
-  rows with the rows you expect.
+  rows with the rows you expect. `ignore_row_order = TRUE` compares the rows
+  in any order, and `ignore_col_order = TRUE` matches the columns by name in
+  any order; a failure where only an order differs says so (#50).
 * `pretty = TRUE` on `render_mocked()`, `to_sql()` and `run_mocked()` lays the
   rewritten SQL out one clause per line, for readable snapshots.
 
