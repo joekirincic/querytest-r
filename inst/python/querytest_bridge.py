@@ -94,9 +94,17 @@ def _mocks(payload: Any) -> dict[str, list[dict[str, Any]]]:
 def _schemas(payload: Any) -> dict[str, dict[str, str]] | None:
     # Type strings go to querytest as the user wrote them; it parses them in
     # the source dialect and renders them verbatim (querytest-r#27).
+    # A querytest_type() arrives as {"querytest_type": name}: querytest's enum
+    # member of that name, which no dialect reads (querytest-r#57).
     if not payload:
         return None
-    return {table: dict(cols) for table, cols in payload.items()}
+    return {
+        table: {
+            col: _TYPES[t["querytest_type"]] if isinstance(t, dict) else t
+            for col, t in dict(cols).items()
+        }
+        for table, cols in payload.items()
+    }
 
 
 @_contextlib.contextmanager

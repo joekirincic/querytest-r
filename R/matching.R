@@ -175,9 +175,15 @@ schemas_snippet <- function(missing, m, schemas) {
   }
   entries <- vapply(names(schemas), function(key) {
     s <- schemas[[key]]
+    # A querytest_type() arrives as a marker (R/types.R): write it as the
+    # call, in a list(), where c() would turn it into a string.
+    values <- vapply(s, function(v) {
+      if (inherits(v, "querytest_type")) format(v) else describe_type(v)
+    }, character(1))
+    listed <- is.list(s) || any(is_type_marker(as.character(unlist(s))))
     paste0(
-      r_name(key), " = c(",
-      paste0(r_name(names(s)), " = \"", s, "\"", collapse = ", "), ")"
+      r_name(key), if (listed) " = list(" else " = c(",
+      paste0(r_name(names(s)), " = ", values, collapse = ", "), ")"
     )
   }, character(1))
   if (length(entries) == 1L) {

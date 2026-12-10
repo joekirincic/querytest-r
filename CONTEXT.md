@@ -39,6 +39,13 @@ translation was asked for. A render in the source dialect has none.
 
 _Avoid_: "transpile" for what `render_mocked()` does.
 
+## Schemas
+
+**Schema type**: what a `schemas` entry gives a mock column: a type string,
+read in the source dialect, or a `querytest_type()`, which names a type with
+no dialect and no parameters (Python's `QueryTestType` member). See
+`docs/adr/0003-querytest-type.md`.
+
 ## Parity
 
 **Parity**: the R and Python public APIs are meant to be identical in
