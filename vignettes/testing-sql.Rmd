@@ -33,12 +33,13 @@ options(querytest.source_dialect = "postgres")
 ```
 
 The other options are `querytest.strict`, `querytest.strict_translation` and
-`querytest.con`, which configures the in-memory database queries run on, for
+`querytest.connection`, which configures the in-memory database queries run
+on, for
 example to return 64-bit integers exactly:
 
 
 ``` r
-options(querytest.con = function() {
+options(querytest.connection = function() {
   DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
 })
 ```
@@ -257,7 +258,7 @@ test_that("no orders means no rows, not an error", {
 When a test fails on a long query, the failure is somewhere in a chain of
 CTEs. `select_cte` returns the rows of one step, so each step can have its
 own test. Arguments of `run_mocked()` such as `select_cte`, `schemas` and
-`con` pass straight through `expect_query_result()`:
+`connection` pass straight through `expect_query_result()`:
 
 
 ``` r
@@ -348,7 +349,7 @@ Set `REQUIRE_QUERYTEST=true` in CI jobs that install the Python side.
 
 Mocking every table makes a test fast and hermetic, but sometimes the point
 is to run on the real engine: its functions, its types, its quirks. Pass a
-DBI connection as `con`, and any table you do not mock resolves against it as
+DBI connection as `connection`, and any table you do not mock resolves against it as
 a passthrough table. In a test, open the connection and close it in the
 same block:
 
@@ -367,7 +368,7 @@ test_that("joins against the real customer table", {
     list(orders = mock_orders()),
     data.frame(name = c("Ann", "Bo"), total = c(30, 5)),
     source_dialect = "duckdb",
-    con = con
+    connection = con
   )
 })
 #> Test passed with 1 success 🥳.
@@ -375,7 +376,7 @@ test_that("joins against the real customer table", {
 
 Here the database is a throwaway DuckDB database in memory; in your own tests
 it might be a Postgres container or a staging warehouse. querytest translates
-the query for a DuckDB or SQLite `con`, and sends any other the query as
+the query for a DuckDB or SQLite `connection`, and sends any other the query as
 written, so write it in the dialect that engine speaks and set
 `source_dialect` to match. A database error comes back as a
 `querytest_execution_error` carrying the SQL that failed.

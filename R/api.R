@@ -1,5 +1,5 @@
 # The user-facing API. Function and argument names mirror querytest-py 1:1
-# (querytest-r#5); `con` is the one documented exception.
+# (querytest-r#5, #56).
 
 #' Rewrite a query so its mocked tables become CTEs
 #'
@@ -106,7 +106,7 @@
 #' DuckDB's session time zone is the machine's, and those functions bucket in
 #' it. A connection that runs `SET TimeZone = 'UTC'` uses UTC instead, but
 #' that statement loads ICU itself, downloading it if it is not installed. In
-#' a `querytest.con` factory (see [querytest_options]) it runs for every call,
+#' a `querytest.connection` factory (see [querytest_options]) it runs for every call,
 #' so on a machine that cannot download ICU every query fails, even one that
 #' never touches a time zone. Do it only if your queries need ICU anyway.
 #'
@@ -218,13 +218,13 @@ render_mocked <- function(sql,
 #' @section The dialect it renders in:
 #' The connection decides, not an argument:
 #'
-#' * `con = NULL` (a fresh DuckDB database) or a DuckDB connection: the query
+#' * `connection = NULL` (a fresh DuckDB database) or a DuckDB connection: the query
 #'   is rendered for DuckDB, so `run_mocked(postgres_sql, mocks, "postgres")`
 #'   translates and runs.
 #' * A SQLite connection (RSQLite's `SQLiteConnection`): rendered for SQLite.
 #' * Any other connection: querytest takes it to speak `source_dialect`, and
-#'   nothing is translated. Write `sql` in the dialect of the database `con`
-#'   reaches.
+#'   nothing is translated. Write `sql` in the dialect of the database
+#'   `connection` reaches.
 #'
 #' Only DuckDB and SQLite are recognised, because a driver names a wire
 #' protocol rather than a dialect: RPostgres reaches Postgres and Redshift,
@@ -232,23 +232,24 @@ render_mocked <- function(sql,
 #' into the wrong dialect without a word.
 #'
 #' When the query is translated, any construct that may not keep its meaning
-#' (a translation gap) is reported as one `querytest_translation_warning`, or
-#' as an error with `strict_translation = TRUE`. To see the SQL that runs, use
+#' (a translation gap) is reported as one `querytest_translation_gap_warning`
+#' naming every gap, or as an error with `strict_translation = TRUE`. To see the SQL that runs, use
 #' `to_sql(analyze(sql, mocks, source_dialect), "duckdb")` (or `"sqlite"`).
 #'
 #' @section The default connection:
-#' With `con = NULL`, a fresh in-memory DuckDB database is opened for the call
+#' With `connection = NULL`, a fresh in-memory DuckDB database is opened for the call
 #' and closed afterwards, so every call is hermetic.
 #'
 #' An empty DuckDB database has no real tables, so every table the query reads
 #' must be mocked. If one is not, you get a `querytest_passthrough_error`
-#' naming it. Pass your own `con` to let unmocked tables resolve against a
+#' naming it. Pass your own `connection` to let unmocked tables resolve against a
 #' real database.
 #'
 #' The default connection returns `BIGINT` results as doubles. For exact
 #' 64-bit results, pass
-#' `con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`, or configure
-#' the default connection project-wide with the `querytest.con` option (see
+#' `connection = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`, or
+#' configure the default connection project-wide with the
+#' `querytest.connection` option (see
 #' [querytest_options]).
 #'
 #' @inheritParams render_mocked
@@ -257,14 +258,16 @@ render_mocked <- function(sql,
 #'   the database it runs on leaves a translation gap, a construct that may
 #'   not keep its meaning. If `FALSE` (the default, or the
 #'   `querytest.strict_translation` option), the gaps are reported as one
-#'   `querytest_translation_warning`. See [translation_gaps()].
+#'   `querytest_translation_gap_warning`. See [translation_gaps()].
+#' @param connection A [DBI][DBI::DBI] connection to run the rewritten query
+#'   on, or `NULL` for a fresh in-memory DuckDB database, configured by the
+#'   `querytest.connection` option if it is set (see [querytest_options]). It
+#'   also decides the dialect the query is rendered in (see The dialect it
+#'   renders in). Called `connection`, not DBI's usual `con`, because the
+#'   argument has the same name as in Python querytest; `con =` is an error
+#'   that says so.
 #' @param pretty If `TRUE`, format the SQL that is run one clause per line.
 #'   Only the text sent to the database changes.
-#' @param con A [DBI][DBI::DBI] connection to run the rewritten query on, or
-#'   `NULL` for a fresh in-memory DuckDB database, configured by the
-#'   `querytest.con` option if it is set (see [querytest_options]). It also
-#'   decides the dialect the query is rendered in (see The dialect it renders
-#'   in).
 #' @return A data frame of result rows, as returned by the DBI driver. If the
 #'   database rejects the query, a `querytest_execution_error` carries the
 #'   rewritten SQL in its `sql` field and the driver's error in `parent` (see
@@ -288,40 +291,48 @@ run_mocked <- function(sql,
                        strict = getOption("querytest.strict", TRUE),
                        strict_translation = getOption("querytest.strict_translation", FALSE),
                        select_cte = NULL,
-                       pretty = FALSE,
-                       con = NULL) {
+                       connection = NULL,
+                       pretty = FALSE) {
   call <- sys.call()
   check_named_only(..., fn = "run_mocked", after = "source_dialect", call = call)
-  check_con(con, call)
+  check_removed_options(call)
+  check_connection(connection, call)
   check_source_dialect(source_dialect, call)
-  target_dialect <- run_target(source_dialect, con)
+  target_dialect <- run_target(source_dialect, connection)
 
   rendered <- render_impl(
     sql, mocks, source_dialect, target_dialect, schemas, strict,
     strict_translation, select_cte, call,
     pretty = pretty
   )
+  if (!is.null(target_dialect)) {
+    signal_translation_gaps(
+      rendered$gaps, source_dialect, target_dialect,
+      engine_description(connection), call
+    )
+  }
 
-  if (is.null(con)) {
+  if (is.null(connection)) {
     if (length(rendered$passthrough) > 0L) {
       qt_abort(
         "querytest_passthrough_error",
         paste0(
           "The query reads table(s) with no mock: ",
-          quoted(rendered$passthrough), ". With `con = NULL` the query runs ",
-          "on an empty in-memory DuckDB database, so every table must be ",
-          "mocked. Add a mock, or pass a `con` where the table exists.",
+          quoted(rendered$passthrough), ". With `connection = NULL` the ",
+          "query runs on an empty in-memory DuckDB database, so every table ",
+          "must be mocked. Add a mock, or pass a `connection` where the table ",
+          "exists.",
           lines_after(describe_mock_suggestions(mock_suggestions(rendered$matching)))
         ),
         call = call,
         passthrough = rendered$passthrough
       )
     }
-    con <- default_con(call)
-    on.exit(DBI::dbDisconnect(con, shutdown = TRUE), add = TRUE)
+    connection <- default_con(call)
+    on.exit(DBI::dbDisconnect(connection, shutdown = TRUE), add = TRUE)
   }
 
-  run_query(con, rendered, mocks, source_dialect, target_dialect, call)
+  run_query(connection, rendered, mocks, source_dialect, target_dialect, call)
 }
 
 #' Analyse a query against a set of mocks without rendering it
@@ -394,8 +405,10 @@ analyze <- function(sql,
 #' such as the DuckDB SQL that [run_mocked()] runs:
 #' `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
 #'
-#' Translation gaps are reported as one `querytest_translation_warning`,
-#' as in [run_mocked()] with `strict_translation = FALSE`.
+#' Translating is what you asked for here, so translation gaps are not
+#' signalled, as in Python's `RewritePlan.to_sql()`: ask [translation_gaps()]
+#' for them. (Only [run_mocked()], which translates without being asked,
+#' warns.)
 #'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @param target_dialect The dialect to render the rewritten query in. `NULL`
@@ -428,13 +441,16 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
 #' The R counterpart of Python's `RewritePlan.translation_gaps()`: the
 #' constructs that translating the plan's query to `target_dialect` could not
 #' render faithfully. These are what `strict_translation = TRUE` errors on,
-#' and what a `querytest_translation_warning` lists otherwise.
+#' and what a `querytest_translation_gap_warning` from [run_mocked()] names
+#' otherwise.
 #'
 #' They are querytest's own gaps (an integer division whose operands cannot
 #' be proven integer) and every warning sqlglot gives while translating, such
-#' as "EXTRACT from TIMESTAMPTZ / TIMESTAMPLTZ may produce different results
-#' due to timezone handling differences", on mocked columns as on passthrough
-#' ones. Rendering in the source dialect itself has none.
+#' as "RANDOM with seed is not supported in DuckDB" for Snowflake's
+#' `RANDOM(42)`, on mocked columns as on passthrough ones. A gap can depend on
+#' a mocked column's type: Snowflake's `EXTRACT(NANOSECOND FROM tm)` is one
+#' for DuckDB when `schemas` types `tm` as `TIME`. Rendering in the source
+#' dialect itself has none.
 #'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @param target_dialect The dialect the translation would be to. `NULL`
@@ -505,22 +521,35 @@ print.querytest_plan <- function(x, ...) {
 # --- internals ---------------------------------------------------------------
 
 # The dialect run_mocked() renders in, from the connection it will run on:
-# DuckDB for `con = NULL` or a DuckDB connection, SQLite for an RSQLite
+# DuckDB for `connection = NULL` or a DuckDB connection, SQLite for an RSQLite
 # connection, and otherwise NULL (the source dialect, untranslated). A driver
 # names a wire protocol, not a dialect, so no other engine is inferred. NULL
 # too when the source already is that engine's dialect, so a source with
 # settings ("duckdb, normalization_strategy = case_sensitive") renders as
 # written.
-run_target <- function(source_dialect, con) {
-  engine <- if (is.null(con) || inherits(con, "duckdb_connection")) {
+run_target <- function(source_dialect, connection) {
+  engine <- if (is.null(connection) || inherits(connection, "duckdb_connection")) {
     "duckdb"
-  } else if (inherits(con, "SQLiteConnection")) {
+  } else if (inherits(connection, "SQLiteConnection")) {
     "sqlite"
   }
   if (is.null(engine) || identical(dialect_name(source_dialect), engine)) {
     return(NULL)
   }
   engine
+}
+
+# Where run_mocked() runs the query, for the translation-gap warning: the
+# words querytest-py's engine table uses, for the connections run_target()
+# recognises.
+engine_description <- function(connection) {
+  if (is.null(connection)) {
+    "an in-memory DuckDB database (no `connection`)"
+  } else if (inherits(connection, "duckdb_connection")) {
+    "your DuckDB connection"
+  } else {
+    "your SQLite connection"
+  }
 }
 
 render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
@@ -541,12 +570,8 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
     inputs$schemas, strict_translation, select_cte, pretty,
     call = call
   )
-  gaps <- chr(out$gaps)
-  signal_translation_gaps(
-    gaps, if (is.null(target_dialect)) source_dialect else target_dialect, call
-  )
   list(
-    sql = out$sql, passthrough = chr(out$passthrough), gaps = gaps,
+    sql = out$sql, passthrough = chr(out$passthrough), gaps = chr(out$gaps),
     matching = inputs$matching
   )
 }

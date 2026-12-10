@@ -1,5 +1,5 @@
 # Argument validation that happens in R before anything crosses the bridge:
-# dialects (querytest-r#34) and `con`.
+# dialects (querytest-r#34) and `connection`.
 
 dialects <- c("bigquery", "duckdb", "mysql", "postgres", "snowflake", "tsql")
 
@@ -62,13 +62,44 @@ test_that("the dialect list comes from the installed sqlglot", {
   expect_false("" %in% d)
 })
 
-test_that("`con` must be a live DBI connection", {
-  expect_error(run_mocked("SELECT 1", list(), "duckdb", con = "duckdb"),
+test_that("`connection` must be a live DBI connection", {
+  expect_error(run_mocked("SELECT 1", list(), "duckdb", connection = "duckdb"),
                "DBIConnection", class = "querytest_invalid_argument_error")
-  expect_error(run_mocked("SELECT 1", list(), "duckdb", con = duckdb::duckdb()),
+  expect_error(run_mocked("SELECT 1", list(), "duckdb", connection = duckdb::duckdb()),
                class = "querytest_invalid_argument_error")
   con <- DBI::dbConnect(duckdb::duckdb())
   DBI::dbDisconnect(con, shutdown = TRUE)
-  expect_error(run_mocked("SELECT 1", list(), "duckdb", con = con),
+  expect_error(run_mocked("SELECT 1", list(), "duckdb", connection = con),
                "disconnected", class = "querytest_invalid_argument_error")
+})
+
+test_that("`con` is an error that names `connection`", {
+  # Renamed to match Python querytest (#56): never silently ignored, and
+  # not taken for a misspelt argument either.
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  err <- expect_error(
+    run_mocked("SELECT 1 AS x", list(), "duckdb", con = con),
+    "`con` is now called `connection`, as in Python querytest: write `connection = con`.",
+    fixed = TRUE,
+    class = "querytest_invalid_argument_error"
+  )
+  expect_equal(err$argument, "con")
+  # Through expect_query_result(), the error is expect_query_result()'s own.
+  err <- expect_error(
+    expect_query_result("SELECT 1 AS x", list(), data.frame(x = 1), "duckdb", con = con),
+    "`connection = con`",
+    fixed = TRUE,
+    class = "querytest_invalid_argument_error"
+  )
+  expect_equal(err$argument, "con")
+  expect_identical(err$call[[1]], quote(expect_query_result))
+})
+
+test_that("`connection` follows `select_cte` and precedes `pretty`, as in Python", {
+  args <- names(formals(run_mocked))
+  expect_equal(
+    args[seq(match("...", args) + 1L, length(args))],
+    c("schemas", "strict", "strict_translation", "select_cte", "connection", "pretty")
+  )
 })

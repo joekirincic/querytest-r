@@ -19,15 +19,19 @@
 #'   unused by design, set `options(querytest.strict = FALSE)` or pass
 #'   `strict = FALSE` on those calls.
 #' * `querytest.strict_translation`: the default `strict_translation` of
-#'   [run_mocked()] and [expect_query_result()], `FALSE` by default. With `FALSE`, translation gaps are reported as one
-#'   `querytest_translation_warning` per call; with `TRUE` they are an error.
-#' * `querytest.con`: configures the default in-memory database that
-#'   [run_mocked()] opens when `con = NULL`. A function of no arguments that
+#'   [run_mocked()] and [expect_query_result()], `FALSE` by default. With
+#'   `FALSE`, translation gaps are reported as one
+#'   `querytest_translation_gap_warning` per call; with `TRUE` they are an
+#'   error.
+#' * `querytest.connection`: configures the default in-memory database that
+#'   [run_mocked()] opens when `connection = NULL`. A function of no arguments that
 #'   returns a **DuckDB** connection. It is called once per `run_mocked()`
 #'   call and the connection is disconnected afterwards, so every call stays
-#'   hermetic. Everything else about `con = NULL` is unchanged:
+#'   hermetic. Everything else about `connection = NULL` is unchanged:
 #'   the query is still rendered for DuckDB, and every table the query
-#'   reads must still be mocked. To query real tables, pass `con` instead.
+#'   reads must still be mocked. To query real tables, pass `connection`
+#'   instead. (It was called `querytest.con`; that name is now an error that
+#'   says so.)
 #'   Without this option, the default connection keeps DuckDB's downloaded
 #'   extensions where a plain `duckdb::duckdb()` would (see
 #'   `?duckdb::duckdb_storage`), but without duckdb's storage notice or its
@@ -49,7 +53,7 @@
 #' # tests/testthat/setup.R
 #' options(
 #'   querytest.source_dialect = "postgres",
-#'   querytest.con = function() {
+#'   querytest.connection = function() {
 #'     # 64-bit integers come back as bit64::integer64 (this needs bit64).
 #'     # `shared_home = FALSE` (duckdb 1.5.5 or later) keeps downloaded
 #'     # extensions in a per-session temporary directory, without duckdb's
@@ -80,10 +84,10 @@ check_source_dialect <- function(source_dialect, call = NULL) {
   check_string(source_dialect, "source_dialect", call)
 }
 
-# The connection `run_mocked(con = NULL)` runs on: a fresh in-memory DuckDB
-# database, or whatever the `querytest.con` factory returns.
+# The connection `run_mocked(connection = NULL)` runs on: a fresh in-memory
+# DuckDB database, or whatever the `querytest.connection` factory returns.
 default_con <- function(call = NULL) {
-  factory <- getOption("querytest.con")
+  factory <- getOption("querytest.connection")
   if (is.null(factory)) {
     return(DBI::dbConnect(default_duckdb_driver()))
   }
@@ -91,11 +95,12 @@ default_con <- function(call = NULL) {
     qt_abort(
       "querytest_invalid_argument_error",
       paste0(
-        "`options(querytest.con = )` must be a function of no arguments that ",
-        "returns a DuckDB connection, not ", describe_obj(factory), "."
+        "`options(querytest.connection = )` must be a function of no ",
+        "arguments that returns a DuckDB connection, not ",
+        describe_obj(factory), "."
       ),
       call = call,
-      argument = "querytest.con"
+      argument = "querytest.connection"
     )
   }
   con <- factory()
@@ -106,12 +111,12 @@ default_con <- function(call = NULL) {
     qt_abort(
       "querytest_invalid_argument_error",
       paste0(
-        "The `querytest.con` option configures the default in-memory DuckDB ",
-        "database, so it must return a DuckDB connection, not ",
-        describe_obj(con), ". To run on another database, pass `con`."
+        "The `querytest.connection` option configures the default in-memory ",
+        "DuckDB database, so it must return a DuckDB connection, not ",
+        describe_obj(con), ". To run on another database, pass `connection`."
       ),
       call = call,
-      argument = "querytest.con"
+      argument = "querytest.connection"
     )
   }
   con

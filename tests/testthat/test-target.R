@@ -58,18 +58,18 @@ test_that("on a DuckDB connection, a query is translated to DuckDB", {
   con <- DBI::dbConnect(duckdb::duckdb())
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   # This was a querytest_dialect_mismatch_error.
-  expect_equal(run_mocked("SELECT 7 / 2 AS r", list(), "postgres", con = con)$r, 3)
+  expect_equal(run_mocked("SELECT 7 / 2 AS r", list(), "postgres", connection = con)$r, 3)
   # A DuckDB source with dialect settings is DuckDB: nothing to translate.
   expect_equal(
     nrow(run_mocked("SELECT 1 AS x", list(), "duckdb, normalization_strategy = case_sensitive",
-                    con = con)),
+                    connection = con)),
     1
   )
   expect_warning(
     run_mocked("SELECT RANDOM(42) AS r FROM t", list(t = data.frame(x = 1L)), "snowflake",
-               con = con),
-    "for duckdb",
-    class = "querytest_translation_warning"
+               connection = con),
+    "runs this query on your DuckDB connection, so it translated it from snowflake to duckdb",
+    class = "querytest_translation_gap_warning"
   )
 })
 
@@ -81,10 +81,10 @@ test_that("on a SQLite connection, a query is translated to SQLite", {
   mocks <- list(t = data.frame(a = 7L, b = 2L))
   # DuckDB's `/` is true division; SQLite's divides integers as integers,
   # so untranslated this would be 3.
-  expect_equal(run_mocked("SELECT a / b AS r FROM t", mocks, "duckdb", con = con)$r, 3.5)
+  expect_equal(run_mocked("SELECT a / b AS r FROM t", mocks, "duckdb", connection = con)$r, 3.5)
   # Values are written for SQLite too: it cannot store NaN.
   expect_error(
-    run_mocked("SELECT * FROM t", list(t = data.frame(x = NaN)), "duckdb", con = con),
+    run_mocked("SELECT * FROM t", list(t = data.frame(x = NaN)), "duckdb", connection = con),
     class = "querytest_ambiguous_type_error"
   )
   # Gaps are reported for SQLite, and strict_translation applies to them.
@@ -92,30 +92,31 @@ test_that("on a SQLite connection, a query is translated to SQLite", {
   bit_or <- "SELECT BIT_OR(a) AS r FROM t"
   w <- expect_warning(
     expect_error(
-      run_mocked(bit_or, mocks, "duckdb", con = con),
+      run_mocked(bit_or, mocks, "duckdb", connection = con),
       class = "querytest_execution_error"
     ),
     "BITWISE_OR",
-    class = "querytest_translation_warning"
+    class = "querytest_translation_gap_warning"
   )
   expect_equal(w$dialect, "sqlite")
+  expect_match(conditionMessage(w), "runs this query on your SQLite connection, so it translated it from duckdb to sqlite", fixed = TRUE)
   expect_error(
-    run_mocked(bit_or, mocks, "duckdb", con = con, strict_translation = TRUE),
+    run_mocked(bit_or, mocks, "duckdb", connection = con, strict_translation = TRUE),
     class = "querytest_unfaithful_translation_error"
   )
-  expect_equal(nrow(run_mocked("SELECT a FROM t", mocks, "sqlite", con = con)), 1)
+  expect_equal(nrow(run_mocked("SELECT a FROM t", mocks, "sqlite", connection = con)), 1)
 })
 
 test_that("any other connection gets the source dialect, untranslated", {
   skip_if_no_querytest()
   con <- recording_con()
   mocks <- list(t = data.frame(a = 7L, b = 2L))
-  run_mocked("SELECT a / b AS r FROM t", mocks, "postgres", con = con)
+  run_mocked("SELECT a / b AS r FROM t", mocks, "postgres", connection = con)
   expect_equal(con@log$sql, render_mocked("SELECT a / b AS r FROM t", mocks, "postgres"))
   # Even a source querytest could translate: the driver does not say what
   # the database speaks.
   expect_no_warning(
-    run_mocked("SELECT RANDOM(42) AS r FROM t", mocks, "snowflake", con = con)
+    run_mocked("SELECT RANDOM(42) AS r FROM t", mocks, "snowflake", connection = con)
   )
   expect_equal(
     con@log$sql[[2]],
@@ -190,7 +191,7 @@ test_that("every argument after the dots still works by name", {
   out <- run_mocked(
     sql, m, "duckdb",
     schemas = list(t = c(x = "BIGINT")), strict = FALSE, strict_translation = TRUE,
-    select_cte = "c", pretty = TRUE, con = NULL
+    select_cte = "c", pretty = TRUE, connection = NULL
   )
   expect_equal(nrow(out), 1)
   rendered <- render_mocked(

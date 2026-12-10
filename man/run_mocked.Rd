@@ -13,8 +13,8 @@ run_mocked(
   strict = getOption("querytest.strict", TRUE),
   strict_translation = getOption("querytest.strict_translation", FALSE),
   select_cte = NULL,
-  pretty = FALSE,
-  con = NULL
+  connection = NULL,
+  pretty = FALSE
 )
 }
 \arguments{
@@ -64,19 +64,21 @@ querytest; the \code{querytest.strict} option changes the default. Pass
 the database it runs on leaves a translation gap, a construct that may
 not keep its meaning. If \code{FALSE} (the default, or the
 \code{querytest.strict_translation} option), the gaps are reported as one
-\code{querytest_translation_warning}. See \code{\link[=translation_gaps]{translation_gaps()}}.}
+\code{querytest_translation_gap_warning}. See \code{\link[=translation_gaps]{translation_gaps()}}.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
 
+\item{connection}{A \link[DBI:DBI]{DBI} connection to run the rewritten query
+on, or \code{NULL} for a fresh in-memory DuckDB database, configured by the
+\code{querytest.connection} option if it is set (see \link{querytest_options}). It
+also decides the dialect the query is rendered in (see The dialect it
+renders in). Called \code{connection}, not DBI's usual \code{con}, because the
+argument has the same name as in Python querytest; \verb{con =} is an error
+that says so.}
+
 \item{pretty}{If \code{TRUE}, format the SQL that is run one clause per line.
 Only the text sent to the database changes.}
-
-\item{con}{A \link[DBI:DBI]{DBI} connection to run the rewritten query on, or
-\code{NULL} for a fresh in-memory DuckDB database, configured by the
-\code{querytest.con} option if it is set (see \link{querytest_options}). It also
-decides the dialect the query is rendered in (see The dialect it renders
-in).}
 }
 \value{
 A data frame of result rows, as returned by the DBI driver. If the
@@ -99,13 +101,13 @@ it executes over DBI.
 
 The connection decides, not an argument:
 \itemize{
-\item \code{con = NULL} (a fresh DuckDB database) or a DuckDB connection: the query
+\item \code{connection = NULL} (a fresh DuckDB database) or a DuckDB connection: the query
 is rendered for DuckDB, so \code{run_mocked(postgres_sql, mocks, "postgres")}
 translates and runs.
 \item A SQLite connection (RSQLite's \code{SQLiteConnection}): rendered for SQLite.
 \item Any other connection: querytest takes it to speak \code{source_dialect}, and
-nothing is translated. Write \code{sql} in the dialect of the database \code{con}
-reaches.
+nothing is translated. Write \code{sql} in the dialect of the database
+\code{connection} reaches.
 }
 
 Only DuckDB and SQLite are recognised, because a driver names a wire
@@ -114,25 +116,26 @@ and odbc reaches anything, so guessing from those could translate a query
 into the wrong dialect without a word.
 
 When the query is translated, any construct that may not keep its meaning
-(a translation gap) is reported as one \code{querytest_translation_warning}, or
-as an error with \code{strict_translation = TRUE}. To see the SQL that runs, use
+(a translation gap) is reported as one \code{querytest_translation_gap_warning}
+naming every gap, or as an error with \code{strict_translation = TRUE}. To see the SQL that runs, use
 \code{to_sql(analyze(sql, mocks, source_dialect), "duckdb")} (or \code{"sqlite"}).
 }
 
 \section{The default connection}{
 
-With \code{con = NULL}, a fresh in-memory DuckDB database is opened for the call
+With \code{connection = NULL}, a fresh in-memory DuckDB database is opened for the call
 and closed afterwards, so every call is hermetic.
 
 An empty DuckDB database has no real tables, so every table the query reads
 must be mocked. If one is not, you get a \code{querytest_passthrough_error}
-naming it. Pass your own \code{con} to let unmocked tables resolve against a
+naming it. Pass your own \code{connection} to let unmocked tables resolve against a
 real database.
 
 The default connection returns \code{BIGINT} results as doubles. For exact
 64-bit results, pass
-\code{con = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or configure
-the default connection project-wide with the \code{querytest.con} option (see
+\code{connection = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))}, or
+configure the default connection project-wide with the
+\code{querytest.connection} option (see
 \link{querytest_options}).
 }
 

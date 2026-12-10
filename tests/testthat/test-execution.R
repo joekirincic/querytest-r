@@ -128,7 +128,7 @@ test_that("execution errors are wrapped on a supplied connection too", {
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   err <- expect_error(
     run_mocked("SELECT * FROM orders JOIN fx USING (id)", list(orders = data.frame(id = 1L)),
-               "duckdb", con = con),
+               "duckdb", connection = con),
     class = "querytest_execution_error"
   )
   expect_match(err$hint, "`fx` is a passthrough table", fixed = TRUE)

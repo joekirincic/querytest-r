@@ -19,14 +19,17 @@ A sorted character vector, empty when there are no gaps.
 The R counterpart of Python's \code{RewritePlan.translation_gaps()}: the
 constructs that translating the plan's query to \code{target_dialect} could not
 render faithfully. These are what \code{strict_translation = TRUE} errors on,
-and what a \code{querytest_translation_warning} lists otherwise.
+and what a \code{querytest_translation_gap_warning} from \code{\link[=run_mocked]{run_mocked()}} names
+otherwise.
 }
 \details{
 They are querytest's own gaps (an integer division whose operands cannot
 be proven integer) and every warning sqlglot gives while translating, such
-as "EXTRACT from TIMESTAMPTZ / TIMESTAMPLTZ may produce different results
-due to timezone handling differences", on mocked columns as on passthrough
-ones. Rendering in the source dialect itself has none.
+as "RANDOM with seed is not supported in DuckDB" for Snowflake's
+\code{RANDOM(42)}, on mocked columns as on passthrough ones. A gap can depend on
+a mocked column's type: Snowflake's \verb{EXTRACT(NANOSECOND FROM tm)} is one
+for DuckDB when \code{schemas} types \code{tm} as \code{TIME}. Rendering in the source
+dialect itself has none.
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}

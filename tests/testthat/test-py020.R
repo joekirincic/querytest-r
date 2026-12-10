@@ -152,19 +152,27 @@ test_that("a bare DECIMAL or NUMERIC schema type works in every dialect", {
 
 test_that("the translation warning lists exactly translation_gaps()", {
   skip_if_no_querytest()
-  sql <- "SELECT EXTRACT(epoch FROM ts) AS e, a / b AS r FROM t"
-  mocks <- list(t = data.frame(ts = as.POSIXct("2024-01-01", tz = "UTC"), a = 1, b = 2))
-  schemas <- list(t = c(ts = "TIMESTAMPTZ"))
-  plan <- analyze(sql, mocks, "postgres", schemas = schemas)
+  sql <- "SELECT EXTRACT(NANOSECOND FROM tm) AS n, a / b AS r FROM t"
+  mocks <- list(t = data.frame(tm = "10:00:00", a = 1L, b = 2L))
+  schemas <- list(t = c(tm = "TIME"))
+  plan <- analyze(sql, mocks, "snowflake", schemas = schemas)
   gaps <- translation_gaps(plan, "duckdb")
-  # 0.2.0 sees mocked column types: the TIMESTAMPTZ gap is on a mock column.
-  expect_true(any(grepl("TIMESTAMPTZ", gaps)))
-  w <- expect_warning(to_sql(plan, "duckdb"), class = "querytest_translation_warning")
+  # 0.2.0 sees mocked column types: the NANOSECOND gap exists only because
+  # `schemas` makes the mock column a TIME.
+  expect_true(any(grepl("NANOSECOND is not supported with TIME type", gaps)))
+  expect_false(any(grepl(
+    "NANOSECOND",
+    translation_gaps(analyze(sql, mocks, "snowflake"), "duckdb")
+  )))
+  w <- expect_warning(
+    run_mocked(sql, mocks, "snowflake", schemas = schemas),
+    class = "querytest_translation_gap_warning"
+  )
   expect_equal(w$gaps, gaps)
-  # run_mocked() translates to DuckDB for the default connection, and stops
-  # before running anything.
+  # run_mocked() translates to DuckDB for the default connection, and with
+  # strict_translation stops before running anything.
   err <- expect_error(
-    run_mocked(sql, mocks, "postgres", schemas = schemas, strict_translation = TRUE),
+    run_mocked(sql, mocks, "snowflake", schemas = schemas, strict_translation = TRUE),
     class = "querytest_unfaithful_translation_error"
   )
   # querytest-py's own message.
@@ -173,5 +181,5 @@ test_that("the translation warning lists exactly translation_gaps()", {
     paste0("strict translation: constructs not provably faithful to duckdb: ",
            paste(gaps, collapse = "; "))
   )
-  expect_no_warning(render_mocked(sql, mocks, "postgres", schemas = schemas))
+  expect_no_warning(render_mocked(sql, mocks, "snowflake", schemas = schemas))
 })

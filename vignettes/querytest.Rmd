@@ -95,7 +95,7 @@ run_mocked(sql, mocks = list(orders = orders), source_dialect = "postgres")
 `mocks` is a named list: each name is a table in the query, and each element
 is that table's rows.
 
-With no `con` argument, `run_mocked()` opens a fresh in-memory DuckDB
+With no `connection` argument, `run_mocked()` opens a fresh in-memory DuckDB
 database, runs the query there, and closes it again, so each call starts
 clean. Because querytest knows the query is about to meet DuckDB, it also
 translates it from `source_dialect` into DuckDB's dialect.
@@ -336,7 +336,7 @@ run_mocked(
    GROUP BY s.label ORDER BY s.label",
   list(orders = orders),
   "duckdb",
-  con = con
+  connection = con
 )
 #>      label total
 #> 1     Paid    25
@@ -355,7 +355,7 @@ run_mocked(
   "duckdb"
 )
 #> Error in `run_mocked()`:
-#> ! The query reads table(s) with no mock: `statuses`. With `con = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `con` where the table exists.
+#> ! The query reads table(s) with no mock: `statuses`. With `connection = NULL` the query runs on an empty in-memory DuckDB database, so every table must be mocked. Add a mock, or pass a `connection` where the table exists.
 ```
 
 ## Unused mocks, and `strict`
@@ -373,7 +373,7 @@ DBI::dbWriteTable(con, "orders", data.frame(
 ))
 
 # Typo: "ordrs" instead of "orders"
-run_mocked(sql, list(ordrs = orders), "duckdb", con = con)
+run_mocked(sql, list(ordrs = orders), "duckdb", connection = con)
 #> Error in `run_mocked()`:
 #> ! strict mode: mock keys that matched no table: ordrs
 #> mock `ordrs` matched no table; did you mean `orders`?
@@ -391,7 +391,7 @@ confidently wrong:
 
 
 ``` r
-run_mocked(sql, list(ordrs = orders), "duckdb", con = con, strict = FALSE)
+run_mocked(sql, list(ordrs = orders), "duckdb", connection = con, strict = FALSE)
 #>   status total
 #> 1   paid  1000
 ```
@@ -451,8 +451,8 @@ else. Pass it on each call, or set it once for a project with
 valid names, and a misspelled one gets a suggestion.
 
 `run_mocked()` renders the rewritten query for the database it runs on, and
-the connection decides which dialect that is: DuckDB with no `con` or a DuckDB
-one, SQLite with a SQLite one, and `source_dialect`, untranslated, with any
+the connection decides which dialect that is: DuckDB with no `connection` or a
+DuckDB one, SQLite with a SQLite one, and `source_dialect`, untranslated, with any
 other. A driver such as RPostgres or odbc does not say which dialect its
 database speaks, so querytest does not guess. `render_mocked()` always renders
 in `source_dialect`, and `to_sql()` renders a plan in any dialect you name.
@@ -474,21 +474,30 @@ run_mocked(
 ```
 
 When it cannot prove that, such as when the columns come from a passthrough
-table, it leaves the construct alone and warns: that construct is a
-**translation gap**. sqlglot's own warnings, such as "may produce different
-results", are translation gaps too. Each call gives one warning listing all
-of them:
+table, it leaves the construct alone and `run_mocked()` warns: that construct
+is a **translation gap**. sqlglot's own warnings, such as "RANDOM with seed is
+not supported in DuckDB", are translation gaps too. Each call gives one
+warning naming all of them:
 
 
 ``` r
-gapped <- to_sql(analyze("SELECT a / b AS ratio FROM real_table", list(), "postgres"), "duckdb")
-#> Warning in to_sql(analyze("SELECT a / b AS ratio FROM real_table", list(), : 1 translation gap for duckdb: a construct that may not keep its meaning.
-#> * integer division not provably faithful: a / b
-#> Set `strict_translation = TRUE` to make this an error.
+DBI::dbWriteTable(con, "real_table", data.frame(a = 7L, b = 2L))
+run_mocked("SELECT a / b AS ratio FROM real_table", list(), "postgres", connection = con)
+#> Warning in run_mocked("SELECT a / b AS ratio FROM real_table", list(),
+#> "postgres", : run_mocked() runs this query on your DuckDB connection, so it
+#> translated it from postgres to duckdb, and these constructs may not keep their
+#> postgres meaning: integer division not provably faithful: a / b. Pass
+#> `strict_translation = TRUE` to raise instead, or `connection =` to a postgres
+#> database to run it untranslated.
+#>   ratio
+#> 1   3.5
 ```
 
-`strict_translation = TRUE` on `run_mocked()` makes translation gaps an
-error, and `translation_gaps()` lists them for a plan.
+The real table's `7 / 2` came back as `3.5`, DuckDB's answer, where Postgres
+would say `3`. `strict_translation = TRUE` on `run_mocked()` makes translation
+gaps an error, and `translation_gaps()` lists them for a plan. `to_sql()`
+does not warn: when you name the dialect yourself, the translation is no
+surprise.
 
 ## Testing one CTE at a time
 
@@ -552,7 +561,8 @@ run_mocked("SELECT status, SUM(amont) AS total FROM orders GROUP BY status", lis
 
 * **One statement per call.** More than one raises a
   `querytest_multiple_statements_error`; a trailing `;` or comment is fine.
-  Run setup statements, such as `CREATE TEMP TABLE`, yourself on `con` first.
+  Run setup statements, such as `CREATE TEMP TABLE`, yourself on your
+  `connection` first.
 * **Mixed-case mock column names on case-folding engines.** A column you
   refer to as `"OrderId"` in Postgres or Snowflake cannot be mocked yet.
 * **Mocks are meant to be small.** Every mock row becomes a line of SQL, so
@@ -562,8 +572,8 @@ run_mocked("SELECT status, SUM(amont) AS total FROM orders GROUP BY status", lis
   one mock (more is a `querytest_mock_too_large_error`); Snowflake and
   BigQuery recommend statements under 1 MB, a few thousand rows. A mock of
   100,000 rows or more draws a `querytest_large_mock_warning`. To test
-  against that much data, load it into a table on `con` and leave the table
-  unmocked.
+  against that much data, load it into a table on your `connection` and leave
+  the table unmocked.
 
 
 

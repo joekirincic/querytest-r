@@ -34,17 +34,23 @@ Development version. User-visible changes since the proof of concept.
   Pass `strict = FALSE`, or set `options(querytest.strict = FALSE)`, to allow
   shared lists.
 * New options for project-wide defaults: `querytest.source_dialect`,
-  `querytest.strict`, `querytest.strict_translation` and `querytest.con`, a
-  factory for the default DuckDB connection. See `?querytest_options`.
+  `querytest.strict`, `querytest.strict_translation` and
+  `querytest.connection`, a factory for the default DuckDB connection. See
+  `?querytest_options`.
 * The default DuckDB connection no longer prints duckdb's notice about where
   it keeps extensions and secrets, and no longer asks, in an interactive
   session, whether to create `~/.duckdb` (#44). Extensions still go where
   duckdb itself would put them: an existing `~/.duckdb`, a location set with
   `options(duckdb.home =)`, or a per-session temporary directory.
-* Translation gaps produce one `querytest_translation_warning` per call,
-  listing every gap, by default. sqlglot's own translation warnings are now
-  translation gaps too. They no longer print to Python's stderr, and
-  `strict_translation = TRUE` makes them errors.
+* Translation gaps produce one `querytest_translation_gap_warning` per
+  `run_mocked()` call by default, in the words of Python querytest's
+  `TranslationGapWarning`: where the query ran, the two dialects, and every
+  gap by name. sqlglot's own translation warnings are translation gaps too.
+  They no longer print to Python's stderr, and `strict_translation = TRUE`
+  makes them errors. The class was `querytest_translation_warning` (#55).
+* `to_sql()` no longer warns about translation gaps, as Python's
+  `RewritePlan.to_sql()` does not: asking for another dialect by name is not
+  a surprise. `translation_gaps()` lists them (#55).
 
 ## New functions and arguments
 
@@ -54,6 +60,12 @@ Development version. User-visible changes since the proof of concept.
   rewritten SQL out one clause per line, for readable snapshots.
 
 ## Dialects
+
+* `run_mocked()`'s `con` argument is now `connection`, and comes before
+  `pretty`, as in Python querytest; the `querytest.con` option is now
+  `querytest.connection`. `con =` (also through `expect_query_result()`) and
+  a set `querytest.con` option are each a `querytest_invalid_argument_error`
+  that names the replacement, rather than being ignored (#56).
 
 * `run_mocked()` renders the query in the dialect of the database it runs
   on, worked out from the connection, and no longer takes `target_dialect`.
@@ -79,6 +91,12 @@ Development version. User-visible changes since the proof of concept.
   or a misspelt argument name, which gets a suggestion.
 
 ## Errors and diagnostics
+
+* querytest-py's `InvalidArgumentError`, `InvalidMocksError`,
+  `InvalidSchemasError` and `UnsupportedColumnError`, raised by releases
+  after 0.2.0, arrive as `querytest_invalid_argument_error`,
+  `querytest_invalid_mocks_error`, `querytest_invalid_schemas_error` and
+  `querytest_unsupported_column_error`, not as `querytest_python_error`.
 
 * Database errors from `run_mocked()` are `querytest_execution_error`s. They
   carry the rewritten SQL (`sql`), the driver's error (`parent`) and, where a

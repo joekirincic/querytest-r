@@ -29,16 +29,24 @@ dialect. Done by sqlglot, with querytest's fixes where sqlglot's output would
 change the query's meaning. `render_mocked()` never translates.
 
 **Translation gap**: a construct that translation may not render faithfully.
-Reported as one `querytest_translation_warning` per call, or a
+Reported by `run_mocked()` as one `querytest_translation_gap_warning` per
+call (Python's `TranslationGapWarning`), or a
 `querytest_unfaithful_translation_error` with `strict_translation = TRUE`;
-listed by `translation_gaps()`. A render in the source dialect has none.
+listed by `translation_gaps()`. `to_sql()` does not report them: there the
+translation was asked for. A render in the source dialect has none.
 
 _Avoid_: "transpile" for what `render_mocked()` does.
 
 ## Parity
 
 **Parity**: the R and Python public APIs are meant to be identical in
-function names, argument names, order and defaults, and conditions. A
-difference is either documented as deliberate (`con` for Python's
-`connection`, which follows DBI; `strict = TRUE` by default, see
-`?querytest_options`) or a gap to close.
+function names, argument names, order and defaults, conditions, and the text
+a user would match on, each in its language's idiom. Where they differ, one
+of them is wrong, unless the difference is recorded as deliberate (`strict =
+TRUE` by default, see `?querytest_options`). The connection argument is
+`connection` in both, not DBI's `con`. See
+`docs/adr/0002-parity-names-and-renamed-arguments.md`.
+
+**Removed argument**: an argument or option that was renamed or removed. It
+is never ignored or taken for a typo: it fails with a
+`querytest_invalid_argument_error` that names what replaced it.

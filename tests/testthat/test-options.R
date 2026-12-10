@@ -59,10 +59,10 @@ test_that("a bad option value is a classed error", {
   expect_error(render_mocked("SELECT 1", list(), "duckdb"), class = "querytest_invalid_argument_error")
 })
 
-test_that("the querytest.con option configures the default connection", {
+test_that("the querytest.connection option configures the default connection", {
   skip_if_no_querytest()
   opened <- list()
-  withr::local_options(querytest.con = function() {
+  withr::local_options(querytest.connection = function() {
     con <- DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))
     opened[[length(opened) + 1L]] <<- con
     con
@@ -80,18 +80,18 @@ test_that("the querytest.con option configures the default connection", {
   )
 })
 
-test_that("querytest.con must be a function returning a DuckDB connection", {
+test_that("querytest.connection must be a function returning a DuckDB connection", {
   expect_error(
-    withr::with_options(list(querytest.con = "duckdb"), default_con()),
+    withr::with_options(list(querytest.connection = "duckdb"), default_con()),
     "function of no arguments",
     class = "querytest_invalid_argument_error"
   )
   expect_error(
-    withr::with_options(list(querytest.con = function() 42), default_con()),
+    withr::with_options(list(querytest.connection = function() 42), default_con()),
     "must return a DuckDB connection",
     class = "querytest_invalid_argument_error"
   )
-  con <- withr::with_options(list(querytest.con = NULL), default_con())
+  con <- withr::with_options(list(querytest.connection = NULL), default_con())
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   expect_s4_class(con, "duckdb_connection")
 })
@@ -122,4 +122,28 @@ test_that("pretty = TRUE renders in the target dialect", {
   expect_match(pretty, "CAST(x AS TEXT)", fixed = TRUE)
   expect_error(render_mocked("SELECT 1", list(), "duckdb", pretty = NA),
                class = "querytest_invalid_argument_error")
+})
+
+test_that("the old querytest.con option is an error that names its replacement", {
+  # Set under its old name, a project's default connection would otherwise
+  # stop being used without a word (#56).
+  withr::local_options(querytest.con = function() DBI::dbConnect(duckdb::duckdb()))
+  err <- expect_error(
+    run_mocked("SELECT 1 AS x", list(), "duckdb"),
+    "`querytest.connection`",
+    class = "querytest_invalid_argument_error"
+  )
+  expect_equal(err$argument, "querytest.con")
+  # Whatever connection is passed: the option is a mistake either way.
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  expect_error(
+    run_mocked("SELECT 1 AS x", list(), "duckdb", connection = con),
+    class = "querytest_invalid_argument_error"
+  )
+  expect_error(
+    expect_query_result("SELECT 1 AS x", list(), data.frame(x = 1), "duckdb"),
+    "`querytest.connection`",
+    class = "querytest_invalid_argument_error"
+  )
 })
