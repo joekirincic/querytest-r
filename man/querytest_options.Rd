@@ -36,10 +36,12 @@ says so.)
 Without this option, the default connection keeps DuckDB's downloaded
 extensions where a plain \code{duckdb::duckdb()} would (see
 \code{?duckdb::duckdb_storage}), but without duckdb's storage notice or its
-offer to create \verb{~/.duckdb}. The example below leaves DuckDB's session
-time zone alone: pinning it with \verb{SET TimeZone = 'UTC'} makes every
-call load the ICU extension, and fail where it cannot be downloaded. See
-"Timestamps and time zones" in \code{\link[=render_mocked]{render_mocked()}}.
+offer to create \verb{~/.duckdb}. Its session time zone is UTC (see
+"Timestamps and time zones" in \code{\link[=render_mocked]{render_mocked()}}); a connection from
+this option is left as the factory makes it. The example below leaves
+the zone alone: pinning it with \verb{SET TimeZone = 'UTC'} in the factory
+makes every call load the ICU extension, and fail where it cannot be
+downloaded.
 \item \code{querytest.envname}: the name of the virtual environment
 \code{\link[=install_querytest]{install_querytest()}} creates and later sessions use. \code{"r-querytest"} by
 default.

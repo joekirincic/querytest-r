@@ -175,12 +175,23 @@ For a \code{TIMESTAMPTZ} column, add a schema entry. DuckDB's time-zone-aware
 functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its ICU extension,
 which DuckDB downloads on first use; on a machine without network access
 they fail with an "Extension Autoloading Error". Once ICU is loaded,
-DuckDB's session time zone is the machine's, and those functions bucket in
-it. A connection that runs \verb{SET TimeZone = 'UTC'} uses UTC instead, but
-that statement loads ICU itself, downloading it if it is not installed. In
-a \code{querytest.connection} factory (see \link{querytest_options}) it runs for every call,
-so on a machine that cannot download ICU every query fails, even one that
-never touches a time zone. Do it only if your queries need ICU anyway.
+those functions bucket in the session time zone.
+
+\strong{The default connection of \code{\link[=run_mocked]{run_mocked()}} runs in UTC}, whatever the
+machine's time zone, as in Python querytest, so such a query gives the
+same rows on every machine. R's duckdb does not bundle ICU, so querytest
+never loads it just to set the zone: when ICU is installed it is loaded
+and the zone set to UTC before the query runs; when the query itself makes
+DuckDB download and load ICU, the query is run again in UTC (once: from
+then on ICU is installed). A query that needs no ICU never loads it.
+
+Your own \code{connection} keeps whatever zone you give it, and so does a
+connection from a \code{querytest.connection} factory (see
+\link{querytest_options}). To run in another zone, pass a DuckDB connection on
+which you have run \verb{SET TimeZone}; the query is translated for it just the
+same. That statement loads ICU, downloading it if it is not installed, so
+in a factory it runs for every call, and on a machine that cannot download
+ICU every query fails, even one that never touches a time zone.
 }
 
 \section{Dialects}{

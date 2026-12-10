@@ -35,10 +35,12 @@
 #'   Without this option, the default connection keeps DuckDB's downloaded
 #'   extensions where a plain `duckdb::duckdb()` would (see
 #'   `?duckdb::duckdb_storage`), but without duckdb's storage notice or its
-#'   offer to create `~/.duckdb`. The example below leaves DuckDB's session
-#'   time zone alone: pinning it with `SET TimeZone = 'UTC'` makes every
-#'   call load the ICU extension, and fail where it cannot be downloaded. See
-#'   "Timestamps and time zones" in [render_mocked()].
+#'   offer to create `~/.duckdb`. Its session time zone is UTC (see
+#'   "Timestamps and time zones" in [render_mocked()]); a connection from
+#'   this option is left as the factory makes it. The example below leaves
+#'   the zone alone: pinning it with `SET TimeZone = 'UTC'` in the factory
+#'   makes every call load the ICU extension, and fail where it cannot be
+#'   downloaded.
 #' * `querytest.envname`: the name of the virtual environment
 #'   [install_querytest()] creates and later sessions use. `"r-querytest"` by
 #'   default.
@@ -120,6 +122,62 @@ default_con <- function(call = NULL) {
     )
   }
   con
+}
+
+# The default connection's session time zone is UTC, as Python querytest's
+# is (querytest-r#58), so a query that buckets or extracts from a
+# TIMESTAMPTZ gives the same rows on every machine. The zone is ICU's
+# setting, and R's duckdb does not bundle ICU: `SET TimeZone` would load it,
+# downloading it if it is not installed, on every call, even for queries that
+# never touch a time zone. So the zone is pinned up front only when ICU is
+# already installed (or built in). When a query autoloads ICU instead, the
+# zone is the machine's for that run, so the default connection is pinned
+# then and the query run again: the connection is a fresh in-memory
+# database with nothing but the mocks, so a second run changes nothing but
+# the zone. From then on ICU is installed, and later calls pin it up front.
+#
+# A `querytest.connection` factory is the user's own configuration, and is
+# left as it is.
+run_on_default <- function(con, rendered, mocks, source_dialect, target_dialect,
+                           call = NULL) {
+  own <- is.null(getOption("querytest.connection"))
+  pinned <- own && pin_utc(con)
+  out <- run_query(con, rendered, mocks, source_dialect, target_dialect, call)
+  if (own && !pinned && icu_state(con)$loaded && pin_utc(con)) {
+    out <- run_query(con, rendered, mocks, source_dialect, target_dialect, call)
+  }
+  out
+}
+
+# Whether ICU is installed and whether it is loaded on `con`. Reading
+# duckdb_extensions() never installs or loads anything.
+icu_state <- function(con) {
+  x <- DBI::dbGetQuery(
+    con,
+    "SELECT installed, loaded FROM duckdb_extensions() WHERE extension_name = 'icu'"
+  )
+  list(installed = isTRUE(x$installed[1L]), loaded = isTRUE(x$loaded[1L]))
+}
+
+# Set `con`'s session time zone to UTC if ICU is installed or loaded, without
+# downloading anything. TRUE if it did. A failure (an ICU that will not load)
+# leaves the zone alone: a query that needs ICU then fails with DuckDB's own
+# error, and one that does not still runs.
+pin_utc <- function(con) {
+  icu <- icu_state(con)
+  if (!icu$installed && !icu$loaded) {
+    return(FALSE)
+  }
+  tryCatch(
+    {
+      if (!icu$loaded) {
+        DBI::dbExecute(con, "LOAD icu")
+      }
+      DBI::dbExecute(con, "SET TimeZone = 'UTC'")
+      TRUE
+    },
+    error = function(e) FALSE
+  )
 }
 
 # The driver behind the default connection (querytest-r#44). Since 1.5.5,

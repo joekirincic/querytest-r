@@ -22,7 +22,9 @@ test is written in. Never guessed: an argument, or the
 from its connection. DuckDB for no connection (the **default connection**, a
 fresh in-memory DuckDB database) or a DuckDB one, SQLite for an RSQLite one,
 and the source dialect for any other. See
-`docs/adr/0001-the-connection-decides-the-target-dialect.md`.
+`docs/adr/0001-the-connection-decides-the-target-dialect.md`. The default
+connection's session time zone is UTC wherever DuckDB's ICU extension is
+involved, as in Python.
 
 **Translation**: rendering a query in a target dialect other than its source
 dialect. Done by sqlglot, with querytest's fixes where sqlglot's output would
