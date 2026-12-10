@@ -103,12 +103,23 @@
 #' functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its ICU extension,
 #' which DuckDB downloads on first use; on a machine without network access
 #' they fail with an "Extension Autoloading Error". Once ICU is loaded,
-#' DuckDB's session time zone is the machine's, and those functions bucket in
-#' it. A connection that runs `SET TimeZone = 'UTC'` uses UTC instead, but
-#' that statement loads ICU itself, downloading it if it is not installed. In
-#' a `querytest.connection` factory (see [querytest_options]) it runs for every call,
-#' so on a machine that cannot download ICU every query fails, even one that
-#' never touches a time zone. Do it only if your queries need ICU anyway.
+#' those functions bucket in the session time zone.
+#'
+#' **The default connection of [run_mocked()] runs in UTC**, whatever the
+#' machine's time zone, as in Python querytest, so such a query gives the
+#' same rows on every machine. R's duckdb does not bundle ICU, so querytest
+#' never loads it just to set the zone: when ICU is installed it is loaded
+#' and the zone set to UTC before the query runs; when the query itself makes
+#' DuckDB download and load ICU, the query is run again in UTC (once: from
+#' then on ICU is installed). A query that needs no ICU never loads it.
+#'
+#' Your own `connection` keeps whatever zone you give it, and so does a
+#' connection from a `querytest.connection` factory (see
+#' [querytest_options]). To run in another zone, pass a DuckDB connection on
+#' which you have run `SET TimeZone`; the query is translated for it just the
+#' same. That statement loads ICU, downloading it if it is not installed, so
+#' in a factory it runs for every call, and on a machine that cannot download
+#' ICU every query fails, even one that never touches a time zone.
 #'
 #' @section Dialects:
 #' `source_dialect`, and the dialect argument of [to_sql()] and
@@ -245,6 +256,9 @@ render_mocked <- function(sql,
 #' naming it. Pass your own `connection` to let unmocked tables resolve against a
 #' real database.
 #'
+#' Its session time zone is UTC wherever DuckDB's ICU extension is involved:
+#' see "Timestamps and time zones" in [render_mocked()].
+#'
 #' The default connection returns `BIGINT` results as doubles. For exact
 #' 64-bit results, pass
 #' `connection = DBI::dbConnect(duckdb::duckdb(bigint = "integer64"))`, or
@@ -330,6 +344,9 @@ run_mocked <- function(sql,
     }
     connection <- default_con(call)
     on.exit(DBI::dbDisconnect(connection, shutdown = TRUE), add = TRUE)
+    return(run_on_default(
+      connection, rendered, mocks, source_dialect, target_dialect, call
+    ))
   }
 
   run_query(connection, rendered, mocks, source_dialect, target_dialect, call)

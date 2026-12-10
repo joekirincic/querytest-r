@@ -19,6 +19,14 @@ Development version. User-visible changes since the proof of concept.
   the warning by class (#45).
 * `?render_mocked` now says that once DuckDB's ICU extension is loaded, its
   session time zone is the machine's, and what pinning it to UTC costs (#45).
+* `run_mocked()`'s default connection runs in UTC, whatever the machine's
+  time zone, as Python querytest's does, so a query that buckets or extracts
+  from a `TIMESTAMPTZ` gives the same rows on every machine. R's duckdb does
+  not bundle the ICU extension that holds the zone, so querytest pins it
+  only when ICU is already installed; when a query makes DuckDB download ICU,
+  the query runs again in UTC. A query that needs no ICU never loads it, and
+  your own `connection` or `querytest.connection` factory keeps its zone
+  (#58).
 * `POSIXct` fractional seconds are rounded to the nearest microsecond.
   They were truncated, which sent about half of all such values one
   microsecond low (#39).

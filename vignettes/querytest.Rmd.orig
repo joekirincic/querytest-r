@@ -214,6 +214,8 @@ querytest warns about such a column with a `querytest_timezone_warning`.
 
 For a `TIMESTAMPTZ` column, add a `schemas` entry; DuckDB's time-zone
 functions also need its ICU extension, which may not be installable offline.
+The default connection runs them in UTC on every machine, as Python
+querytest's does.
 
 ## Table names
 
