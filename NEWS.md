@@ -9,7 +9,13 @@ Development version. User-visible changes since the proof of concept.
   empty mocks, need no `schemas`. Only a column that is entirely a bare `NA`
   still does; querytest lists every such column at once, as `table.column`.
 * `POSIXct` values are written into the SQL on the UTC clock, on every
-  machine, and round-trip as the same instant.
+  machine, and round-trip as the same instant. Python querytest types its
+  aware `datetime` as `TIMESTAMPTZ` instead, because DuckDB's Python driver
+  returns a `TIMESTAMP` without a zone; `?render_mocked` and
+  `docs/adr/0004-datetime-mock-types-differ-from-python.md` explain.
+* A double column is a `DOUBLE`, with or without values, as a Python `float`
+  is in Python querytest. It was a bare decimal literal, which DuckDB reads
+  as a `DECIMAL`, so `0.1 * 3` was decimal arithmetic.
 * A mock date-time column with no time zone, such as
   `as.POSIXct("2024-01-31 21:00:00")`, draws a `querytest_timezone_warning`,
   once per call, listing every such column as `table.column`. Its values
@@ -33,7 +39,6 @@ Development version. User-visible changes since the proof of concept.
 * `schemas` accepts full type strings, such as `DECIMAL(18,2)`,
   `VARCHAR(10)` and `INT[]`.
 * `integer64` mock columns are supported, as exact `BIGINT`s.
-* A double column containing `NaN` or `Inf` becomes `DOUBLE`.
 
 ## Defaults and options
 

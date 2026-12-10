@@ -119,8 +119,11 @@ infer_type <- function(x) {
   if (inherits(x, c("POSIXct", "POSIXlt"))) {
     return("TIMESTAMP")
   }
-  # NaN and +-Inf have no literal form either (querytest-r#30).
-  if (is.double(x) && !is.object(x) && any(is.nan(x) | is.infinite(x))) {
+  # A double is a DOUBLE, as a Python float is in querytest-py: a bare
+  # decimal literal such as 0.1 is a DECIMAL in DuckDB (and a NUMERIC in
+  # Postgres), so arithmetic on it was decimal arithmetic. NaN and +-Inf have
+  # no literal form at all (querytest-r#30).
+  if (is.double(x) && !is.object(x) && is.null(dim(x))) {
     return("DOUBLE")
   }
   if (length(x) > 0L && (!all(value_missing(x)) || is_bare_na(x))) {

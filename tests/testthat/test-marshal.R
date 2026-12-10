@@ -13,12 +13,12 @@ test_that("integer and double are sent faithfully, never coerced", {
   expect_type(enc(c(1L, 2L))$values[[1]], "integer")
 })
 
-test_that("NaN and Inf are sent as values and type their column as DOUBLE", {
+test_that("NaN and Inf are sent as values in a DOUBLE column", {
   expect_equal(enc(c(1.5, NaN, Inf, -Inf))$values, list(1.5, NaN, Inf, -Inf))
   expect_equal(infer_type(c(1.5, NaN)), "DOUBLE")
   expect_equal(infer_type(c(-Inf, NA)), "DOUBLE")
   expect_equal(infer_type(NaN), "DOUBLE")
-  expect_equal(infer_type(c(1.5, NA)), NA_character_)
+  expect_equal(infer_type(c(1.5, NA)), "DOUBLE")
 })
 
 test_that("factors are sent as their labels", {
@@ -138,9 +138,11 @@ test_that("types come from the R class only where values cannot supply them", {
   expect_equal(infer_type(NA_real_), "DOUBLE")
   expect_equal(infer_type(NA_character_), "VARCHAR")
   expect_equal(infer_type(factor(NA)), "VARCHAR")
+  # A double is a DOUBLE, with values or without (as a Python float is).
+  expect_equal(infer_type(1.5), "DOUBLE")
+  expect_equal(infer_type(c(1, 2)), "DOUBLE")
   # Values type the column: no inference.
   expect_equal(infer_type(c(1L, NA)), NA_character_)
-  expect_equal(infer_type(1.5), NA_character_)
   expect_equal(infer_type("a"), NA_character_)
   expect_equal(infer_type(TRUE), NA_character_)
   # A bare NA is the one case left to a schema entry.
