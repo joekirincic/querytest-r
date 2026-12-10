@@ -48,8 +48,8 @@ test_that("the installed querytest-py is in the tested range", {
 })
 
 test_that("the type names the docs use resolve against the live sqlglot", {
-  # SqlglotType is generated from sqlglot, so its names can drift without
-  # either package changing.
+  # querytest's type enum (QueryTestType; SqlglotType in 0.2.0) is generated
+  # from sqlglot, so its names can drift without either package changing.
   skip_if_no_querytest()
   documented <- c(
     "INT", "INTEGER", "BIGINT", "DOUBLE", "DECIMAL", "NUMERIC", "TEXT",
@@ -196,4 +196,30 @@ test_that("a module that could not be imported at load is tried again", {
     .package = "reticulate"
   )
   expect_error(querytest_module(), "still missing")
+})
+
+test_that("the bridge finds querytest's type enum under either name", {
+  # querytest-py renamed SqlglotType to QueryTestType after 0.2.0, and R asks
+  # for querytest>=0.2.0, so the bridge must work with both.
+  skip_if_no_querytest()
+  find <- bridge()$`_type_enum`
+  module <- function(...) {
+    m <- reticulate::import("types")$SimpleNamespace()
+    enums <- list(...)
+    for (name in names(enums)) {
+      reticulate::py_set_attr(
+        m, name,
+        reticulate::py_eval(sprintf("__import__('enum').Enum('%s', ['DATE'])", enums[[name]]))
+      )
+    }
+    m
+  }
+  enum_name <- function(e) reticulate::py_to_r(reticulate::py_get_attr(e, "__name__"))
+  expect_equal(enum_name(find(module(QueryTestType = "New"))), "New")
+  expect_equal(enum_name(find(module(SqlglotType = "Old"))), "Old")
+  # Both present: the new name wins.
+  expect_equal(enum_name(find(module(QueryTestType = "New", SqlglotType = "Old"))), "New")
+  expect_error(find(module()), "neither QueryTestType nor SqlglotType")
+  # And the installed querytest's, whichever it is called.
+  expect_true(all(c("DATE", "TIMESTAMPTZ", "DECIMAL") %in% sqlglot_type_names()))
 })

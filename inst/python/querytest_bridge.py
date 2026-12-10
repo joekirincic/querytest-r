@@ -31,7 +31,7 @@ from importlib import metadata as _metadata
 from typing import Any
 
 import querytest as _qt
-from querytest import QuerytestError, SqlglotType, UnfaithfulTranslationError
+from querytest import QuerytestError, UnfaithfulTranslationError
 from sqlglot import exp as _exp
 
 _ANSI = _re.compile(r"\x1b\[[0-9;]*m")
@@ -43,6 +43,21 @@ _REPORTED_WARNINGS = tuple(
     for cls in (getattr(_qt, name, None) for name in ("LargeMockWarning",))
     if cls is not None
 )
+
+
+
+def _type_enum(module):
+    """querytest's enum of SQL type names: `QueryTestType` from the release
+    after 0.2.0, `SqlglotType` in 0.2.0 (querytest-py#58 renamed it). R asks
+    for querytest>=0.2.0, so either may be installed."""
+    for name in ("QueryTestType", "SqlglotType"):
+        enum = getattr(module, name, None)
+        if enum is not None:
+            return enum
+    raise ImportError("querytest has neither QueryTestType nor SqlglotType")
+
+
+_TYPES = _type_enum(_qt)
 
 _DECODERS = {
     "date": _dt.date.fromisoformat,
@@ -197,7 +212,7 @@ def translation_gaps(sql, mocks, source_dialect, schemas=None, target_dialect=No
 
 
 def type_names() -> list[str]:
-    return [t.name for t in SqlglotType]
+    return [t.name for t in _TYPES]
 
 
 def resolve_types(names, dialect):
