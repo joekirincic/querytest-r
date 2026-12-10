@@ -159,13 +159,12 @@ test_that("the translation warning lists exactly translation_gaps()", {
   gaps <- translation_gaps(plan, "duckdb")
   # 0.2.0 sees mocked column types: the TIMESTAMPTZ gap is on a mock column.
   expect_true(any(grepl("TIMESTAMPTZ", gaps)))
-  w <- expect_warning(
-    render_mocked(sql, mocks, "postgres", "duckdb", schemas = schemas),
-    class = "querytest_translation_warning"
-  )
+  w <- expect_warning(to_sql(plan, "duckdb"), class = "querytest_translation_warning")
   expect_equal(w$gaps, gaps)
+  # run_mocked() translates to DuckDB for the default connection, and stops
+  # before running anything.
   err <- expect_error(
-    render_mocked(sql, mocks, "postgres", "duckdb", schemas = schemas, strict_translation = TRUE),
+    run_mocked(sql, mocks, "postgres", schemas = schemas, strict_translation = TRUE),
     class = "querytest_unfaithful_translation_error"
   )
   # querytest-py's own message.

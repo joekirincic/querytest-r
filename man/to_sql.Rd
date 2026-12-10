@@ -4,16 +4,20 @@
 \alias{to_sql}
 \title{Render a plan's rewritten SQL}
 \usage{
-to_sql(plan, target_dialect = NULL, select_cte = NULL, pretty = FALSE)
+to_sql(plan, target_dialect = NULL, select_cte = NULL, ..., pretty = FALSE)
 }
 \arguments{
 \item{plan}{A \code{querytest_plan} from \code{\link[=analyze]{analyze()}}.}
 
 \item{target_dialect}{The dialect to render the rewritten query in. \code{NULL}
-means the same as \code{source_dialect}.}
+means the plan's \code{source_dialect}. See the Dialects section of
+\code{\link[=render_mocked]{render_mocked()}} for the valid names.}
 
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
+
+\item{...}{Must be empty. \code{pretty} must be named, as it is keyword-only in
+Python's \code{RewritePlan.to_sql()}.}
 
 \item{pretty}{If \code{TRUE}, format the rewritten SQL one clause per line,
 with each mock row on lines of its own, so a snapshot of it diffs
@@ -24,11 +28,14 @@ A single string.
 }
 \description{
 The R counterpart of Python's \code{RewritePlan.to_sql()}: renders the query
-that \code{\link[=analyze]{analyze()}} analysed, with its mocks injected as CTEs.
+that \code{\link[=analyze]{analyze()}} analysed, with its mocks injected as CTEs. This is the one
+place to ask for the rewritten query in a dialect other than its source,
+such as the DuckDB SQL that \code{\link[=run_mocked]{run_mocked()}} runs:
+\code{to_sql(analyze(sql, mocks, "postgres"), "duckdb")}.
 }
 \details{
 Translation gaps are reported as one \code{querytest_translation_warning},
-as in \code{\link[=render_mocked]{render_mocked()}} with \code{strict_translation = FALSE}.
+as in \code{\link[=run_mocked]{run_mocked()}} with \code{strict_translation = FALSE}.
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}

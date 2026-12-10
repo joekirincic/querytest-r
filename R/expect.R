@@ -33,8 +33,9 @@
 #'
 #' @inheritParams run_mocked
 #' @param expected A data frame (or tibble) of the rows you expect.
-#' @param ... Other arguments to [run_mocked()], by name: `target_dialect`,
-#'   `schemas`, `strict_translation`, `select_cte`, `con`.
+#' @param ... Other arguments to [run_mocked()], by name: `schemas`,
+#'   `strict_translation`, `select_cte`, `con`. The dialect the query runs in
+#'   follows from `con`, as in [run_mocked()].
 #' @param strict As in [run_mocked()]: `TRUE` by default (or the
 #'   `querytest.strict` option), so a mock or `schemas` key that matches
 #'   nothing is an error rather than a test of the wrong table.
@@ -72,7 +73,7 @@ expect_query_result <- function(sql,
       "querytest_invalid_argument_error",
       paste0(
         "Arguments in `...` are passed to `run_mocked()` and must be named, ",
-        "e.g. `schemas = list(...)` or `target_dialect = \"duckdb\"`."
+        "e.g. `schemas = list(...)` or `con = con`."
       ),
       call = call
     )
@@ -191,20 +192,17 @@ compare_rows <- function(actual, expected) {
   )
 }
 
-# The SQL that ran, for the failure message: as run_mocked() rendered it, but
-# pretty-printed and cut short.
+# The SQL that ran, for the failure message: as run_mocked() rendered it, in
+# the dialect of the connection it ran on, but pretty-printed and cut short.
 rendered_for_failure <- function(sql, mocks, source_dialect, dots, max_lines = 30L) {
-  target <- dots$target_dialect
-  if (is.null(target) && is.null(dots$con)) {
-    target <- "duckdb"
-  }
+  target <- run_target(source_dialect, dots$con)
   rendered <- tryCatch(
     suppressWarnings(
-      render_mocked(
-        sql, mocks, source_dialect,
-        target_dialect = target, schemas = dots$schemas, strict = FALSE,
-        strict_translation = FALSE, select_cte = dots$select_cte, pretty = TRUE
-      ),
+      render_impl(
+        sql, mocks, source_dialect, target,
+        schemas = dots$schemas, strict = FALSE, strict_translation = FALSE,
+        select_cte = dots$select_cte, call = NULL, pretty = TRUE
+      )$sql,
       classes = "querytest_warning"
     ),
     error = function(e) NULL
@@ -219,7 +217,14 @@ rendered_for_failure <- function(sql, mocks, source_dialect, dots, max_lines = 3
       "The rewritten SQL that ran:",
       utils::head(lines, max_lines),
       if (more > 0L) {
-        paste0("... ", more, " more lines: see `render_mocked(..., pretty = TRUE)`.")
+        paste0(
+          "... ", more, " more lines: see ",
+          if (is.null(target)) {
+            "`render_mocked(..., pretty = TRUE)`."
+          } else {
+            paste0("`to_sql(analyze(...), \"", target, "\", pretty = TRUE)`.")
+          }
+        )
       }
     ),
     collapse = "\n"
