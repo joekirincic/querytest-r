@@ -139,7 +139,9 @@ connection gets them as written.
 
 duckdb's R driver binds by position only, so on DuckDB, the default
 connection included, use positional placeholders (\verb{?}, \verb{$1}, or \verb{\%s} from
-Postgres) and an unnamed list. RSQLite takes both, but a numbered
+Postgres) and an unnamed list. This differs from Python querytest, whose
+DuckDB driver binds named parameters too, so a test with named
+placeholders that passes there fails here. RSQLite takes both, but a numbered
 placeholder (\verb{@1}, from Postgres \verb{$1}) needs an unnamed list too.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{run_mocked(

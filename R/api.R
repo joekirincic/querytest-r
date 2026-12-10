@@ -245,7 +245,9 @@ render_mocked <- function(sql,
 #'
 #' duckdb's R driver binds by position only, so on DuckDB, the default
 #' connection included, use positional placeholders (`?`, `$1`, or `%s` from
-#' Postgres) and an unnamed list. RSQLite takes both, but a numbered
+#' Postgres) and an unnamed list. This differs from Python querytest, whose
+#' DuckDB driver binds named parameters too, so a test with named
+#' placeholders that passes there fails here. RSQLite takes both, but a numbered
 #' placeholder (`@1`, from Postgres `$1`) needs an unnamed list too.
 #'
 #' ```r

@@ -91,6 +91,16 @@ test_that("params pass through expect_query_result()", {
 
 test_that("a Postgres integer division by a parameter is a translation gap", {
   skip_if_no_querytest()
+  # querytest-py's main branch, after 0.2.0, repeats a divisor to guard
+  # against division by zero, which asks for a positional parameter twice.
+  # querytest-py is fixing that; until it does, this test cannot pass with
+  # such a version, and skips there only. Remove the skip once no released
+  # querytest-py repeats a parameter.
+  rendered <- to_sql(analyze("SELECT a / %s AS r FROM t", m, "postgres"), "duckdb")
+  skip_if(
+    lengths(regmatches(rendered, gregexpr("?", rendered, fixed = TRUE))) > 1L,
+    "this querytest-py repeats a parameter in a divisor (fix pending in querytest-py)"
+  )
   # The parameter's type is unknown when the query is translated, so `/`
   # cannot be proven integer division, and DuckDB divides as it does.
   w <- expect_warning(
