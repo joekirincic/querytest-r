@@ -32,7 +32,10 @@ reads must still be mocked. To query real tables, pass \code{con} instead.
 Without this option, the default connection keeps DuckDB's downloaded
 extensions where a plain \code{duckdb::duckdb()} would (see
 \code{?duckdb::duckdb_storage}), but without duckdb's storage notice or its
-offer to create \verb{~/.duckdb}.
+offer to create \verb{~/.duckdb}. The example below leaves DuckDB's session
+time zone alone: pinning it with \verb{SET TimeZone = 'UTC'} makes every
+call load the ICU extension, and fail where it cannot be downloaded. See
+"Timestamps and time zones" in \code{\link[=render_mocked]{render_mocked()}}.
 \item \code{querytest.envname}: the name of the virtual environment
 \code{\link[=install_querytest]{install_querytest()}} creates and later sessions use. \code{"r-querytest"} by
 default.

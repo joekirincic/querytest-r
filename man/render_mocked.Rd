@@ -176,9 +176,11 @@ functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its ICU extensi
 which DuckDB downloads on first use; on a machine without network access
 they fail with an "Extension Autoloading Error". Once ICU is loaded,
 DuckDB's session time zone is the machine's, and those functions bucket in
-it: to make them use UTC everywhere, set \verb{SET TimeZone = 'UTC'} on the
-connection, for the default one through the \code{querytest.con} option (see
-\link{querytest_options}).
+it. A connection that runs \verb{SET TimeZone = 'UTC'} uses UTC instead, but
+that statement loads ICU itself, downloading it if it is not installed. In
+a \code{querytest.con} factory (see \link{querytest_options}) it runs for every call,
+so on a machine that cannot download ICU every query fails, even one that
+never touches a time zone. Do it only if your queries need ICU anyway.
 }
 
 \section{Dialects}{

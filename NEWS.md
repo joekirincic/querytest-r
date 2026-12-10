@@ -17,9 +17,8 @@ Development version. User-visible changes since the proof of concept.
   instant on another machine, and a test could pass on a laptop and fail in
   CI with nothing to say why. Build the column with `tz = "UTC"`, or silence
   the warning by class (#45).
-* `?querytest_options` now shows a `querytest.con` that loads DuckDB's ICU
-  extension also setting `TimeZone = 'UTC'`: once ICU is loaded, DuckDB's
-  session time zone is the machine's (#45).
+* `?render_mocked` now says that once DuckDB's ICU extension is loaded, its
+  session time zone is the machine's, and what pinning it to UTC costs (#45).
 * `POSIXct` fractional seconds are rounded to the nearest microsecond.
   They were truncated, which sent about half of all such values one
   microsecond low (#39).

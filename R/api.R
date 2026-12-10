@@ -104,9 +104,11 @@
 #' which DuckDB downloads on first use; on a machine without network access
 #' they fail with an "Extension Autoloading Error". Once ICU is loaded,
 #' DuckDB's session time zone is the machine's, and those functions bucket in
-#' it: to make them use UTC everywhere, set `SET TimeZone = 'UTC'` on the
-#' connection, for the default one through the `querytest.con` option (see
-#' [querytest_options]).
+#' it. A connection that runs `SET TimeZone = 'UTC'` uses UTC instead, but
+#' that statement loads ICU itself, downloading it if it is not installed. In
+#' a `querytest.con` factory (see [querytest_options]) it runs for every call,
+#' so on a machine that cannot download ICU every query fails, even one that
+#' never touches a time zone. Do it only if your queries need ICU anyway.
 #'
 #' @section Dialects:
 #' `source_dialect`, and the dialect argument of [to_sql()] and
