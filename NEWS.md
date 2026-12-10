@@ -27,6 +27,11 @@ Development version. User-visible changes since the proof of concept.
 * New options for project-wide defaults: `querytest.source_dialect`,
   `querytest.strict`, `querytest.strict_translation` and `querytest.con`, a
   factory for the default DuckDB connection. See `?querytest_options`.
+* The default DuckDB connection no longer prints duckdb's notice about where
+  it keeps extensions and secrets, and no longer asks, in an interactive
+  session, whether to create `~/.duckdb` (#44). Extensions still go where
+  duckdb itself would put them: an existing `~/.duckdb`, a location set with
+  `options(duckdb.home =)`, or a per-session temporary directory.
 * Translation gaps produce one `querytest_translation_warning` per call,
   listing every gap, by default. sqlglot's own translation warnings are now
   translation gaps too. They no longer print to Python's stderr, and
