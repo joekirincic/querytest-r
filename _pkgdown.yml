@@ -37,6 +37,7 @@ reference:
   contents:
   - querytest_options
   - querytest_available
+  - querytest_sitrep
 
 articles:
 - title: Guides

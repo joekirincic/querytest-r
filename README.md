@@ -26,7 +26,9 @@ pak::pak("joekirincic/querytest-r")
 
 The first time you use querytest, reticulate downloads the Python
 package, and Python 3.12 or later if you don’t have it. If you manage
-Python yourself, see `?querytest_available`.
+Python yourself, see `?querytest_available`. `querytest_sitrep()` says
+which Python querytest uses, why, and the versions of querytest and
+sqlglot in it.
 
 ## Quick start
 

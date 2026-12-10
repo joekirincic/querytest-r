@@ -1,0 +1,45 @@
+# querytest_sitrep(): which Python querytest uses and why, and the versions
+# that change results (querytest-r#46, #47).
+
+test_that("querytest_sitrep() reports the Python, why, and the versions", {
+  skip_if_no_querytest()
+  s <- querytest_sitrep()
+  expect_s3_class(s, "querytest_sitrep")
+  expect_true(s$available)
+  config <- reticulate::py_config()
+  expect_equal(s$python, config$python)
+  expect_false(is.na(s$chosen_by))
+  expect_equal(s$querytest_py, installed_querytest_version())
+  expect_equal(s$sqlglot, reticulate::import("importlib.metadata")$version("sqlglot"))
+  expect_equal(s$requirement, querytest_requirement())
+  expect_equal(s$duckdb, as.character(utils::packageVersion("duckdb")))
+  expect_match(s$duckdb_engine, "^v[0-9]")
+  out <- utils::capture.output(print(s))
+  expect_match(out[[1]], "^querytest ")
+  expect_true(any(grepl("^Python side: +available$", out)))
+  expect_true(any(grepl(paste0("^sqlglot: +", s$sqlglot, "$"), out)))
+  expect_true(any(grepl("chosen by:", out, fixed = TRUE)))
+  expect_true(any(grepl("supports >= ", out, fixed = TRUE)))
+})
+
+test_that("querytest_sitrep() reports a Python side that is not there without failing", {
+  local_mocked_bindings(querytest_available = function() FALSE)
+  local_mocked_bindings(py_available = function(initialize = FALSE) FALSE, .package = "reticulate")
+  withr::local_envvar(RETICULATE_PYTHON = NA)
+  s <- querytest_sitrep()
+  expect_false(s$available)
+  expect_true(is.na(s$python))
+  expect_true(is.na(s$querytest_py))
+  out <- utils::capture.output(print(s))
+  expect_true(any(grepl("NOT available", out, fixed = TRUE)))
+  expect_true(any(grepl("^Python: +\\(not started\\)$", out)))
+  expect_true(any(grepl("^querytest \\(Python\\): +\\(not available\\)", out)))
+  expect_true(any(grepl("RETICULATE_PYTHON: (unset)", out, fixed = TRUE)))
+})
+
+test_that("why reticulate chose the Python is said in reticulate's words", {
+  expect_equal(python_chosen_by(list(forced = "RETICULATE_PYTHON")), "RETICULATE_PYTHON")
+  expect_match(python_chosen_by(list(ephemeral = TRUE)), "managed environment")
+  expect_match(python_chosen_by(list()), "search")
+  expect_true(is.na(python_chosen_by(NULL)))
+})

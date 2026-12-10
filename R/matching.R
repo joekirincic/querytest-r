@@ -116,6 +116,49 @@ check_missing_schemas <- function(needs_schema, m, schemas, call = NULL) {
   )
 }
 
+# A mock the query uses must have columns, and every column its schema
+# names. querytest-py says so too, with its own wording, once it builds the
+# mock's CTE; R says it in R terms, with a suggestion for a misspelt column
+# (querytest-r#49). Mocks the query does not use are never built.
+check_mock_columns <- function(encoded, mocks, m, call = NULL) {
+  used <- function(tables) m$mock_keys[tables] %in% m$mocked
+  empty <- encoded$no_columns[used(encoded$no_columns)]
+  if (length(empty)) {
+    qt_abort(
+      "querytest_missing_schema_error",
+      paste0(
+        "Mock ", quoted(empty[[1L]]), " has no columns, so querytest cannot ",
+        "tell what columns the table has. Give the data frame its columns, ",
+        "even with no rows, e.g. `data.frame(id = integer(), status = ",
+        "character())`."
+      ),
+      call = call,
+      missing = data.frame(table = empty[[1L]], column = NA_character_)
+    )
+  }
+  extra <- encoded$schema_extra[used(encoded$schema_extra$table), , drop = FALSE]
+  if (nrow(extra) == 0L) {
+    return(invisible(NULL))
+  }
+  table <- extra$table[[1L]]
+  cols <- extra$column[extra$table == table]
+  have <- names(mocks[[table]])
+  near <- stats::setNames(lapply(cols, near_names, candidates = have), cols)
+  qt_abort(
+    "querytest_mock_shape_error",
+    paste0(
+      "`schemas` gives a type for ",
+      if (length(cols) == 1L) "a column" else "columns",
+      " that mock ", quoted(table), " does not have: ",
+      paste(describe_suggestions(cols, near), collapse = ", "), ". ",
+      "Its columns are ", quoted(have), "."
+    ),
+    call = call,
+    table = table,
+    columns = cols
+  )
+}
+
 # A `schemas = list(...)` that replaces the whole argument: the user's
 # entries, with the missing columns added under the key that already holds
 # that table's schema, or under the mock key.
