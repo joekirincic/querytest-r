@@ -32,6 +32,94 @@ SQL Server. An unknown name is a \code{querytest_invalid_argument_error} that
 suggests the nearest names, checked before anything is rewritten.
 }
 
+\section{How well each dialect is supported}{
+
+querytest accepts every name above, but it does not know every dialect
+equally well. sqlglot does the translation. On top of that, querytest
+corrects or reports the differences between engines that it knows of. How
+much a passing test tells you depends on which group your dialect is in:
+\itemize{
+\item \strong{Run as written}: \code{"duckdb"}; \code{"sqlite"} on an RSQLite connection; any
+dialect on a \code{connection} to your own database. Nothing is translated.
+The engine runs your SQL.
+\item \strong{Checked against the engine}: \code{"postgres"}. querytest's own tests run
+the same queries on PostgreSQL 16 and compare the results.
+\item \strong{Checked against the documentation}: \code{"snowflake"}, \code{"bigquery"} and
+\code{"redshift"}. The corrections are written from each engine's
+documentation and from expected results worked out by hand. They have
+not been run on the engine.
+\item \strong{Translated only}: every other name, including \code{"tsql"} (SQL Server),
+\code{"databricks"}, \code{"spark"}, \code{"mysql"}, \code{"oracle"} and \code{"trino"}. This is
+sqlglot's translation, with few corrections from querytest or none.
+Nobody has compared the results with the engine.
+}
+
+In the first three groups, a difference querytest doesn't know of can
+still pass silently, but the common ones are corrected or reported. In the
+last group, expect some queries that cannot run on DuckDB and some that
+run and return a different answer from your engine, with no translation
+gap reported.
+}
+
+\section{Known problems}{
+
+These are open at the time of the first release. The issue trackers have
+the current list.
+
+Snowflake:
+\itemize{
+\item A JSON path read as a string keeps its JSON quotes:
+\code{PARSE_JSON(p):status::STRING} returns \code{'"OK"'}, not \code{'OK'}
+(\href{https://github.com/joekirincic/querytest-py/issues/79}{querytest-py#79}).
+\item Division of a \code{NUMBER} keeps its scale in Snowflake (\code{1 / 3} is
+\code{0.333333}) and is a double on DuckDB (\href{https://github.com/joekirincic/querytest-py/issues/74}{querytest-py#74}).
+}
+
+Databricks and Spark:
+\itemize{
+\item The JSON path problem above, for \code{payload:plan} (\href{https://github.com/joekirincic/querytest-py/issues/79}{querytest-py#79}).
+\item \code{percentile} and \code{percentile_approx} return each other's answer
+(\href{https://github.com/joekirincic/querytest-py/issues/80}{querytest-py#80}).
+\item Division by zero returns infinity. Databricks returns \code{NULL} or raises,
+depending on ANSI mode (\href{https://github.com/joekirincic/querytest-py/issues/81}{querytest-py#81}).
+\item \code{unix_timestamp(ts)} on a timestamp column cannot run (\href{https://github.com/joekirincic/querytest-py/issues/87}{querytest-py#87}).
+\item \code{date_format(d, 'yyyy-MM-dd')} reports a translation gap that is false,
+so it raises with \code{strict_translation = TRUE} (\href{https://github.com/joekirincic/querytest-py/issues/88}{querytest-py#88}).
+}
+
+SQL Server (\code{"tsql"}):
+\itemize{
+\item A \code{POSIXct} mock column is typed as \code{ROWVERSION} and comes back as raw
+bytes. Give its type in \code{schemas}, as in
+\code{schemas = list("dbo.T" = c(t = "DATETIME2"))}
+(\href{https://github.com/joekirincic/querytest-r/issues/80}{querytest-r#80}).
+\item \code{AVG} of an integer column returns a fraction; SQL Server returns an
+integer (\href{https://github.com/joekirincic/querytest-py/issues/82}{querytest-py#82}).
+\item \verb{CAST(s AS varchar(3))} does not truncate, and
+\code{CONVERT(varchar(10), d, 120)} returns a full timestamp (\href{https://github.com/joekirincic/querytest-py/issues/83}{querytest-py#83}).
+\item \verb{CROSS APPLY} and \verb{OUTER APPLY} cannot run (\href{https://github.com/joekirincic/querytest-py/issues/84}{querytest-py#84}).
+\item \verb{TOP ... WITH TIES}, \code{+} between strings and the \code{MONEY} type cannot
+run (\href{https://github.com/joekirincic/querytest-py/issues/85}{querytest-py#85}).
+\item \verb{SELECT ... INTO} is run, not refused (\href{https://github.com/joekirincic/querytest-py/issues/86}{querytest-py#86}).
+}
+}
+
+\section{What to do about it}{
+
+\itemize{
+\item Turn on strict translation for the project, with
+\code{options(querytest.strict_translation = TRUE)}. A difference querytest
+knows of then fails the test instead of warning.
+\item Check a few results by hand when you start, against what your engine
+returns, for the functions your queries lean on.
+\item Run the queries that matter on your own engine too. Pass a \code{connection}
+to a test database: nothing is translated, and mocks still replace the
+tables.
+\item Report a difference you find. A wrong answer that passes silently is
+the kind of bug querytest most wants to hear about.
+}
+}
+
 \section{Settings}{
 
 A dialect name can carry settings after a comma, each written as
