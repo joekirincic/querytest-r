@@ -2,6 +2,14 @@
 
 Development version. User-visible changes since the proof of concept.
 
+## Documentation
+
+* `?dialects` says how well each dialect is supported: run as written,
+  checked against the engine (Postgres), checked against the documentation
+  (Snowflake, BigQuery, Redshift) or translated only (every other dialect,
+  including SQL Server and Databricks), with the known problems for each and
+  what to do about them. The getting-started vignette points to it. (#81)
+
 ## Types
 
 * A column's SQL type now comes from its R class wherever its values cannot
