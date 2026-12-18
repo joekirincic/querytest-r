@@ -461,6 +461,14 @@ else. Pass it on each call, or set it once for a project with
 names and the settings a name can carry, and a misspelled one gets a
 suggestion.
 
+querytest does not know every dialect equally well. Postgres is checked
+against a real PostgreSQL; Snowflake, BigQuery and Redshift are checked
+against their documentation; every other dialect, including SQL Server
+(`"tsql"`) and Databricks, is translated by sqlglot with little or no
+checking, so a query may fail to run or return a different answer from your
+engine without a warning. `?dialects` says what a passing test rests on for
+each group and lists the known problems.
+
 `run_mocked()` renders the rewritten query for the database it runs on, and
 the connection decides which dialect that is: DuckDB with no `connection` or a
 DuckDB one, SQLite with a SQLite one, and `source_dialect`, untranslated, with any
