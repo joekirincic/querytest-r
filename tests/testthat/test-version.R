@@ -5,7 +5,7 @@ test_that("the supported range runs from the pin to the next minor", {
   expect_equal(querytest_py_supported("0.1.0"), c(min = "0.1.0", below = "0.2.0"))
   expect_equal(querytest_py_supported("v0.2.3"), c(min = "0.2.3", below = "0.3.0"))
   expect_equal(querytest_py_supported("1.4.0"), c(min = "1.4.0", below = "1.5.0"))
-  expect_equal(querytest_py_supported(), c(min = "0.2.0", below = "0.3.0"))
+  expect_equal(querytest_py_supported(), c(min = "0.3.0", below = "0.4.0"))
 })
 
 test_that("a version inside the range passes silently", {
@@ -18,7 +18,7 @@ test_that("a version inside the range passes silently", {
 test_that("an older version is a classed error naming the fix", {
   err <- expect_error(
     check_querytest_version("0.0.9", c(min = "0.1.0", below = "0.2.0")),
-    "reticulate::py_install(\"querytest>=0.2.0\")",
+    "reticulate::py_install(\"querytest>=0.3.0\")",
     fixed = TRUE,
     class = "querytest_python_version_error"
   )
@@ -68,7 +68,7 @@ test_that("the type names the docs use resolve against the live sqlglot", {
 
 test_that("loading the package declares what it needs from Python", {
   declared <- reticulate::py_require()
-  expect_true("querytest>=0.2.0" %in% declared$packages)
+  expect_true("querytest>=0.3.0" %in% declared$packages)
   from_querytest <- Filter(function(x) x$requested_from == "querytest", declared$history)
   expect_equal(from_querytest[[1L]]$python_version, ">=3.12")
 })
@@ -125,7 +125,7 @@ test_that("a Python without querytest is an error that says which and what to do
   expect_no_match(msg, "py_last_error", fixed = TRUE)
   expect_match(msg, "/proj/.venv/bin/python (chosen by VIRTUAL_ENV)", fixed = TRUE)
   expect_match(msg, "Sys.setenv(RETICULATE_PYTHON = \"managed\")", fixed = TRUE)
-  expect_match(msg, "reticulate::py_install(\"querytest>=0.2.0\")", fixed = TRUE)
+  expect_match(msg, "reticulate::py_install(\"querytest>=0.3.0\")", fixed = TRUE)
 
   # An environment named r-reticulate is used without being "forced".
   msg <- python_unavailable_message(missing, list(python = "/r-reticulate/bin/python"))
@@ -199,8 +199,8 @@ test_that("a module that could not be imported at load is tried again", {
 })
 
 test_that("the bridge finds querytest's type enum under either name", {
-  # querytest-py renamed SqlglotType to QueryTestType after 0.2.0, and R asks
-  # for querytest>=0.2.0, so the bridge must work with both.
+  # querytest-py renamed SqlglotType to QueryTestType after 0.2.0. R asks for
+  # querytest>=0.3.0, which has the new name; the bridge still looks for both.
   skip_if_no_querytest()
   find <- bridge()$`_type_enum`
   module <- function(...) {

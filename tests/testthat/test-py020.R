@@ -75,6 +75,30 @@ test_that("mock column names that are not bare identifiers work", {
   expect_equal(as.integer(out$s), 3L)
 })
 
+test_that("a mock column name in double quotes is quoted in the rewrite", {
+  skip_if_no_querytest()
+  # What vignette("querytest") tells you to do for a mixed-case column on an
+  # engine that folds case. Unquoted, the mock column would be OrderId, which
+  # Postgres reads as orderid and Snowflake as ORDERID.
+  m <- list(orders = data.frame(`"OrderId"` = 1:2, check.names = FALSE))
+  sql <- 'SELECT "OrderId" FROM orders'
+  for (dialect in c("postgres", "snowflake")) {
+    expect_match(render_mocked(sql, m, dialect), '1 AS "OrderId"', fixed = TRUE)
+  }
+  expect_no_match(
+    render_mocked(sql, list(orders = data.frame(OrderId = 1:2)), "postgres"),
+    'AS "OrderId"',
+    fixed = TRUE
+  )
+  # `schemas` names the column the same way.
+  expect_match(
+    render_mocked(sql, m, "postgres", schemas = list(orders = c(`"OrderId"` = "BIGINT"))),
+    'CAST(1 AS BIGINT) AS "OrderId"',
+    fixed = TRUE
+  )
+  expect_equal(run_mocked(sql, m, "postgres")$OrderId, 1:2)
+})
+
 test_that("execution errors translate suffixed mock CTE names", {
   skip_if_no_querytest()
   # `a.b` and `a__b` share a base CTE name, so one is suffixed.
@@ -95,21 +119,16 @@ test_that("parameterized and nested schema types are sent as written (#27)", {
   expect_equal(as.numeric(out$rate), c(1.2345, 0.0001))
   expect_equal(as.numeric(out$converted), c(123.45, 0.01))
   expect_equal(out$ty[[1]], "DECIMAL(18,4)")
-  # querytest-py after 0.2.0 reports that rounding as a translation gap
-  # (a bare Postgres NUMERIC is unbounded); 0.2.0 does not. Expect the
-  # warning exactly where translation_gaps() lists it.
+  # That rounding is a translation gap: a bare Postgres NUMERIC is unbounded.
+  # The warning lists exactly what translation_gaps() does.
   bare_schema <- list(fx = c(rate = "decimal"))
   gaps <- translation_gaps(analyze(sql, list(fx = fx), "postgres", schemas = bare_schema), "duckdb")
-  if (length(gaps)) {
-    expect_match(gaps, "NUMERIC without a precision", fixed = TRUE)
-    w <- expect_warning(
-      bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = bare_schema),
-      class = "querytest_translation_gap_warning"
-    )
-    expect_equal(w$gaps, gaps)
-  } else {
-    expect_no_warning(bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = bare_schema))
-  }
+  expect_match(gaps, "NUMERIC without a precision", fixed = TRUE)
+  w <- expect_warning(
+    bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = bare_schema),
+    class = "querytest_translation_gap_warning"
+  )
+  expect_equal(w$gaps, gaps)
   expect_equal(bare$ty[[1]], "DECIMAL(18,3)")
 
   out <- run_mocked(

@@ -49,7 +49,7 @@ _REPORTED_WARNINGS = tuple(
 def _type_enum(module):
     """querytest's enum of SQL type names: `QueryTestType` from the release
     after 0.2.0, `SqlglotType` in 0.2.0 (querytest-py#58 renamed it). R asks
-    for querytest>=0.2.0, so either may be installed."""
+    for querytest>=0.3.0, which has the new name; the old one is still found."""
     for name in ("QueryTestType", "SqlglotType"):
         enum = getattr(module, name, None)
         if enum is not None:

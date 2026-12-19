@@ -81,11 +81,6 @@ test_that("the input errors of querytest-py after 0.2.0 keep their own classes",
 
 test_that("SQL that is not a SELECT is a querytest_unsupported_statement_error", {
   skip_if_no_querytest()
-  # querytest-py 0.2.0 has no UnsupportedStatementError and rewrites these
-  # statements as if they were queries; releases after it raise it.
-  if (!reticulate::py_has_attr(querytest_module(), "UnsupportedStatementError")) {
-    skip("this querytest-py has no UnsupportedStatementError")
-  }
   mocks <- list(t = data.frame(a = 1L))
   err <- expect_error(
     render_mocked("CREATE TABLE x AS SELECT a FROM t", mocks, "duckdb"),
