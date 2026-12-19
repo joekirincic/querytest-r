@@ -1,4 +1,4 @@
-# querytest 0.0.0.9000
+# querytest 0.1.0
 
 Development version. User-visible changes since the proof of concept.
 
