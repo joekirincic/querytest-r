@@ -10,6 +10,7 @@
 ^\.vscode$
 ^README\.Rmd$
 ^_pkgdown\.yml$
+^jarl\.toml$
 ^pkgdown-site$
 ^pkgdown$
 ^vignettes/.*\.Rmd\.orig$
