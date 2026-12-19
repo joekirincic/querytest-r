@@ -1,6 +1,7 @@
-# querytest 0.0.0.9000
+# querytest 0.1.0
 
-Development version. User-visible changes since the proof of concept.
+First release. The changes below are relative to the proof of concept, for 
+anyone who installed that from GitHub.
 
 ## Documentation
 
