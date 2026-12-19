@@ -193,9 +193,9 @@ double `DOUBLE`, character or factor `VARCHAR` and logical `BOOLEAN`.
 
 Two cases need a moment's thought.
 
-**`1` is a double in R.** A double column becomes a decimal literal, and an
-integer column an integer literal. If the difference matters to your query,
-for instance in integer division, write `1L` or `1:3`:
+**`1` is a double in R.** A double column becomes a `DOUBLE`, and an integer
+column an integer literal. If the difference matters to your query, for
+instance in integer division, write `1L` or `1:3`:
 
 
 ``` r
@@ -204,8 +204,8 @@ run_mocked(
   list(t = data.frame(a = 1, b = 1L)),
   "duckdb"
 )
-#>              a       b
-#> 1 DECIMAL(2,1) INTEGER
+#>        a       b
+#> 1 DOUBLE INTEGER
 ```
 
 **A column of bare `NA` has no type.** `NA` on its own is logical in R, and
@@ -567,7 +567,7 @@ run_mocked("SELECT status, SUM(amont) AS total FROM orders GROUP BY status", lis
 #> Candidate bindings: "amount", "status"
 #> 
 #> LINE 1: ... SELECT 'refunded' AS status, 7 AS amount) SELECT status, SUM(amont) AS total FROM orders AS orders GROUP BY...
-#>                                                                          ^
+#>                                                                          ^^^^^
 #> ℹ Context: rapi_prepare
 #> ℹ Error type: BINDER
 #> Hint: No mock has a column `amont`. If the query reads it from a mocked table, add it to that mock. Mocked: `orders` (`status`, `amount`).

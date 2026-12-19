@@ -148,9 +148,9 @@ double `DOUBLE`, character or factor `VARCHAR` and logical `BOOLEAN`.
 
 Two cases need a moment's thought.
 
-**`1` is a double in R.** A double column becomes a decimal literal, and an
-integer column an integer literal. If the difference matters to your query,
-for instance in integer division, write `1L` or `1:3`:
+**`1` is a double in R.** A double column becomes a `DOUBLE`, and an integer
+column an integer literal. If the difference matters to your query, for
+instance in integer division, write `1L` or `1:3`:
 
 ```{r}
 run_mocked(
