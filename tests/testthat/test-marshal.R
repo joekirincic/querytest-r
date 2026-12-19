@@ -96,6 +96,7 @@ test_that("mocks must be a uniquely named list of data frames", {
   expect_error(validate_mocks(NULL), class = "querytest_invalid_mocks_error")
   expect_error(validate_mocks(list(df)), class = "querytest_invalid_mocks_error")
   expect_error(validate_mocks(list(a = df, df)), class = "querytest_invalid_mocks_error")
+  # jarl-ignore duplicated_arguments: the duplicate name is what is tested
   expect_error(validate_mocks(list(a = df, a = df)), class = "querytest_invalid_mocks_error")
   expect_error(validate_mocks(list(a = list(x = 1))), class = "querytest_invalid_mocks_error")
   expect_silent(validate_mocks(list()))
@@ -103,6 +104,7 @@ test_that("mocks must be a uniquely named list of data frames", {
 })
 
 test_that("mock column names must be non-empty and unique", {
+  # jarl-ignore duplicated_arguments: the duplicate name is what is tested
   dup <- data.frame(x = 1L, x = 2L, check.names = FALSE)
   expect_error(validate_mocks(list(a = dup)), class = "querytest_mock_shape_error")
 })

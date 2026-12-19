@@ -1,0 +1,14 @@
+# Runs Jarl on the staged R files at `git commit`, with the rules in jarl.toml.
+#
+# Once per clone: install pre-commit (`uv tool install pre-commit`, or
+# `brew install pre-commit`), then run `pre-commit install`.
+#
+# The Jarl version is pinned here and in .github/workflows/jarl.yaml. Keep the
+# two the same.
+
+repos:
+  - repo: https://github.com/etiennebacher/jarl-pre-commit
+    rev: 1.0.0
+    hooks:
+      - id: jarl-check
+        additional_dependencies: ["jarl-linter==0.7.1"]

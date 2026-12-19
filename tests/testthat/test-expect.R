@@ -227,7 +227,9 @@ test_that("rows and columns can both be out of order", {
 })
 
 test_that("duplicate column names are matched in turn", {
+  # jarl-ignore duplicated_arguments: the duplicate names are what is tested
   x <- data.frame(a = 1, b = 2, a = 3, check.names = FALSE)
+  # jarl-ignore duplicated_arguments: the duplicate names are what is tested
   like <- data.frame(b = 0, a = 0, a = 0, check.names = FALSE)
   out <- order_cols_like(x, like)
   expect_equal(names(out), c("b", "a", "a"))

@@ -1,0 +1,36 @@
+# Lint the R code with Jarl (https://jarl.etiennebacher.com).
+#
+# * The rules and the excluded paths are set in jarl.toml, so `jarl check .`
+#   on a laptop and this job agree.
+# * The job fails on any violation. Each one is shown as an annotation on the
+#   pull request's diff.
+# * The Jarl version is pinned, because a new release can turn on new rules by
+#   default. Bump it on purpose, here and in .pre-commit-config.yaml, and fix
+#   what the new rules find in the same pull request.
+# * No R here: the rules that are on only read the source files.
+
+name: jarl
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  jarl:
+    name: jarl check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: etiennebacher/setup-jarl@v0.1.1
+        with:
+          version: "0.7.1"
