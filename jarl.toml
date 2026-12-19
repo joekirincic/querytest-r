@@ -1,8 +1,9 @@
 # Jarl, the R linter: https://jarl.etiennebacher.com
 #
 # Run `jarl check .` from the package root; add `--fix` to apply the safe
-# fixes. `jarl rule <name>` explains a rule. CI runs the same check
-# (.github/workflows/jarl.yaml), with the Jarl version pinned there.
+# fixes. `jarl rule <name>` explains a rule. The same check runs at
+# `git commit` (.pre-commit-config.yaml) and in CI
+# (.github/workflows/jarl.yaml); each pins the Jarl version.
 #
 # Rule selection is Jarl's default set. The DPLYR and TESTTHAT groups stay
 # off: they need R and the package's dependencies installed to run.

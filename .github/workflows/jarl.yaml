@@ -5,8 +5,8 @@
 # * The job fails on any violation. Each one is shown as an annotation on the
 #   pull request's diff.
 # * The Jarl version is pinned, because a new release can turn on new rules by
-#   default. Bump it on purpose, and fix what the new rules find in the same
-#   pull request.
+#   default. Bump it on purpose, here and in .pre-commit-config.yaml, and fix
+#   what the new rules find in the same pull request.
 # * No R here: the rules that are on only read the source files.
 
 name: jarl

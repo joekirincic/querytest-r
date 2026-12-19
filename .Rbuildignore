@@ -11,6 +11,7 @@
 ^README\.Rmd$
 ^_pkgdown\.yml$
 ^jarl\.toml$
+^\.pre-commit-config\.yaml$
 ^pkgdown-site$
 ^pkgdown$
 ^vignettes/.*\.Rmd\.orig$
