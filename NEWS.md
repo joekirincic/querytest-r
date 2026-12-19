@@ -1,3 +1,5 @@
+# querytest (development version)
+
 # querytest 0.1.0
 
 First release. The changes below are relative to the proof of concept, for 
