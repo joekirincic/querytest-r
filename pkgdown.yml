@@ -1,0 +1,10 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  querytest: querytest.html
+  testing-sql: testing-sql.html
+last_built: 2026-12-19T21:30Z
+urls:
+  reference: https://joekirincic.github.io/querytest-r/reference
+  article: https://joekirincic.github.io/querytest-r/articles
