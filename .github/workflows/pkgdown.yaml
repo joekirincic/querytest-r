@@ -1,4 +1,4 @@
-# Build the pkgdown site (querytest-r#19).
+# Build the pkgdown site (querytest-r#19) and deploy it (querytest-r#89).
 #
 # * The site builds to pkgdown-site/ (set in _pkgdown.yml), not docs/.
 # * Vignettes are precomputed (vignettes/*.Rmd hold only static output), so
@@ -9,11 +9,24 @@
 #   that fails if it cannot be.
 # * pkgdown renders every top-level .md, CLAUDE.md included. That page and its
 #   search and sitemap entries are removed after the build.
+# * The released version is documented at the site root and the development
+#   version under dev/ (`development: mode: auto` in _pkgdown.yml). pkgdown
+#   picks one from the version in DESCRIPTION, so a build holds only one of
+#   the two: pkgdown-site/ for 0.1.0, pkgdown-site/dev/ for 0.1.0.9000.
+# * So a deploy adds to the site and never replaces it. The build is pushed to
+#   the `gh-pages` branch with `clean: false`, which leaves the other half as
+#   it was. Nothing is ever deleted from that branch: a page the package no
+#   longer has stays on the site until it is deleted from `gh-pages` by hand.
+# * The root is rebuilt when a release version is pushed to main. To rebuild
+#   it at another time, run this workflow by hand with `ref` set to the
+#   release tag, such as v0.1.0.
 # * The site is always uploaded as the `pkgdown-site` workflow artifact.
-#   Deploying to GitHub Pages is gated on the repository variable
-#   PKGDOWN_DEPLOY being "true", because Pages on a private repository needs
-#   a paid plan. Turning it on also needs Settings > Pages > Source set to
-#   "GitHub Actions".
+#   Deploying is gated on the repository variable PKGDOWN_DEPLOY being "true",
+#   because Pages on a private repository needs a paid plan, and never
+#   happens for a pull request. It also needs Settings > Pages > Source set to
+#   "Deploy from a branch", `gh-pages`, `/ (root)`.
+# * Only the deploy job can write to the repository. The build job installs
+#   dependencies and runs package code, so it stays read-only.
 
 name: pkgdown
 
@@ -22,9 +35,17 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: >-
+          Tag, branch or commit to build from; empty for the selected branch.
+          A release tag, such as v0.1.0, rebuilds the docs at the site root.
+        required: false
+        type: string
+        default: ""
 
 concurrency:
-  group: pkgdown-${{ github.ref }}
+  group: pkgdown-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -37,6 +58,10 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Empty except in a manual run that names a ref; empty means the
+          # ref the workflow was triggered for.
+          ref: ${{ inputs.ref }}
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -57,16 +82,23 @@ jobs:
 
       - name: Build site
         shell: Rscript {0}
-        run: pkgdown::build_site(new_process = FALSE, install = FALSE)
+        run: |
+          pkgdown::build_site(new_process = FALSE, install = FALSE)
+          # Where the site was built: pkgdown-site/, or pkgdown-site/dev/ for
+          # a development version.
+          cat(
+            "PKGDOWN_BUILT=", pkgdown::as_pkgdown(".")$dst_path, "\n",
+            sep = "", file = Sys.getenv("GITHUB_ENV"), append = TRUE
+          )
 
       - name: Remove the CLAUDE.md page
         shell: bash
         run: |
-          rm -f pkgdown-site/CLAUDE.*
+          rm -f "$PKGDOWN_BUILT"/CLAUDE.*
           jq -c '[.[] | select((.path | tostring) | test("CLAUDE\\.html") | not)]' \
-            pkgdown-site/search.json > search.json.tmp
-          mv search.json.tmp pkgdown-site/search.json
-          sed -i '/CLAUDE\.html/d' pkgdown-site/sitemap.xml
+            "$PKGDOWN_BUILT/search.json" > search.json.tmp
+          mv search.json.tmp "$PKGDOWN_BUILT/search.json"
+          sed -i '/CLAUDE\.html/d' "$PKGDOWN_BUILT/sitemap.xml"
           if grep -rl -e 'CLAUDE\.html' -e 'CLAUDE\.md' pkgdown-site; then
             echo "::error::The built site still refers to CLAUDE.md."
             exit 1
@@ -77,21 +109,34 @@ jobs:
           name: pkgdown-site
           path: pkgdown-site
 
-      - uses: actions/upload-pages-artifact@v5
-        if: vars.PKGDOWN_DEPLOY == 'true' && github.event_name != 'pull_request'
-        with:
-          path: pkgdown-site
-
   deploy:
     needs: build
     if: vars.PKGDOWN_DEPLOY == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # One push to gh-pages at a time, whichever ref it was built from: the
+    # deploy action force-pushes, so two at once could lose one of them.
+    concurrency:
+      group: pkgdown-deploy
+      cancel-in-progress: false
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      # The deploy action works in the repository's git checkout.
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pkgdown-site
+          path: pkgdown-site
+
+      # Without it GitHub runs the branch through Jekyll. It belongs at the
+      # root of the site, where a development build writes nothing, and
+      # upload-artifact leaves hidden files out, so it is made here.
+      - name: Turn off Jekyll
+        run: touch pkgdown-site/.nojekyll
+
+      - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          branch: gh-pages
+          folder: pkgdown-site
+          clean: false

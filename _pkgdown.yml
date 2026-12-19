@@ -3,6 +3,13 @@ url: https://joekirincic.github.io/querytest-r/
 # docs/ holds the agent-facing documentation, so the site builds elsewhere.
 destination: pkgdown-site
 
+# The released version is documented at the site root and the development
+# version under dev/. pkgdown picks one from the version in DESCRIPTION, so a
+# build holds only one of the two; .github/workflows/pkgdown.yaml says how
+# both stay deployed.
+development:
+  mode: auto
+
 template:
   bootstrap: 5
 
