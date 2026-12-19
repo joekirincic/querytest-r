@@ -1,4 +1,17 @@
-# querytest (development version)
+# querytest 0.1.1
+
+* querytest now needs Python querytest 0.3.0 or later, and is tested with
+  0.3.x. Version 0.1.0 warned on the first call of every session that Python
+  querytest 0.3.0, which reticulate installs today, was newer than it had
+  been tested with. An environment reticulate manages needs nothing from
+  you; in a Python you manage, run
+  `reticulate::py_install("querytest>=0.3.0")` (#91).
+* A mock column you refer to as `"OrderId"` in Postgres or Snowflake can be
+  mocked: write the double quotes in the mock's column name too.
+  `vignette("querytest")` said it could not be.
+* The README installs the latest release, with
+  `pak::pak("joekirincic/querytest-r@*release")`, and says how to get the
+  development version.
 
 # querytest 0.1.0
 
