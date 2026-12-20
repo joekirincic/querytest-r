@@ -10,13 +10,13 @@ Source:
 [`DESCRIPTION`](https://github.com/joekirincic/querytest-r/blob/main/DESCRIPTION)
 
 Kirincic J (2026). *querytest: Unit-Test SQL by Replacing Real Tables
-with Mock Data*. R package version 0.1.0,
+with Mock Data*. R package version 0.1.1,
 <https://joekirincic.github.io/querytest-r/>.
 
     @Manual{,
       title = {querytest: Unit-Test SQL by Replacing Real Tables with Mock Data},
       author = {Joe Kirincic},
       year = {2026},
-      note = {R package version 0.1.0},
+      note = {R package version 0.1.1},
       url = {https://joekirincic.github.io/querytest-r/},
     }

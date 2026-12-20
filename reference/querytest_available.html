@@ -11,7 +11,7 @@ testthat::skip_if_not(), and your own tests."><meta property="og:image" content=
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -112,7 +112,7 @@ the extension is already installed (see <code><a href="https://r.duckdb.org/refe
 
 <p>Each version of the R package needs a minimum version of the Python package
 and is tested with it and later versions up to the next minor release: for
-0.2.0, versions 0.2.0 up to (not including) 0.3.0. The first call that needs
+0.3.0, versions 0.3.0 up to (not including) 0.4.0. The first call that needs
 Python checks the version in use. An older one is a
 <code>querytest_python_version_error</code>; a newer one, a
 <code>querytest_python_version_warning</code>.</p>
@@ -120,10 +120,11 @@ Python checks the version in use. An older one is a
 results as well as formatting from one version to the next, and querytest
 asks only for a minimum, so two machines that set Python up months apart
 can differ. To hold it still for a project or in CI, ask reticulate for
-an exact version before Python starts, for example at the top of
-<code>tests/testthat/setup.R</code>: <code>reticulate::py_require("sqlglot==30.39.0")</code>
-(that is reticulate's managed environment; in a Python you chose, install
-that version into it). <code><a href="querytest_sitrep.html">querytest_sitrep()</a></code> shows the versions in use.</p>
+an exact version before Python starts, for example at the top of your
+project's <code>tests/testthat/setup.R</code>:
+<code>reticulate::py_require("sqlglot==30.39.0")</code> (that is reticulate's managed
+environment; in a Python you chose, install that version into it).
+<code><a href="querytest_sitrep.html">querytest_sitrep()</a></code> shows the versions in use.</p>
     </div>
 
     <div class="section level2">

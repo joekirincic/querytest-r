@@ -102,7 +102,6 @@ plan <- analyze(
   mocks = list(events = data.frame(d = 1L), evnets = data.frame(d = 1L)),
   source_dialect = "duckdb"
 )
-#> Warning: The installed querytest Python package is version 0.3.0, newer than this version of the R package was tested with (>= 0.2.0, < 0.3.0). It probably works. To use a tested version, restart R and first run `reticulate::py_require("querytest<0.3.0")`.
 plan
 #> <querytest_plan> source dialect: duckdb
 #> ! unused mocks: evnets

@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,8 @@
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
-<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"joekirincic/querytest-r"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"joekirincic/querytest-r@*release"</span><span class="op">)</span></span></code></pre></div>
+<p>That installs the latest release. For the development version, use <code>pak::pak("joekirincic/querytest-r")</code>.</p>
 <p>The first time you use querytest, reticulate downloads the Python package, and Python 3.12 or later if you don’t have it. If you manage Python yourself, see <code><a href="reference/querytest_available.html">?querytest_available</a></code>. <code><a href="reference/querytest_sitrep.html">querytest_sitrep()</a></code> says which Python querytest uses, why, and the versions of querytest and sqlglot in it.</p>
 </div>
 <div class="section level2">

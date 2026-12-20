@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,6 +36,12 @@
       <small>Source: <a href="https://github.com/joekirincic/querytest-r/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.1" id="querytest-011">querytest 0.1.1<a class="anchor" aria-label="anchor" href="#querytest-011"></a></h2>
+<ul><li>querytest now needs Python querytest 0.3.0 or later, and is tested with 0.3.x. Version 0.1.0 warned on the first call of every session that Python querytest 0.3.0, which reticulate installs today, was newer than it had been tested with. An environment reticulate manages needs nothing from you; in a Python you manage, run <code>reticulate::py_install("querytest&gt;=0.3.0")</code> (<a href="https://github.com/joekirincic/querytest-r/issues/91" class="external-link">#91</a>).</li>
+<li>A mock column you refer to as <code>"OrderId"</code> in Postgres or Snowflake can be mocked: write the double quotes in the mock’s column name too. <code><a href="../articles/querytest.html">vignette("querytest")</a></code> said it could not be.</li>
+<li>The README installs the latest release, with <code>pak::pak("joekirincic/querytest-r@*release")</code>, and says how to get the development version.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="querytest-010">querytest 0.1.0<a class="anchor" aria-label="anchor" href="#querytest-010"></a></h2>
 <p>First release. The changes below are relative to the proof of concept, for anyone who installed that from GitHub.</p>

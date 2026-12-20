@@ -13,7 +13,7 @@ one. The more specific classes are:"><meta property="og:image" content="https://
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,8 +82,7 @@ trailing <code>;</code> or comment does not count.</p></li>
 statement (with or without <code>WITH</code>, a set operation such as <code>UNION</code>, or
 <code>VALUES</code>) but, say, a <code>CREATE TABLE ... AS</code>, <code>INSERT</code>, <code>UPDATE</code> or
 <code>DELETE</code>. For <code>CREATE TABLE ... AS SELECT</code> or <code>INSERT ... SELECT</code>, pass
-that <code>SELECT</code> on its own. Raised by Python querytest releases after
-0.2.0; 0.2.0 rewrites such a statement as if it were a query.</p></li>
+that <code>SELECT</code> on its own.</p></li>
 <li><p><code>querytest_mock_key_error</code>: a <code>mocks</code> or <code>schemas</code> key is not exactly one
 table name (<code>[catalog.][schema.]table</code>, quoting any part that is not a
 plain identifier), or two keys of one argument name the same table after
@@ -95,10 +94,9 @@ also carries <code>querytest_invalid_schemas_error</code>.</p></li>
 <li><p><code>querytest_mock_too_large_error</code>: a mock has more rows than the target
 engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one <code>UNION ALL</code> term per row and SQLite allows 500.</p></li>
-</ul><p><strong>From the R side:</strong> (Python querytest releases after 0.2.0 raise
-<code>InvalidArgumentError</code>, <code>InvalidMocksError</code>, <code>InvalidSchemasError</code> and
-<code>UnsupportedColumnError</code> for the same mistakes, which arrive as the
-classes of the same names below.)</p><ul><li><p><code>querytest_invalid_mocks_error</code>: <code>mocks</code> is not a uniquely named list of
+</ul><p><strong>From the R side:</strong> (Python querytest raises <code>InvalidArgumentError</code>,
+<code>InvalidMocksError</code>, <code>InvalidSchemasError</code> and <code>UnsupportedColumnError</code> for
+the same mistakes, which arrive as the classes of the same names below.)</p><ul><li><p><code>querytest_invalid_mocks_error</code>: <code>mocks</code> is not a uniquely named list of
 data frames.</p></li>
 <li><p><code>querytest_unsupported_column_error</code>: a mock column has a class querytest
 cannot send to SQL, such as a list-column or <code>difftime</code> (or an

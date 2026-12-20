@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,7 +101,7 @@ options:</p>
 * To let reticulate set up Python instead, restart R and first run
   `Sys.setenv(RETICULATE_PYTHON = "managed")`.
 * To keep this Python, which must be 3.12 or later, run
-  `reticulate::py_install("querytest&gt;=0.2.0")`.</code></pre>
+  `reticulate::py_install("querytest&gt;=0.3.0")`.</code></pre>
 <p>See <code><a href="../reference/querytest_available.html">?querytest_available</a></code> for more.</p>
 </div>
 <div class="section level2">
@@ -593,13 +593,16 @@ first.</li>
 such as <code>UNION</code>, or <code>VALUES</code>. Anything else, such
 as <code>CREATE TABLE ... AS SELECT</code> or
 <code>INSERT ... SELECT</code>, raises a
-<code>querytest_unsupported_statement_error</code> (from Python
-querytest releases after 0.2.0): pass the <code>SELECT</code> on its
-own.</li>
+<code>querytest_unsupported_statement_error</code>: pass the
+<code>SELECT</code> on its own.</li>
 <li>
 <strong>Mixed-case mock column names on case-folding
 engines.</strong> A column you refer to as <code>"OrderId"</code> in
-Postgres or Snowflake cannot be mocked yet.</li>
+Postgres or Snowflake needs the double quotes in the mock’s column name
+too, as in
+<code>data.frame('"OrderId"' = 1L, check.names = FALSE)</code>.
+querytest then quotes the name in the rewritten SQL. Without them the
+mock column is unquoted, and the engine folds its case.</li>
 <li>
 <strong>Mocks are meant to be small.</strong> Every mock row becomes
 a line of SQL, so a handful of rows that exercise the logic is the

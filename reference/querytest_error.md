@@ -50,8 +50,7 @@ targets one. The more specific classes are:
   statement (with or without `WITH`, a set operation such as `UNION`, or
   `VALUES`) but, say, a `CREATE TABLE ... AS`, `INSERT`, `UPDATE` or
   `DELETE`. For `CREATE TABLE ... AS SELECT` or `INSERT ... SELECT`,
-  pass that `SELECT` on its own. Raised by Python querytest releases
-  after 0.2.0; 0.2.0 rewrites such a statement as if it were a query.
+  pass that `SELECT` on its own.
 
 - `querytest_mock_key_error`: a `mocks` or `schemas` key is not exactly
   one table name (`[catalog.][schema.]table`, quoting any part that is
@@ -67,10 +66,10 @@ targets one. The more specific classes are:
   engine can take. SQLite takes at most 500 rows in one mock, because a
   mock is written as one `UNION ALL` term per row and SQLite allows 500.
 
-**From the R side:** (Python querytest releases after 0.2.0 raise
-`InvalidArgumentError`, `InvalidMocksError`, `InvalidSchemasError` and
-`UnsupportedColumnError` for the same mistakes, which arrive as the
-classes of the same names below.)
+**From the R side:** (Python querytest raises `InvalidArgumentError`,
+`InvalidMocksError`, `InvalidSchemasError` and `UnsupportedColumnError`
+for the same mistakes, which arrive as the classes of the same names
+below.)
 
 - `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list
   of data frames.

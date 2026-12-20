@@ -21,8 +21,11 @@ rewrite; the query always runs in R.
 ``` r
 
 # install.packages("pak")
-pak::pak("joekirincic/querytest-r")
+pak::pak("joekirincic/querytest-r@*release")
 ```
+
+That installs the latest release. For the development version, use
+`pak::pak("joekirincic/querytest-r")`.
 
 The first time you use querytest, reticulate downloads the Python
 package, and Python 3.12 or later if you don’t have it. If you manage
