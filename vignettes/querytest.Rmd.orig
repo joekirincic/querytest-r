@@ -54,7 +54,7 @@ Error in `run_mocked()`:
 * To let reticulate set up Python instead, restart R and first run
   `Sys.setenv(RETICULATE_PYTHON = "managed")`.
 * To keep this Python, which must be 3.12 or later, run
-  `reticulate::py_install("querytest>=0.2.0")`.
+  `reticulate::py_install("querytest>=0.3.0")`.
 ```
 
 See `?querytest_available` for more.
@@ -456,10 +456,13 @@ run_mocked("SELECT status, SUM(amont) AS total FROM orders GROUP BY status", lis
 * **SELECT statements only.** querytest tests a `SELECT` (with or without
   `WITH`), a set operation such as `UNION`, or `VALUES`. Anything else, such
   as `CREATE TABLE ... AS SELECT` or `INSERT ... SELECT`, raises a
-  `querytest_unsupported_statement_error` (from Python querytest releases
-  after 0.2.0): pass the `SELECT` on its own.
+  `querytest_unsupported_statement_error`: pass the `SELECT` on its own.
 * **Mixed-case mock column names on case-folding engines.** A column you
-  refer to as `"OrderId"` in Postgres or Snowflake cannot be mocked yet.
+  refer to as `"OrderId"` in Postgres or Snowflake needs the double quotes
+  in the mock's column name too, as in
+  `data.frame('"OrderId"' = 1L, check.names = FALSE)`. querytest then quotes
+  the name in the rewritten SQL. Without them the mock column is unquoted,
+  and the engine folds its case.
 * **Mocks are meant to be small.** Every mock row becomes a line of SQL, so
   a handful of rows that exercise the logic is the intended use. Rendering
   stays fast well beyond that, but the database still has to run the

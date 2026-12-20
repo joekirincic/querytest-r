@@ -42,8 +42,7 @@ trailing \verb{;} or comment does not count.
 statement (with or without \code{WITH}, a set operation such as \code{UNION}, or
 \code{VALUES}) but, say, a \verb{CREATE TABLE ... AS}, \code{INSERT}, \code{UPDATE} or
 \code{DELETE}. For \verb{CREATE TABLE ... AS SELECT} or \verb{INSERT ... SELECT}, pass
-that \code{SELECT} on its own. Raised by Python querytest releases after
-0.2.0; 0.2.0 rewrites such a statement as if it were a query.
+that \code{SELECT} on its own.
 \item \code{querytest_mock_key_error}: a \code{mocks} or \code{schemas} key is not exactly one
 table name (\verb{[catalog.][schema.]table}, quoting any part that is not a
 plain identifier), or two keys of one argument name the same table after
@@ -57,10 +56,9 @@ engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
 }
 
-\strong{From the R side:} (Python querytest releases after 0.2.0 raise
-\code{InvalidArgumentError}, \code{InvalidMocksError}, \code{InvalidSchemasError} and
-\code{UnsupportedColumnError} for the same mistakes, which arrive as the
-classes of the same names below.)
+\strong{From the R side:} (Python querytest raises \code{InvalidArgumentError},
+\code{InvalidMocksError}, \code{InvalidSchemasError} and \code{UnsupportedColumnError} for
+the same mistakes, which arrive as the classes of the same names below.)
 \itemize{
 \item \code{querytest_invalid_mocks_error}: \code{mocks} is not a uniquely named list of
 data frames.

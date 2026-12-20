@@ -98,10 +98,10 @@ test_that("a Postgres integer division by a parameter is a translation gap", {
     class = "querytest_translation_gap_warning"
   )
   expect_true(any(grepl("integer division not provably faithful: a / ?", w$gaps, fixed = TRUE)))
-  # querytest-py after 0.2.0 also reports that the divisor cannot be tested
-  # for zero, since testing it would ask for the parameter twice
-  # (querytest-py#64); 0.2.0 reports no such gap. Either way the warning
-  # names exactly the gaps translation_gaps() lists.
+  # The divisor cannot be tested for zero either, since testing it would ask
+  # for the parameter twice (querytest-py#64).
+  expect_true(any(grepl("^division by \\?: a zero divisor", w$gaps)))
+  # The warning names exactly the gaps translation_gaps() lists.
   expect_setequal(
     w$gaps,
     translation_gaps(analyze("SELECT a / %s AS r FROM t ORDER BY a", m, "postgres"), "duckdb")
