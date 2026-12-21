@@ -102,10 +102,9 @@ in \code{...} from the test. It is
 translated (with \code{select_cte} too, if you passed it), and
 \code{render_mocked(..., pretty = TRUE)} for one that ran as written.
 
-This needs Python querytest 0.4.0 or later. With an older one, or if the
-mocks cannot be shortened this way, the SQL is shown in full, mock rows
-first, and the last line says where to see the rest only when lines were
-cut.
+If the mocks cannot be shortened this way, the SQL is shown in full, mock
+rows first, and the last line says where to see the rest only when lines
+were cut.
 }
 
 \section{Snapshots}{

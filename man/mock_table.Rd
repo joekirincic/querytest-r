@@ -71,20 +71,23 @@ Each name types at most one column, and each column takes at most one
 name. Two names of which only one could apply (\code{x} and \code{X} on DuckDB) are
 a \code{querytest_invalid_schemas_error}.
 
-Three things are errors when the mock is rendered, never when it is only
-analysed:
+Two things are errors only when the mock is rendered (by
+\code{\link[=render_mocked]{render_mocked()}}, \code{\link[=run_mocked]{run_mocked()}}, \code{\link[=to_sql]{to_sql()}} or \code{\link[=expect_query_result]{expect_query_result()}})
+for a query that reads it; \code{\link[=analyze]{analyze()}} does not raise them:
 \itemize{
 \item \code{types} names none of the data frame's columns: a
 \code{querytest_mock_shape_error}, since it is most likely another table's
-types.
+types. \code{\link[=analyze]{analyze()}} lists the names in \code{ignored_types} instead.
 \item An entirely-\code{NA} logical column with no type: a
 \code{querytest_missing_schema_error}, which names a \code{types} entry spelled
 nearly like the column, if there is one.
-\item A type string that is not a SQL type in the source dialect, for a name
-that applies: a \code{querytest_schema_type_error}. An entry that applies to
-no column is never read, so it may hold a type querytest cannot read,
-such as a Postgres enum.
 }
+
+A type string that is not a SQL type in the source dialect, for a name
+that applies, is a \code{querytest_schema_type_error} wherever the mock is
+used, \code{\link[=analyze]{analyze()}} and \code{\link[=translation_gaps]{translation_gaps()}} included, as in Python
+querytest. An entry that applies to no column is never read, so it may
+hold a type querytest cannot read, such as a Postgres enum.
 }
 
 \section{A mock with no columns}{

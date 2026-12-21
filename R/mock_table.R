@@ -48,19 +48,22 @@
 #' name. Two names of which only one could apply (`x` and `X` on DuckDB) are
 #' a `querytest_invalid_schemas_error`.
 #'
-#' Three things are errors when the mock is rendered, never when it is only
-#' analysed:
+#' Two things are errors only when the mock is rendered (by
+#' [render_mocked()], [run_mocked()], [to_sql()] or [expect_query_result()])
+#' for a query that reads it; [analyze()] does not raise them:
 #'
 #' * `types` names none of the data frame's columns: a
 #'   `querytest_mock_shape_error`, since it is most likely another table's
-#'   types.
+#'   types. [analyze()] lists the names in `ignored_types` instead.
 #' * An entirely-`NA` logical column with no type: a
 #'   `querytest_missing_schema_error`, which names a `types` entry spelled
 #'   nearly like the column, if there is one.
-#' * A type string that is not a SQL type in the source dialect, for a name
-#'   that applies: a `querytest_schema_type_error`. An entry that applies to
-#'   no column is never read, so it may hold a type querytest cannot read,
-#'   such as a Postgres enum.
+#'
+#' A type string that is not a SQL type in the source dialect, for a name
+#' that applies, is a `querytest_schema_type_error` wherever the mock is
+#' used, [analyze()] and [translation_gaps()] included, as in Python
+#' querytest. An entry that applies to no column is never read, so it may
+#' hold a type querytest cannot read, such as a Postgres enum.
 #'
 #' @section A mock with no columns:
 #' A data frame with no columns, such as `data.frame()`, takes its columns

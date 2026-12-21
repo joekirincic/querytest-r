@@ -46,10 +46,9 @@
 #' translated (with `select_cte` too, if you passed it), and
 #' `render_mocked(..., pretty = TRUE)` for one that ran as written.
 #'
-#' This needs Python querytest 0.4.0 or later. With an older one, or if the
-#' mocks cannot be shortened this way, the SQL is shown in full, mock rows
-#' first, and the last line says where to see the rest only when lines were
-#' cut.
+#' If the mocks cannot be shortened this way, the SQL is shown in full, mock
+#' rows first, and the last line says where to see the rest only when lines
+#' were cut.
 #'
 #' @section Snapshots:
 #' There is no snapshot expectation. To snapshot the rewritten SQL, use
