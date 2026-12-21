@@ -48,12 +48,16 @@
   only the mocks that need types are wrapped (#107).
   * `types` is always a named `list()` of type strings and
     `querytest_type()`s. A character vector is refused, with the `list()` to
-    write, because `c()` turns a `querytest_type()` that is not first into a
-    plain string without a word.
+    write and a reminder to wrap again in `querytest_type()` any entry meant
+    as one, because `c()` turns a `querytest_type()` that is not first into
+    a plain string without a word.
   * The data frame decides which columns the mock has: `types` entries for
     other columns are ignored, so a table's whole set of types can be passed
-    for a mock with a few of its columns. A data frame with no columns, such
-    as `data.frame()`, takes them all from `types`.
+    for a mock with a few of its columns. A data frame with no rows and no
+    columns, such as `data.frame()`, takes them all from `types`. One with
+    rows but no columns has no column for `types` to type: rendering it is a
+    `querytest_mock_shape_error`, as in Python querytest, rather than a mock
+    with its rows dropped.
   * A `types` name types the column the query would resolve it to, as the
     source dialect folds column names: on Snowflake `AMOUNT` types `amount`,
     and on MySQL any case does. See `?mock_table` for the full rule.
@@ -63,6 +67,14 @@
     plan shows them. The error for an entirely-`NA` column prints the
     `mock_table(df, types = list(...))` to add, and names an ignored `types`
     entry spelled nearly like the column.
+* A data frame with no rows whose columns are one column in the source
+  dialect, such as `x` and `X` on DuckDB, is a `querytest_mock_shape_error`
+  that names the columns, from `analyze()` too. It was Python querytest's
+  error about `types` names you never wrote. With rows, both columns are
+  rendered, as in Python querytest (#107).
+* A removed argument passed to `expect_query_result()`, such as `schemas` or
+  `target_dialect`, is an error that names `expect_query_result()`, not the
+  `run_mocked()` it passes its `...` to (#107).
 
 * A failing `expect_query_result()` shows the query, not the mock rows. In
   the rewritten SQL that ends the message, each mock CTE is now one line,
