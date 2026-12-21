@@ -37,14 +37,21 @@ test_that("`types` must be a list(), and a c() shows the list() to write", {
     "Write `types = list(id = \"INT\", placed = \"TIMESTAMP\")`",
     fixed = TRUE
   )
-  # Where c() has already turned a querytest_type() into a string.
-  expect_match(
-    conditionMessage(tryCatch(
-      mock_table(df, types = c(id = "INT", placed = querytest_type("TIMESTAMP"))),
-      error = identity
-    )),
-    "list(id = \"INT\", placed = \"TIMESTAMP\")",
-    fixed = TRUE
+  # Where c() has already turned a querytest_type() into a string, the
+  # message says to wrap it again.
+  msg <- conditionMessage(tryCatch(
+    mock_table(df, types = c(id = "INT", placed = querytest_type("TIMESTAMP"))),
+    error = identity
+  ))
+  expect_equal(
+    msg,
+    paste0(
+      "`types` must be a named `list()` of column types, not an object of ",
+      "class `character`. Write `types = list(id = \"INT\", placed = ",
+      "\"TIMESTAMP\")`, and wrap again in `querytest_type()` any entry you ",
+      "meant as one: `c()` has already turned each `querytest_type()` in it ",
+      "into a plain type string, read in the dialect."
+    )
   )
   # Where it starts with one, c() itself refuses.
   expect_error(

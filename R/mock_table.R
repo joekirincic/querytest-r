@@ -205,7 +205,10 @@ check_types <- function(types, call = NULL) {
 }
 
 # For a `types` given as a character vector (usually `c()`), the list() to
-# write instead, with the caller's own column names and types.
+# write instead, with the caller's own column names and types. c() has
+# already turned any querytest_type() in it into a plain string, which no
+# one can tell apart from a string written as one, so the hint says to wrap
+# those again rather than showing them as they now are.
 list_form_hint <- function(types) {
   if (!is.character(types) || length(types) == 0L || is.null(names(types))) {
     return(paste0(
@@ -214,8 +217,10 @@ list_form_hint <- function(types) {
   }
   entries <- paste0(r_name(names(types)), " = ", describe_type(unname(types)), collapse = ", ")
   paste0(
-    " Write `types = list(", entries, ")`: `c()` would turn a ",
-    "`querytest_type()` into a plain type string, read in the dialect."
+    " Write `types = list(", entries, ")`, and wrap again in ",
+    "`querytest_type()` any entry you meant as one: `c()` has already turned ",
+    "each `querytest_type()` in it into a plain type string, read in the ",
+    "dialect."
   )
 }
 
