@@ -82,7 +82,30 @@ set. If the rows match apart from their order, the failure says so.
 }
 
 On failure it prints the differences, then the rewritten SQL that ran,
-pretty-printed and cut to its first 30 lines.
+pretty-printed, with each mock as one line, and cut to its first 30 lines.
+}
+
+\section{The SQL in a failure}{
+
+The SQL is your query as querytest rewrote and ran it, in the dialect it
+ran in (DuckDB's for \code{connection = NULL}), which may read differently from
+the dialect you wrote it in. With \code{select_cte}, it ends with
+\code{SELECT * FROM} that CTE.
+
+Each mock is one line, \verb{<name> AS (<N mock rows>)}: the CTE that stands
+in for the table (\verb{__qt_mock__shop__orders} for \code{shop.orders}) and the
+number of rows you gave it. The rows themselves are left out, so the 30
+lines go to your query, and the SQL does not run as shown. The last line
+names the call that gives the whole statement, mock rows included: fill
+in \code{...} from the test. It is
+\code{to_sql(analyze(...), "duckdb", pretty = TRUE)} for a query that was
+translated (with \code{select_cte} too, if you passed it), and
+\code{render_mocked(..., pretty = TRUE)} for one that ran as written.
+
+This needs Python querytest 0.4.0 or later. With an older one, or if the
+mocks cannot be shortened this way, the SQL is shown in full, mock rows
+first, and the last line says where to see the rest only when lines were
+cut.
 }
 
 \section{Snapshots}{

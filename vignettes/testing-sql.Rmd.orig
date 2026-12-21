@@ -151,6 +151,21 @@ test_that("a wrong expectation shows what the query returned", {
 })
 ```
 
+That SQL is your query as querytest rewrote and ran it:
+
+* Each mock is one line, `<name> AS (<N mock rows>)`: the CTE that stands in
+  for the table (`__qt_mock__orders` for `orders`) and the number of rows you
+  gave it. The rows are left out, so this SQL does not run as shown.
+* The rest is your query in the dialect it ran in. Here that is DuckDB, so
+  Postgres's integer division is written `//`. With `select_cte`, it ends
+  with `SELECT * FROM` that CTE.
+* At most 30 lines are shown.
+
+The last line names the call that gives the whole statement, mock rows
+included. Fill in `...` from the test: the query, the mocks, and any other
+arguments that function takes. When the query ran untranslated, as on your
+own Postgres connection, the call is `render_mocked(..., pretty = TRUE)`.
+
 The tests here pass no `strict`: it is on by default, so a misspelled mock
 name fails the test instead of quietly testing the wrong table.
 

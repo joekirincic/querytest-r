@@ -28,7 +28,28 @@
 #'   set. If the rows match apart from their order, the failure says so.
 #'
 #' On failure it prints the differences, then the rewritten SQL that ran,
-#' pretty-printed and cut to its first 30 lines.
+#' pretty-printed, with each mock as one line, and cut to its first 30 lines.
+#'
+#' @section The SQL in a failure:
+#' The SQL is your query as querytest rewrote and ran it, in the dialect it
+#' ran in (DuckDB's for `connection = NULL`), which may read differently from
+#' the dialect you wrote it in. With `select_cte`, it ends with
+#' `SELECT * FROM` that CTE.
+#'
+#' Each mock is one line, `<name> AS (<N mock rows>)`: the CTE that stands
+#' in for the table (`__qt_mock__shop__orders` for `shop.orders`) and the
+#' number of rows you gave it. The rows themselves are left out, so the 30
+#' lines go to your query, and the SQL does not run as shown. The last line
+#' names the call that gives the whole statement, mock rows included: fill
+#' in `...` from the test. It is
+#' `to_sql(analyze(...), "duckdb", pretty = TRUE)` for a query that was
+#' translated (with `select_cte` too, if you passed it), and
+#' `render_mocked(..., pretty = TRUE)` for one that ran as written.
+#'
+#' This needs Python querytest 0.4.0 or later. With an older one, or if the
+#' mocks cannot be shortened this way, the SQL is shown in full, mock rows
+#' first, and the last line says where to see the rest only when lines were
+#' cut.
 #'
 #' @section Snapshots:
 #' There is no snapshot expectation. To snapshot the rewritten SQL, use
