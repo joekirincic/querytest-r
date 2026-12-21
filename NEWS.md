@@ -64,6 +64,19 @@
     `mock_table(df, types = list(...))` to add, and names an ignored `types`
     entry spelled nearly like the column.
 
+* A failing `expect_query_result()` shows the query, not the mock rows. In
+  the rewritten SQL that ends the message, each mock CTE is now one line,
+  `__qt_mock__orders AS (<6 mock rows>)`, so the 30 lines go to the query's
+  own CTEs and final `SELECT`; with a few mocked tables, the rows used to
+  take all 30 and the query was cut off. The heading says the mock rows are
+  left out, and the last line names the call that gives the full SQL, now
+  even when no lines were cut: `render_mocked(..., pretty = TRUE)`, or
+  `to_sql(analyze(...), "duckdb", pretty = TRUE)` for a translated query,
+  with `select_cte` when the test passed one. The format is Python
+  querytest's for `assert_query_result()`; if the SQL can't be shortened
+  this way, the message shows it in full as before. `?expect_query_result`
+  says how to read it (#79).
+
 # querytest 0.1.1
 
 * querytest now needs Python querytest 0.3.0 or later, and is tested with
