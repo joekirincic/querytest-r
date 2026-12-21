@@ -1,3 +1,69 @@
+# querytest (development version)
+
+## Breaking changes
+
+* **`schemas` is removed** from `run_mocked()`, `render_mocked()`,
+  `analyze()` and `expect_query_result()`. A table's column types now go
+  with its mock, through the new `mock_table()` (below), as in Python
+  querytest 0.4.0. There is no compatibility form: passing `schemas`, even
+  `schemas = NULL`, or as `analyze()`'s fourth argument, is a
+  `querytest_invalid_argument_error` that says what to write. To migrate,
+  wrap the mock of each table that had a `schemas` entry, and turn the
+  entry's `c()` into a `list()`:
+
+  ```r
+  # Before
+  run_mocked(sql, list(orders = orders), "postgres",
+             schemas = list(orders = c(amount = "DECIMAL(12, 2)")))
+  # Now
+  run_mocked(sql, list(orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))),
+             "postgres")
+  ```
+
+  A list of types for many tables, once passed whole as `schemas` with
+  `strict = FALSE`, is now looked up per mock:
+  `mock_table(orders, types = warehouse[["sales.orders"]])`; drop
+  `strict = FALSE` if it was there only for that list (#107).
+* `querytest_unused_schema_error` and `analyze()`'s `unused_schemas` are
+  removed, with the "unused schemas" lines of a printed plan: types can no
+  longer name a table that is not mocked (#107).
+* A type for a column the mock does not have is ignored, where it was a
+  `querytest_mock_shape_error`. That error is raised instead when a mock's
+  `types` names none of its columns, which usually means another table's
+  types (#107).
+* `querytest_mock_key_error` is about `mocks` keys only, and so also a
+  `querytest_invalid_mocks_error`, never a `querytest_invalid_schemas_error`
+  (#107).
+* querytest now needs Python querytest 0.4.0 or later, the first release
+  with `mock_table()`, and is tested with 0.4.x. An environment reticulate
+  manages needs nothing from you once 0.4.0 is on PyPI; in a Python you
+  manage, run `reticulate::py_install("querytest>=0.4.0")` (#107).
+
+## New features
+
+* `mock_table(df, types = list(...))` attaches column types to a mock's
+  data frame, for the columns whose type their values and R class cannot
+  give: an entirely-`NA` column, a `TIMESTAMPTZ`, an exact
+  `DECIMAL(12, 2)`. It is a value of `mocks` beside plain data frames, so
+  only the mocks that need types are wrapped (#107).
+  * `types` is always a named `list()` of type strings and
+    `querytest_type()`s. A character vector is refused, with the `list()` to
+    write, because `c()` turns a `querytest_type()` that is not first into a
+    plain string without a word.
+  * The data frame decides which columns the mock has: `types` entries for
+    other columns are ignored, so a table's whole set of types can be passed
+    for a mock with a few of its columns. A data frame with no columns, such
+    as `data.frame()`, takes them all from `types`.
+  * A `types` name types the column the query would resolve it to, as the
+    source dialect folds column names: on Snowflake `AMOUNT` types `amount`,
+    and on MySQL any case does. See `?mock_table` for the full rule.
+  * Only the entries that apply are read as types, so an ignored entry may
+    hold a type querytest cannot read, such as a Postgres enum.
+  * `analyze()` lists the ignored names in `ignored_types`, and a printed
+    plan shows them. The error for an entirely-`NA` column prints the
+    `mock_table(df, types = list(...))` to add, and names an ignored `types`
+    entry spelled nearly like the column.
+
 # querytest 0.1.1
 
 * querytest now needs Python querytest 0.3.0 or later, and is tested with
