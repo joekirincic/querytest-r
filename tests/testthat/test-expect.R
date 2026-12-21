@@ -171,26 +171,21 @@ test_that("a failure shows the query, with each mock CTE as one line", {
     expect_query_result(three_tables_sql, three_tables, three_tables_wrong, "postgres")
   )
   sql <- failure_sql_lines(failure)
-  if (python_collapses_mocks()) {
-    expect_identical(sql[1:4], c(
-      "The rewritten SQL that ran, with the mock rows left out:",
-      "WITH __qt_mock__shop__orders AS (<6 mock rows>),",
-      "__qt_mock__shop__customers AS (<5 mock rows>),",
-      "__qt_mock__shop__refunds AS (<1 mock row>)"
-    ))
-    # The whole query is there, and no mock value is.
-    expect_true(all(c("WHERE", "GROUP BY", "ORDER BY", "  c.region") %in% sql))
-    expect_false(any(grepl("'refunded'|UNION ALL", sql)))
-    expect_identical(
-      sql[[length(sql)]],
-      "For the full SQL, see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`."
-    )
-  } else {
-    # Python querytest before 0.4.0 can't collapse them: the full SQL, cut.
-    expect_identical(sql[[1L]], "The rewritten SQL that ran:")
-    expect_identical(sql[[2L]], "WITH __qt_mock__shop__orders AS (")
-    expect_match(sql[[length(sql)]], "more lines: see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`.", fixed = TRUE)
-  }
+  # Unconditional: the supported querytest-py collapses them, through a
+  # private method, so a querytest-py that renamed or changed it fails here.
+  expect_identical(sql[1:4], c(
+    "The rewritten SQL that ran, with the mock rows left out:",
+    "WITH __qt_mock__shop__orders AS (<6 mock rows>),",
+    "__qt_mock__shop__customers AS (<5 mock rows>),",
+    "__qt_mock__shop__refunds AS (<1 mock row>)"
+  ))
+  # The whole query is there, and no mock value is.
+  expect_true(all(c("WHERE", "GROUP BY", "ORDER BY", "  c.region") %in% sql))
+  expect_false(any(grepl("'refunded'|UNION ALL", sql)))
+  expect_identical(
+    sql[[length(sql)]],
+    "For the full SQL, see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`."
+  )
 })
 
 test_that("the failure's pointer to the full SQL names select_cte where it must", {
@@ -201,13 +196,6 @@ test_that("the failure's pointer to the full SQL names select_cte where it must"
   sql <- failure_sql_lines(failure_of(expect_query_result(
     cte_sql, list(orders = orders), expected, "postgres", select_cte = "paid"
   )))
-  if (!python_collapses_mocks()) {
-    # Python querytest before 0.4.0: the full SQL, short enough to need no
-    # pointer.
-    expect_identical(sql[1:2], c("The rewritten SQL that ran:", "WITH __qt_mock__orders AS ("))
-    expect_match(sql[[length(sql)]], "FROM paid$")
-    return()
-  }
   expect_identical(sql[[2L]], "WITH __qt_mock__orders AS (<3 mock rows>),")
   expect_match(sql[[length(sql) - 1L]], "FROM paid$")
   expect_identical(
@@ -226,7 +214,7 @@ test_that("the failure's pointer to the full SQL names select_cte where it must"
 
 test_that("if the mock CTEs can't be collapsed, the failure shows the full SQL", {
   skip_if_no_querytest()
-  # A querytest whose private collapsing fails, as one without it would.
+  # A querytest whose private collapsing fails, as one where it changed would.
   reticulate::py_run_string(paste(
     "import querytest as _qt79",
     "_qt79_saved = _qt79.RewritePlan.__dict__.get('_render_collapsed')",

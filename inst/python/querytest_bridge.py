@@ -209,11 +209,12 @@ def _collapsed_sql(plan, target_dialect, select_cte):
     had.
 
     querytest has no public API for this text. It is the private
-    ``RewritePlan._render_collapsed`` (querytest 0.4.0 and later), called as
+    ``RewritePlan._render_collapsed`` of querytest 0.4.0, called as
     assert_query_result calls it. It is looked up by name and any error is
-    caught, so a querytest without it, or one where it changed, gives None
-    and the caller shows the full SQL instead of failing inside a failure
-    message."""
+    caught, so a querytest where it was renamed or changed gives None and
+    the caller shows the full SQL instead of failing inside a failure
+    message. The R tests expect the collapsed text, so such a change fails
+    them rather than passing unnoticed."""
     collapse = getattr(plan, "_render_collapsed", None)
     if collapse is None:
         return None
