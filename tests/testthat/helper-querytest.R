@@ -18,3 +18,12 @@ skip_if_no_querytest <- function() {
 enc <- function(x) {
   encode_column(x, "col", "tbl")
 }
+
+# Whether the Python side can collapse each mock CTE to one line for
+# expect_query_result()'s failure message: querytest 0.4.0 and later
+# (querytest-py#75, querytest-r#79). Without it the message shows the full SQL.
+python_collapses_mocks <- function() {
+  reticulate::py_has_attr(
+    reticulate::import("querytest")$RewritePlan, "_render_collapsed"
+  )
+}

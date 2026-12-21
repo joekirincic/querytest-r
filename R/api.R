@@ -597,7 +597,7 @@ engine_description <- function(connection) {
 
 render_impl <- function(sql, mocks, source_dialect, target_dialect,
                         strict, strict_translation, select_cte, call,
-                        pretty = FALSE) {
+                        pretty = FALSE, collapse_mocks = FALSE) {
   check_flag(strict, "strict", call)
   check_flag(strict_translation, "strict_translation", call)
   check_flag(pretty, "pretty", call)
@@ -610,12 +610,12 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect,
   check_dialects(source_dialect, target_dialect, call)
   out <- bridge_call(
     "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
-    inputs$types, strict_translation, select_cte, pretty,
+    inputs$types, strict_translation, select_cte, pretty, collapse_mocks,
     call = call
   )
   list(
     sql = out$sql, passthrough = chr(out$passthrough), gaps = chr(out$gaps),
-    matching = inputs$matching
+    matching = inputs$matching, collapsed = isTRUE(out$collapsed)
   )
 }
 

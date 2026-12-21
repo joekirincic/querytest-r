@@ -38,7 +38,7 @@ test_that("a wrong value fails with the diff and the SQL that ran", {
   msg <- conditionMessage(failure)
   expect_match(msg, "differ from `expected`")
   expect_match(msg, "actual$total", fixed = TRUE)
-  expect_match(msg, "The rewritten SQL that ran:")
+  expect_match(msg, "The rewritten SQL that ran")
   expect_match(msg, "__qt_mock__orders")
   expect_no_match(msg, "different order")
 })
@@ -113,20 +113,189 @@ test_that("the source_dialect option makes the call three arguments", {
 
 test_that("a long rewritten query is cut in the failure message", {
   skip_if_no_querytest()
+  # Long because of the query itself: mock rows take one line each at most.
+  long_sql <- paste(
+    "SELECT", paste0("x AS c", 1:40, collapse = ", "), "FROM t"
+  )
   big <- data.frame(x = 1:40)
   failure <- failure_of(
-    expect_query_result("SELECT COUNT(*) AS n FROM t", list(t = big), data.frame(n = 0L), "duckdb")
+    expect_query_result(long_sql, list(t = big), data.frame(n = 0L), "duckdb")
   )
-  expect_match(conditionMessage(failure), "more lines: see `render_mocked(..., pretty = TRUE)`", fixed = TRUE)
+  msg <- conditionMessage(failure)
+  sql <- strsplit(sub(".*\n\nThe rewritten SQL that ran[^\n]*\n", "", msg), "\n")[[1L]]
+  expect_length(sql, 31L)
+  expect_match(sql[[31L]], "^\\.\\.\\. [0-9]+ more lines: see `render_mocked\\(\\.\\.\\., pretty = TRUE\\)`\\.$")
   # A translated query points to the SQL in the dialect that ran.
   failure <- failure_of(
-    expect_query_result("SELECT COUNT(*) AS n FROM t", list(t = big), data.frame(n = 0L), "postgres")
+    expect_query_result(long_sql, list(t = big), data.frame(n = 0L), "postgres")
   )
   expect_match(
     conditionMessage(failure),
-    "more lines: see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`",
+    "more lines: see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`.",
     fixed = TRUE
   )
+})
+
+# querytest-r#79: the mock CTEs come first in the rewritten SQL, so written
+# out in full their rows took the 30 lines and the query was cut off.
+three_tables_sql <- "
+SELECT c.region, SUM(o.amount - COALESCE(r.refunded, 0)) AS net
+FROM shop.orders o
+JOIN shop.customers c ON c.customer_id = o.customer_id
+LEFT JOIN shop.refunds r ON r.order_id = o.order_id
+WHERE o.status = 'paid'
+GROUP BY c.region
+ORDER BY c.region"
+three_tables <- list(
+  shop.orders = data.frame(
+    order_id = 1:6, customer_id = c(1L, 1L, 2L, 3L, 4L, 5L),
+    amount = c(10L, 20L, 5L, 7L, 3L, 9L),
+    status = c("paid", "paid", "refunded", "paid", "paid", "paid")
+  ),
+  shop.customers = data.frame(
+    customer_id = 1:5, region = c("north", "south", "north", "east", "west")
+  ),
+  shop.refunds = data.frame(order_id = 6L, refunded = 4L)
+)
+three_tables_wrong <- data.frame(region = c("east", "north", "west"), net = c(3, 37, 6))
+
+# The SQL part of a failure message, as lines, heading first.
+failure_sql_lines <- function(failure) {
+  msg <- conditionMessage(failure)
+  strsplit(sub(".*\n\n(The rewritten SQL that ran)", "\\1", msg), "\n")[[1L]]
+}
+
+test_that("a failure shows the query, with each mock CTE as one line", {
+  skip_if_no_querytest()
+  failure <- failure_of(
+    expect_query_result(three_tables_sql, three_tables, three_tables_wrong, "postgres")
+  )
+  sql <- failure_sql_lines(failure)
+  if (python_collapses_mocks()) {
+    expect_identical(sql[1:4], c(
+      "The rewritten SQL that ran, with the mock rows left out:",
+      "WITH __qt_mock__shop__orders AS (<6 mock rows>),",
+      "__qt_mock__shop__customers AS (<5 mock rows>),",
+      "__qt_mock__shop__refunds AS (<1 mock row>)"
+    ))
+    # The whole query is there, and no mock value is.
+    expect_true(all(c("WHERE", "GROUP BY", "ORDER BY", "  c.region") %in% sql))
+    expect_false(any(grepl("'refunded'|UNION ALL", sql)))
+    expect_identical(
+      sql[[length(sql)]],
+      "For the full SQL, see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`."
+    )
+  } else {
+    # Python querytest before 0.4.0 can't collapse them: the full SQL, cut.
+    expect_identical(sql[[1L]], "The rewritten SQL that ran:")
+    expect_identical(sql[[2L]], "WITH __qt_mock__shop__orders AS (")
+    expect_match(sql[[length(sql)]], "more lines: see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`.", fixed = TRUE)
+  }
+})
+
+test_that("the failure's pointer to the full SQL names select_cte where it must", {
+  skip_if_no_querytest()
+  cte_sql <- "WITH paid AS (SELECT * FROM orders WHERE status = 'paid') SELECT COUNT(*) AS n FROM paid"
+  expected <- data.frame(id = 1:2, status = "paid", amount = c(10L, 16L))
+  # Translated: to_sql() renders it, and needs the CTE named.
+  sql <- failure_sql_lines(failure_of(expect_query_result(
+    cte_sql, list(orders = orders), expected, "postgres", select_cte = "paid"
+  )))
+  if (!python_collapses_mocks()) {
+    # Python querytest before 0.4.0: the full SQL, short enough to need no
+    # pointer.
+    expect_identical(sql[1:2], c("The rewritten SQL that ran:", "WITH __qt_mock__orders AS ("))
+    expect_match(sql[[length(sql)]], "FROM paid$")
+    return()
+  }
+  expect_identical(sql[[2L]], "WITH __qt_mock__orders AS (<3 mock rows>),")
+  expect_match(sql[[length(sql) - 1L]], "FROM paid$")
+  expect_identical(
+    sql[[length(sql)]],
+    "For the full SQL, see `to_sql(analyze(...), \"duckdb\", select_cte = \"paid\", pretty = TRUE)`."
+  )
+  # Run as written: render_mocked(), whose `...` has select_cte.
+  sql <- failure_sql_lines(failure_of(expect_query_result(
+    cte_sql, list(orders = orders), expected, "duckdb", select_cte = "paid"
+  )))
+  expect_identical(
+    sql[[length(sql)]],
+    "For the full SQL, see `render_mocked(..., pretty = TRUE)`."
+  )
+})
+
+test_that("if the mock CTEs can't be collapsed, the failure shows the full SQL", {
+  skip_if_no_querytest()
+  # A querytest whose private collapsing fails, as one without it would.
+  reticulate::py_run_string(paste(
+    "import querytest as _qt79",
+    "_qt79_saved = _qt79.RewritePlan.__dict__.get('_render_collapsed')",
+    "def _qt79_broken(self, *args, **kwargs):",
+    "    raise RuntimeError('a mock CTE was not collapsed')",
+    "_qt79.RewritePlan._render_collapsed = _qt79_broken",
+    sep = "\n"
+  ))
+  withr::defer(reticulate::py_run_string(paste(
+    "if _qt79_saved is None:",
+    "    del _qt79.RewritePlan._render_collapsed",
+    "else:",
+    "    _qt79.RewritePlan._render_collapsed = _qt79_saved",
+    sep = "\n"
+  )))
+  failure <- failure_of(
+    expect_query_result(by_status, list(orders = orders), data.frame(), "postgres")
+  )
+  sql <- failure_sql_lines(failure)
+  expect_identical(sql[1:2], c("The rewritten SQL that ran:", "WITH __qt_mock__orders AS ("))
+  expect_true(all(c("    'refunded' AS status,", "  UNION ALL") %in% sql))
+  expect_no_match(conditionMessage(failure), "mock rows left out|For the full SQL")
+})
+
+test_that("a query with no mocks has nothing left out", {
+  skip_if_no_querytest()
+  sql <- failure_sql_lines(failure_of(
+    expect_query_result("SELECT 1 AS a", list(), data.frame(a = 2L), "duckdb")
+  ))
+  expect_identical(sql, c("The rewritten SQL that ran:", "SELECT", "  1 AS a"))
+})
+
+test_that("the failure SQL is laid out as querytest-py lays it out", {
+  collapsed <- "WITH __qt_mock__t AS (<2 mock rows>)\nSELECT\n  x\nFROM __qt_mock__t AS t"
+  expect_identical(
+    failure_sql_text(collapsed, TRUE, "duckdb", NULL),
+    paste(
+      "The rewritten SQL that ran, with the mock rows left out:",
+      collapsed,
+      "For the full SQL, see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`.",
+      sep = "\n"
+    )
+  )
+  # select_cte is written as R would write the string.
+  expect_match(
+    failure_sql_text(collapsed, TRUE, "sqlite", "say \"hi\""),
+    "see `to_sql(analyze(...), \"sqlite\", select_cte = \"say \\\"hi\\\"\", pretty = TRUE)`.",
+    fixed = TRUE
+  )
+  expect_true(endsWith(
+    failure_sql_text(collapsed, TRUE, NULL, "c"),
+    "\nFor the full SQL, see `render_mocked(..., pretty = TRUE)`."
+  ))
+  # Not collapsed and not cut: the SQL is all there, and runs as shown.
+  expect_identical(
+    failure_sql_text("SELECT\n  1", FALSE, "duckdb", NULL),
+    "The rewritten SQL that ran:\nSELECT\n  1"
+  )
+  # Cut, collapsed or not: the count of lines left out, and where they are.
+  long <- paste(sprintf("line %d", 1:35), collapse = "\n")
+  for (collapsed in c(TRUE, FALSE)) {
+    lines <- strsplit(failure_sql_text(long, collapsed, "duckdb", NULL, max_lines = 30L), "\n")[[1L]]
+    expect_length(lines, 32L)
+    expect_identical(lines[[31L]], "line 30")
+    expect_identical(
+      lines[[32L]],
+      "... 5 more lines: see `to_sql(analyze(...), \"duckdb\", pretty = TRUE)`."
+    )
+  }
 })
 
 test_that("the failure message shows the SQL in the dialect of `connection`", {

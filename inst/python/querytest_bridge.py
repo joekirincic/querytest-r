@@ -202,15 +202,51 @@ def analyze(sql, mocks, source_dialect, types=None):
                  _dialect=source_dialect)
 
 
+def _collapsed_sql(plan, target_dialect, select_cte):
+    """The statement pretty-printed with each mock CTE written as
+    ``<name> AS (<N mock rows>)``, as querytest's assert_query_result shows
+    it when it fails (querytest-py#75, querytest-r#79); None if it can't be
+    had.
+
+    querytest has no public API for this text. It is the private
+    ``RewritePlan._render_collapsed`` (querytest 0.4.0 and later), called as
+    assert_query_result calls it. It is looked up by name and any error is
+    caught, so a querytest without it, or one where it changed, gives None
+    and the caller shows the full SQL instead of failing inside a failure
+    message."""
+    collapse = getattr(plan, "_render_collapsed", None)
+    if collapse is None:
+        return None
+    try:
+        sql = collapse(target_dialect, select_cte)
+    except Exception:
+        return None
+    return sql if isinstance(sql, str) else None
+
+
 def _render(sql, mocks, source_dialect, target_dialect, types,
-            strict_translation, select_cte, pretty=False):
+            strict_translation, select_cte, pretty=False, collapse_mocks=False):
     # querytest's render_mocked() is analyze -> strict check -> to_sql ->
     # translation check. The strict check is R's: it runs, with suggestions,
     # in the pre-render analysis (R/prepare.R) before this is called. One plan
     # then yields both the SQL and the gaps (memoized). Only analyze(),
     # RewritePlan.to_sql() and RewritePlan.translation_gaps() are used, with
     # the dialect passed by position.
+    #
+    # `collapse_mocks` is for expect_query_result()'s failure message: the
+    # query has run, so its gaps were reported then and none are returned.
+    # The SQL is pretty-printed with each mock CTE collapsed to one line, or,
+    # if querytest can't do that, rendered in full as asked. "collapsed" says
+    # whether mock rows were left out.
     plan = _qt.analyze(sql, _mocks(mocks, types), source_dialect)
+    if collapse_mocks:
+        collapsed = _collapsed_sql(plan, target_dialect, select_cte)
+        if collapsed is not None:
+            return {
+                "sql": collapsed,
+                "passthrough": sorted(plan.passthrough),
+                "collapsed": bool(plan.mocked),
+            }
     rendered = plan.to_sql(target_dialect, select_cte=select_cte, pretty=pretty)
     gaps = sorted(plan.translation_gaps(target_dialect))
     if strict_translation and gaps:
@@ -223,13 +259,16 @@ def _render(sql, mocks, source_dialect, target_dialect, types,
         "sql": rendered,
         "passthrough": sorted(plan.passthrough),
         "gaps": gaps,
+        "collapsed": False,
     }
 
 
 def render(sql, mocks, source_dialect, target_dialect=None, types=None,
-           strict_translation=False, select_cte=None, pretty=False):
+           strict_translation=False, select_cte=None, pretty=False,
+           collapse_mocks=False):
     return _call(_render, sql, mocks, source_dialect, target_dialect, types,
-                 strict_translation, select_cte, pretty, _dialect=source_dialect)
+                 strict_translation, select_cte, pretty, collapse_mocks,
+                 _dialect=source_dialect)
 
 
 def _gaps(sql, mocks, source_dialect, types, target_dialect):
