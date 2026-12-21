@@ -143,6 +143,7 @@ test_that("an old positional target dialect is a classed error that says what to
   # A 0.2.0 call that passed NULL for the target, then schemas.
   err <- named_only_error(render_mocked("SELECT x FROM t", m, "duckdb", NULL, list()))
   expect_match(conditionMessage(err), "Unnamed: `NULL`, `list()`", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "`schemas`", fixed = TRUE)
 })
 
 test_that("target_dialect by name is a classed error, on each function", {
@@ -186,17 +187,17 @@ test_that("to_sql() takes pretty by name only", {
 
 test_that("every argument after the dots still works by name", {
   skip_if_no_querytest()
-  m <- list(t = data.frame(x = 1L), u = data.frame(y = 1L))
+  m <- list(t = mock_table(data.frame(x = 1L), types = list(x = "BIGINT")), u = data.frame(y = 1L))
   sql <- "WITH c AS (SELECT x FROM t) SELECT * FROM c"
   out <- run_mocked(
     sql, m, "duckdb",
-    schemas = list(t = c(x = "BIGINT")), strict = FALSE, strict_translation = TRUE,
-    select_cte = "c", pretty = TRUE, connection = NULL
+    strict = FALSE, strict_translation = TRUE,
+    select_cte = "c", pretty = TRUE, connection = NULL, params = NULL
   )
   expect_equal(nrow(out), 1)
   rendered <- render_mocked(
     sql, m, "duckdb",
-    schemas = list(t = c(x = "BIGINT")), strict = FALSE, select_cte = "c", pretty = TRUE
+    strict = FALSE, select_cte = "c", pretty = TRUE
   )
   expect_match(rendered, "CAST(1 AS BIGINT)", fixed = TRUE)
   # The option defaults still apply to the named-only arguments.

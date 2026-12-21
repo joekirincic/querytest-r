@@ -14,8 +14,8 @@
 #'   [expect_query_result()]. Unset by default, so you must pass
 #'   `source_dialect` or set this; querytest never guesses a dialect.
 #' * `querytest.strict`: the default `strict`. **`TRUE` by default**: a mock
-#'   key that matches no table, or a `schemas` key that matches no mock, is an
-#'   error. If you share one fixture list across queries, so that keys go
+#'   key that matches no table is an error. If you share one fixture list
+#'   across queries, so that keys go
 #'   unused by design, set `options(querytest.strict = FALSE)` or pass
 #'   `strict = FALSE` on those calls.
 #' * `querytest.strict_translation`: the default `strict_translation` of

@@ -18,7 +18,6 @@ python_error_classes <- c(
   MockKeyError = "querytest_mock_key_error",
   SchemaTypeError = "querytest_schema_type_error",
   MultipleStatementsError = "querytest_multiple_statements_error",
-  UnusedSchemaError = "querytest_unused_schema_error",
   MockTooLargeError = "querytest_mock_too_large_error",
   # Raised by querytest-py for input it rejects itself; R usually catches
   # the same mistakes first.
@@ -32,19 +31,15 @@ python_error_classes <- c(
 
 # Each condition also carries the R class for that kind of mistake, so
 # callers need not know which side of the bridge caught it: a bad `mocks`
-# key is an invalid `mocks` argument, a bad `schemas` key or type an invalid
-# `schemas` argument. MockKeyError says which in its `argument` attribute
-# ("mocks" or "schemas"), passed back by the bridge.
+# key is an invalid `mocks` argument, a bad type in a mock's `types` an
+# invalid `types` (`querytest_invalid_schemas_error`). MockKeyError says
+# which argument in its `argument` attribute, passed back by the bridge;
+# since querytest-py 0.4.0 it is always "mocks".
 python_condition_classes <- function(py_class, argument = NULL) {
   class <- unname(python_error_classes[py_class])
   extra <- switch(
     py_class,
-    MockKeyError = switch(
-      if (is.null(argument)) "" else argument,
-      mocks = "querytest_invalid_mocks_error",
-      schemas = "querytest_invalid_schemas_error",
-      NULL
-    ),
+    MockKeyError = if (identical(argument, "mocks")) "querytest_invalid_mocks_error",
     SchemaTypeError = "querytest_invalid_schemas_error",
     NULL
   )
@@ -94,17 +89,23 @@ abort_from_python <- function(result, call = NULL) {
 #' **From querytest's own checks** (the names of the Python exceptions):
 #'
 #' * `querytest_missing_schema_error`: a column's type cannot be inferred:
-#'   an entirely-`NA` logical column (a bare `NA`) with no schema entry, or a
-#'   mock with no columns at all. Every such column of the mocked tables is
-#'   reported at once, and the `missing` field holds them as a data frame of
-#'   `table` and `column`.
+#'   an entirely-`NA` logical column (a bare `NA`) that no [mock_table()]
+#'   `types` entry types, or a mock with no columns and no `types`. Every
+#'   such column of the mocked tables is reported at once, with a
+#'   `mock_table(df, types = list(...))` to start from and any `types` name
+#'   spelled nearly like the column, and the `missing` field holds them as a
+#'   data frame of `table` and `column`.
 #' * `querytest_ambiguous_type_error`: a value cannot be written in SQL for
 #'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `connection` in
 #'   [run_mocked()], or `to_sql(plan, "sqlite")`).
-#' * `querytest_mock_shape_error`: a mock's columns and its schema disagree
-#'   (a `schemas` column the mock does not have is named, with the mock
-#'   column it was probably meant for), or its column names are empty or
-#'   duplicated.
+#' * `querytest_mock_shape_error`: a mock's column names are empty or
+#'   duplicated, a [mock_table()] `types` entry has no name, or, when the
+#'   mock is rendered, its `types` names none of the data frame's columns
+#'   (usually another table's types). That case names each `types` name with
+#'   the column it was probably meant for, and has the mock key in its
+#'   `table` field and the names in `columns`. A `types` name for a column
+#'   the data frame does not have is not an error: it is ignored, and
+#'   [analyze()] lists it in `ignored_types`.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
 #'   matched no table (an *unused mock*). The message suggests the table it
 #'   was probably meant for, such as `analytics.orders` for `orders`.
@@ -123,14 +124,18 @@ abort_from_python <- function(result, call = NULL) {
 #'   `VALUES`) but, say, a `CREATE TABLE ... AS`, `INSERT`, `UPDATE` or
 #'   `DELETE`. For `CREATE TABLE ... AS SELECT` or `INSERT ... SELECT`, pass
 #'   that `SELECT` on its own.
-#' * `querytest_mock_key_error`: a `mocks` or `schemas` key is not exactly one
-#'   table name (`[catalog.][schema.]table`, quoting any part that is not a
-#'   plain identifier), or two keys of one argument name the same table after
-#'   normalization (`Orders` and `orders` in Postgres). It also carries
-#'   `querytest_invalid_mocks_error` or `querytest_invalid_schemas_error`,
-#'   for the argument at fault.
-#' * `querytest_schema_type_error`: a `schemas` type is not a SQL type. It
-#'   also carries `querytest_invalid_schemas_error`.
+#' * `querytest_mock_key_error`: a `mocks` key is not exactly one table name
+#'   (`[catalog.][schema.]table`, quoting any part that is not a plain
+#'   identifier), or two keys name the same table after normalization
+#'   (`Orders` and `orders` in Postgres). It also carries
+#'   `querytest_invalid_mocks_error`.
+#' * `querytest_schema_type_error`: a [mock_table()] `types` entry is not a
+#'   SQL type: not a single string or [querytest_type()] (from
+#'   `mock_table()`, as is a `types` that is not a named `list()`), or, for an
+#'   entry that applies to a column, a string that is not a type in the
+#'   source dialect or an unknown `querytest_type()` name (when the mock is
+#'   used, with suggestions). It also carries
+#'   `querytest_invalid_schemas_error`.
 #' * `querytest_mock_too_large_error`: a mock has more rows than the target
 #'   engine can take. SQLite takes at most 500 rows in one mock, because a
 #'   mock is written as one `UNION ALL` term per row and SQLite allows 500.
@@ -140,21 +145,21 @@ abort_from_python <- function(result, call = NULL) {
 #' the same mistakes, which arrive as the classes of the same names below.)
 #'
 #' * `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list of
-#'   data frames.
+#'   data frames and [mock_table()]s, or `mock_table()` was not given a data
+#'   frame.
 #' * `querytest_unsupported_column_error`: a mock column has a class querytest
 #'   cannot send to SQL, such as a list-column or `difftime` (or an
 #'   `integer64` column when bit64 is not installed).
-#' * `querytest_invalid_schemas_error`: `schemas` is malformed or names an
-#'   unknown type.
-#' * `querytest_unused_schema_error`: with `strict = TRUE`, a `schemas` key
-#'   matched no mock (usually a typo), whether R or Python caught it. Its `unused` field holds the keys.
-#'   Without `strict`, schemas for tables you did not mock are allowed, so a
-#'   shared schema list can be passed whole.
+#' * `querytest_invalid_schemas_error`: a [mock_table()] `types` is
+#'   malformed: it names a column twice, or two of its names are the same
+#'   column in the source dialect and only one of them could apply (`x` and
+#'   `X` on DuckDB). Every `querytest_schema_type_error` is one too.
 #' * `querytest_invalid_argument_error`: another argument is invalid: of the
 #'   wrong type, an unknown dialect name, a `connection` that is not a live
-#'   DBI connection, or an argument or option that was renamed (such as
-#'   `con`, now `connection`), which names its replacement. Dialect and
-#'   `connection` errors name the argument in an `argument` field.
+#'   DBI connection, or an argument or option that was renamed or removed
+#'   (such as `con`, now `connection`, or `schemas`, now [mock_table()]),
+#'   which names its replacement. Dialect and `connection` errors, and those
+#'   for a removed argument, name the argument in an `argument` field.
 #' * `querytest_passthrough_error`: `run_mocked()` with `connection = NULL` on a
 #'   query that reads an unmocked table.
 #' * `querytest_execution_error`: the database rejected the rewritten query

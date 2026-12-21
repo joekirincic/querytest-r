@@ -2,7 +2,7 @@
 % Please edit documentation in R/types.R
 \name{querytest_type}
 \alias{querytest_type}
-\title{Name a SQL type for \code{schemas}, independent of the dialect}
+\title{Name a SQL type for \code{mock_table()}, independent of the dialect}
 \usage{
 querytest_type(name)
 }
@@ -10,11 +10,11 @@ querytest_type(name)
 \item{name}{The name of a SQL type, such as \code{"DATE"}.}
 }
 \value{
-A \code{querytest_type} object, for \code{schemas}.
+A \code{querytest_type} object, for the \code{types} of \code{\link[=mock_table]{mock_table()}}.
 }
 \description{
-A \code{schemas} entry is usually a type string, such as \code{"DATE"} or
-\code{"DECIMAL(18, 2)"}, read in the query's \code{source_dialect}. \code{querytest_type()}
+A \code{\link[=mock_table]{mock_table()}} \code{types} entry is usually a type string, such as \code{"DATE"}
+or \code{"DECIMAL(18, 2)"}, read in the query's \code{source_dialect}. \code{querytest_type()}
 names a type instead: the same type whatever the dialect. It is the R form
 of a \code{QueryTestType} member in Python querytest (\code{QueryTestType.DATE} there
 is \code{querytest_type("DATE")} here).
@@ -29,15 +29,17 @@ the two agree.
 A \code{querytest_type()} carries no parameters: write \code{"DECIMAL(18, 2)"} or
 \code{"VARCHAR(10)"} as a string.
 }
-\section{Writing it in \code{schemas}}{
+\section{Writing it in \code{types}}{
 
-Put it in a \code{list()}, alone or beside type strings:
+\code{types} is always a \code{list()}, so put it there, alone or beside type
+strings:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{schemas = list(orders = list(id = "INT", placed = querytest_type("DATE")))
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{mock_table(orders, types = list(id = "INT", placed = querytest_type("DATE")))
 }\if{html}{\out{</div>}}
 
 Not in \code{c()}: \code{c()} turns it into a plain string, which is read in the
-dialect again. A \code{c()} that starts with one is an error that says so.
+dialect again. A \code{c()} that starts with one is an error that says so, and
+\code{\link[=mock_table]{mock_table()}} refuses a \code{types} made with \code{c()} whatever comes first.
 }
 
 \section{Type names}{
@@ -47,7 +49,7 @@ sqlglot, which it takes them from), upper case, one per SQL type, such as
 \code{"INT"}, \code{"BIGINT"}, \code{"DOUBLE"}, \code{"DECIMAL"}, \code{"VARCHAR"}, \code{"TEXT"},
 \code{"BOOLEAN"}, \code{"DATE"}, \code{"TIME"}, \code{"TIMESTAMP"}, \code{"TIMESTAMPTZ"},
 \code{"INTERVAL"}, \code{"JSON"}, \code{"UUID"} and \code{"ARRAY"}. Any case is accepted. A name
-is checked when the schema is used, not when \code{querytest_type()} is called,
+is checked when the mock is used, not when \code{querytest_type()} is called,
 so building one needs no Python; an unknown name is then a
 \code{querytest_schema_type_error} that suggests the nearest names.
 }
@@ -57,9 +59,11 @@ querytest_type("DATE")
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}
 render_mocked(
   "SELECT placed FROM orders",
-  list(orders = data.frame(placed = "2024-01-31")),
-  "bigquery",
-  schemas = list(orders = list(placed = querytest_type("TIMESTAMP")))
+  list(orders = mock_table(
+    data.frame(placed = "2024-01-31"),
+    types = list(placed = querytest_type("TIMESTAMP"))
+  )),
+  "bigquery"
 )
 \dontshow{\}) # examplesIf}
 }

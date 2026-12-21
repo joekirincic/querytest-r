@@ -9,7 +9,6 @@ render_mocked(
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
   ...,
-  schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
   select_cte = NULL,
   pretty = FALSE
@@ -20,7 +19,8 @@ render_mocked(
 than one is joined with newlines, so \code{readLines("query.sql")} works.}
 
 \item{mocks}{A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+\code{\link[=mock_table]{mock_table()}} where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name \code{"orders"} matches an unquoted
 \code{Orders} or \code{orders} in \code{sql}. A schema-qualified table needs its
@@ -37,25 +37,13 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \item{...}{Must be empty. The arguments after \code{source_dialect} must be
 named, as they are keyword-only in Python querytest, so a call that
 passes them by position fails with a \code{querytest_invalid_argument_error}
-instead of shifting a value into the wrong argument.}
-
-\item{schemas}{Column types that override the ones querytest infers (see
-Mocks and types): a named list keyed by table name like \code{mocks} (and
-matched to them the same way), each element a named character vector of
-SQL types written in \code{source_dialect}, e.g.
-\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))}.
-Parameterized and nested types (\code{"VARCHAR(10)"}, \code{"TIMESTAMP(3)"},
-\code{"INT[]"}, \code{"STRUCT(a INT)"}) are rendered as written. Type names are
-case-insensitive. To name a type the same way in every dialect, use
-\code{\link[=querytest_type]{querytest_type()}} in a named list:
-\code{list(orders = list(id = "INT", placed = querytest_type("DATE")))}. A bare \code{"DECIMAL"} takes the engine's default
-precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
-\code{0}: give the precision and scale for money.}
+instead of shifting a value into the wrong argument. So does the removed
+\code{schemas} argument, whose message says how to write it with
+\code{\link[=mock_table]{mock_table()}}.}
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
-mock key matched no table in the query, and a
-\code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
-(both usually typos). \strong{\code{TRUE} by default}, as in Python querytest;
+mock key matched no table in the query (usually a typo). \strong{\code{TRUE} by
+default}, as in Python querytest;
 the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
@@ -91,14 +79,13 @@ One rule: \strong{a column's SQL type comes from its values.} Where there are
 no values to read it from (a zero-row mock, or a column that is entirely
 \code{NA}), or where a bare literal would not carry it (doubles, dates,
 date-times, 64-bit integers), the type comes from the column's R class
-instead. An entry in \code{schemas}
-always wins over both.
+instead. A type given with \code{\link[=mock_table]{mock_table()}} always wins over both.
 
 Columns with values become bare literals:
 \itemize{
 \item integer becomes an integer literal. In R, \code{1} is a double, which is a
 \code{DOUBLE} (below): write \code{1L} (or \code{1:3}) for an integer column, or pin the
-type with \code{schemas}.
+type with \code{\link[=mock_table]{mock_table()}}.
 \item character and factor (its labels) become strings; logical becomes
 \code{TRUE}/\code{FALSE}; \code{NA} of every type becomes \code{NULL}.
 }
@@ -115,17 +102,28 @@ Columns typed from their class:\tabular{ll}{
 }
 
 
-So a zero-row mock needs no schema, and a partial one is fine. A double is
-a \code{DOUBLE} with or without values, as a Python \code{float} is in querytest-py:
+So a zero-row mock needs no types, and types for some of its columns are
+fine. A double is a \code{DOUBLE} with or without values, as a Python \code{float}
+is in querytest-py:
 a bare decimal literal such as \code{0.1} would be a \code{DECIMAL} in DuckDB, so
 arithmetic on it would be decimal arithmetic.
 
-The one column that still needs a schema entry is an \strong{entirely \code{NA}
+The one column that still needs a type given is an \strong{entirely \code{NA}
 logical column} (a bare \code{NA}), because its class is usually not what you
 meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
-\code{as.Date(NA)}, ...) or add a schema entry.
+\code{as.Date(NA)}, ...) or give its type with \code{\link[=mock_table]{mock_table()}}.
 
-\code{NaN}, \code{Inf} and \code{-Inf} round-trip, with or without a schema entry,
+Most mocks are plain data frames. Wrap one in \code{\link[=mock_table]{mock_table()}} only where a
+column needs a type its values and class cannot give: an entirely-\code{NA}
+column, a \code{TIMESTAMPTZ}, an exact \code{DECIMAL(12, 2)}:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{mocks = list(
+  customers = customers,
+  orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
+)
+}\if{html}{\out{</div>}}
+
+\code{NaN}, \code{Inf} and \code{-Inf} round-trip, with or without a type given,
 except that SQLite cannot store \code{NaN} (a \code{querytest_ambiguous_type_error}
 when rendering for SQLite). Any other column class (list-columns,
 \code{difftime}, \code{hms}, ...) is rejected: convert it first.
@@ -136,8 +134,8 @@ when rendering for SQLite). Any other column class (list-columns,
 An \code{integer64} column (from the bit64 package) is sent exactly and typed
 \code{BIGINT}, so ids beyond \code{2^53} survive. A double column is not treated
 specially, however large its whole numbers: \code{3000000000} is a \code{DOUBLE},
-so \verb{CAST(id AS VARCHAR)} gives \code{"3000000000.0"}. Use \code{bit64::as.integer64()} or a \code{BIGINT} schema entry
-for ids.
+so \verb{CAST(id AS VARCHAR)} gives \code{"3000000000.0"}. Use \code{bit64::as.integer64()}
+or a \code{BIGINT} type in \code{\link[=mock_table]{mock_table()}} for ids.
 
 Results come back as the DBI driver returns them. The default DuckDB
 connection of \code{\link[=run_mocked]{run_mocked()}} returns \code{BIGINT} values (including
@@ -163,7 +161,8 @@ querytest-py types the same instant, an aware Python \code{datetime}, as a
 \code{POSIXct} labelled UTC, the instant you put in, while its Python driver
 returns one without a time zone; each package picks the type that
 round-trips (see \code{docs/adr/0004-datetime-mock-types-differ-from-python.md}
-in the source repository). A \code{schemas} entry pins the type in either.
+in the source repository). A type given with \code{\link[=mock_table]{mock_table()}} (\code{types} in
+Python) pins the type in either.
 
 A date-time with \strong{no time zone} is the trap.
 \code{as.POSIXct("2024-01-31 21:00:00")}, with no \code{tz}, is read in the machine's
@@ -179,7 +178,7 @@ instead, wrap the call in
 \code{POSIXlt} made without \code{tz} while the \code{TZ} environment variable is set
 records that zone's name, so querytest cannot tell it was given none.
 
-For a \code{TIMESTAMPTZ} column, add a schema entry. DuckDB's time-zone-aware
+For a \code{TIMESTAMPTZ} column, give its type with \code{\link[=mock_table]{mock_table()}}. DuckDB's time-zone-aware
 functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its ICU extension,
 which DuckDB downloads on first use; on a machine without network access
 they fail with an "Extension Autoloading Error". Once ICU is loaded,
@@ -230,6 +229,7 @@ cat(render_mocked(
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{dialects}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

@@ -60,17 +60,19 @@ test_that("rows in the wrong order fail, and say so, unless order is ignored", {
 
 test_that("date-times compare as instants, whatever their time zone label", {
   skip_if_no_querytest()
-  ev <- data.frame(ts = as.POSIXct("2024-01-01 12:00:00", tz = "UTC"))
+  ev <- mock_table(
+    data.frame(ts = as.POSIXct("2024-01-01 12:00:00", tz = "UTC")),
+    types = list(ts = "TIMESTAMP")
+  )
   expected <- data.frame(ts = as.POSIXct("2024-01-01 07:00:00", tz = "America/New_York"))
   expect_success(expect_query_result(
-    "SELECT ts FROM ev", list(ev = ev), expected, "duckdb",
-    schemas = list(ev = c(ts = "TIMESTAMP"))
+    "SELECT ts FROM ev", list(ev = ev), expected, "duckdb"
   ))
   # A different instant still fails.
   expect_failure(expect_query_result(
     "SELECT ts FROM ev", list(ev = ev),
     data.frame(ts = as.POSIXct("2024-01-01 12:00:00", tz = "America/New_York")),
-    "duckdb", schemas = list(ev = c(ts = "TIMESTAMP"))
+    "duckdb"
   ))
 })
 

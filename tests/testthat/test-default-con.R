@@ -256,9 +256,11 @@ test_that("with ICU installed, the default connection runs in UTC", {
   # on the UTC day.
   out <- run_mocked(
     "SELECT CAST(DATE_TRUNC('day', ts) AS VARCHAR) AS d FROM t",
-    list(t = data.frame(ts = as.POSIXct("2024-02-01 02:00:00", tz = "UTC"))),
-    "duckdb",
-    schemas = list(t = c(ts = "TIMESTAMPTZ"))
+    list(t = mock_table(
+      data.frame(ts = as.POSIXct("2024-02-01 02:00:00", tz = "UTC")),
+      types = list(ts = "TIMESTAMPTZ")
+    )),
+    "duckdb"
   )
   expect_match(out$d, "^2024-02-01")
 })

@@ -24,6 +24,7 @@ reference:
   contents:
   - run_mocked
   - render_mocked
+  - mock_table
   - querytest_type
 - title: Test
   desc: Assert on a query's rows inside testthat.

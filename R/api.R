@@ -22,14 +22,13 @@
 #' no values to read it from (a zero-row mock, or a column that is entirely
 #' `NA`), or where a bare literal would not carry it (doubles, dates,
 #' date-times, 64-bit integers), the type comes from the column's R class
-#' instead. An entry in `schemas`
-#' always wins over both.
+#' instead. A type given with [mock_table()] always wins over both.
 #'
 #' Columns with values become bare literals:
 #'
 #' * integer becomes an integer literal. In R, `1` is a double, which is a
 #'   `DOUBLE` (below): write `1L` (or `1:3`) for an integer column, or pin the
-#'   type with `schemas`.
+#'   type with [mock_table()].
 #' * character and factor (its labels) become strings; logical becomes
 #'   `TRUE`/`FALSE`; `NA` of every type becomes `NULL`.
 #'
@@ -45,17 +44,29 @@
 #' | character or factor, zero rows or all `NA` | `VARCHAR` |
 #' | logical, zero rows | `BOOLEAN` |
 #'
-#' So a zero-row mock needs no schema, and a partial one is fine. A double is
-#' a `DOUBLE` with or without values, as a Python `float` is in querytest-py:
+#' So a zero-row mock needs no types, and types for some of its columns are
+#' fine. A double is a `DOUBLE` with or without values, as a Python `float`
+#' is in querytest-py:
 #' a bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
 #' arithmetic on it would be decimal arithmetic.
 #'
-#' The one column that still needs a schema entry is an **entirely `NA`
+#' The one column that still needs a type given is an **entirely `NA`
 #' logical column** (a bare `NA`), because its class is usually not what you
 #' meant. Type the `NA` instead (`NA_integer_`, `NA_character_`,
-#' `as.Date(NA)`, ...) or add a schema entry.
+#' `as.Date(NA)`, ...) or give its type with [mock_table()].
 #'
-#' `NaN`, `Inf` and `-Inf` round-trip, with or without a schema entry,
+#' Most mocks are plain data frames. Wrap one in [mock_table()] only where a
+#' column needs a type its values and class cannot give: an entirely-`NA`
+#' column, a `TIMESTAMPTZ`, an exact `DECIMAL(12, 2)`:
+#'
+#' ```r
+#' mocks = list(
+#'   customers = customers,
+#'   orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
+#' )
+#' ```
+#'
+#' `NaN`, `Inf` and `-Inf` round-trip, with or without a type given,
 #' except that SQLite cannot store `NaN` (a `querytest_ambiguous_type_error`
 #' when rendering for SQLite). Any other column class (list-columns,
 #' `difftime`, `hms`, ...) is rejected: convert it first.
@@ -64,8 +75,8 @@
 #' An `integer64` column (from the bit64 package) is sent exactly and typed
 #' `BIGINT`, so ids beyond `2^53` survive. A double column is not treated
 #' specially, however large its whole numbers: `3000000000` is a `DOUBLE`,
-#' so `CAST(id AS VARCHAR)` gives `"3000000000.0"`. Use `bit64::as.integer64()` or a `BIGINT` schema entry
-#' for ids.
+#' so `CAST(id AS VARCHAR)` gives `"3000000000.0"`. Use `bit64::as.integer64()`
+#' or a `BIGINT` type in [mock_table()] for ids.
 #'
 #' Results come back as the DBI driver returns them. The default DuckDB
 #' connection of [run_mocked()] returns `BIGINT` values (including
@@ -89,7 +100,8 @@
 #' `POSIXct` labelled UTC, the instant you put in, while its Python driver
 #' returns one without a time zone; each package picks the type that
 #' round-trips (see `docs/adr/0004-datetime-mock-types-differ-from-python.md`
-#' in the source repository). A `schemas` entry pins the type in either.
+#' in the source repository). A type given with [mock_table()] (`types` in
+#' Python) pins the type in either.
 #'
 #' A date-time with **no time zone** is the trap.
 #' `as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the machine's
@@ -105,7 +117,7 @@
 #' `POSIXlt` made without `tz` while the `TZ` environment variable is set
 #' records that zone's name, so querytest cannot tell it was given none.
 #'
-#' For a `TIMESTAMPTZ` column, add a schema entry. DuckDB's time-zone-aware
+#' For a `TIMESTAMPTZ` column, give its type with [mock_table()]. DuckDB's time-zone-aware
 #' functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its ICU extension,
 #' which DuckDB downloads on first use; on a machine without network access
 #' they fail with an "Extension Autoloading Error". Once ICU is loaded,
@@ -136,7 +148,8 @@
 #' @param sql The query under test, as a character vector. A vector longer
 #'   than one is joined with newlines, so `readLines("query.sql")` works.
 #' @param mocks A named list of data frames, one per table to mock, each
-#'   holding that table's mock rows (tibbles and data.tables work too). Each
+#'   holding that table's mock rows (tibbles and data.tables work too), or a
+#'   [mock_table()] where columns need types their values cannot give. Each
 #'   name is matched to the query's tables after the dialect's identifier
 #'   normalization, so in Postgres the name `"orders"` matches an unquoted
 #'   `Orders` or `orders` in `sql`. A schema-qualified table needs its
@@ -146,28 +159,17 @@
 #' @param ... Must be empty. The arguments after `source_dialect` must be
 #'   named, as they are keyword-only in Python querytest, so a call that
 #'   passes them by position fails with a `querytest_invalid_argument_error`
-#'   instead of shifting a value into the wrong argument.
+#'   instead of shifting a value into the wrong argument. So does the removed
+#'   `schemas` argument, whose message says how to write it with
+#'   [mock_table()].
 #' @param source_dialect The dialect `sql` is written in: a dialect name such
 #'   as `"postgres"`, `"bigquery"` or `"snowflake"`, optionally followed by
 #'   settings. [dialects] lists the names and settings. Defaults to the
 #'   `querytest.source_dialect` option; with neither, it is an error (see
 #'   [querytest_options]).
-#' @param schemas Column types that override the ones querytest infers (see
-#'   Mocks and types): a named list keyed by table name like `mocks` (and
-#'   matched to them the same way), each element a named character vector of
-#'   SQL types written in `source_dialect`, e.g.
-#'   `list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))`.
-#'   Parameterized and nested types (`"VARCHAR(10)"`, `"TIMESTAMP(3)"`,
-#'   `"INT[]"`, `"STRUCT(a INT)"`) are rendered as written. Type names are
-#'   case-insensitive. To name a type the same way in every dialect, use
-#'   [querytest_type()] in a named list:
-#'   `list(orders = list(id = "INT", placed = querytest_type("DATE")))`. A bare `"DECIMAL"` takes the engine's default
-#'   precision, which on DuckDB is `DECIMAL(18,3)` and rounds `0.0001` to
-#'   `0`: give the precision and scale for money.
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
-#'   mock key matched no table in the query, and a
-#'   `querytest_unused_schema_error` when a `schemas` key matched no mock
-#'   (both usually typos). **`TRUE` by default**, as in Python querytest;
+#'   mock key matched no table in the query (usually a typo). **`TRUE` by
+#'   default**, as in Python querytest;
 #'   the `querytest.strict` option changes the default. Pass
 #'   `FALSE` when one shared fixture list is meant to cover several queries.
 #' @param select_cte The name of a top-level CTE whose rows to return instead
@@ -194,7 +196,6 @@ render_mocked <- function(sql,
                           mocks,
                           source_dialect = getOption("querytest.source_dialect"),
                           ...,
-                          schemas = NULL,
                           strict = getOption("querytest.strict", TRUE),
                           select_cte = NULL,
                           pretty = FALSE) {
@@ -204,7 +205,7 @@ render_mocked <- function(sql,
   # Rendered in the source dialect, which has no translation gaps, so there
   # is no `strict_translation` to apply.
   render_impl(
-    sql, mocks, source_dialect, NULL, schemas, strict,
+    sql, mocks, source_dialect, NULL, strict,
     strict_translation = FALSE, select_cte = select_cte, call = call,
     pretty = pretty
   )$sql
@@ -323,7 +324,6 @@ run_mocked <- function(sql,
                        mocks,
                        source_dialect = getOption("querytest.source_dialect"),
                        ...,
-                       schemas = NULL,
                        strict = getOption("querytest.strict", TRUE),
                        strict_translation = getOption("querytest.strict_translation", FALSE),
                        select_cte = NULL,
@@ -339,7 +339,7 @@ run_mocked <- function(sql,
   target_dialect <- run_target(source_dialect, connection)
 
   rendered <- render_impl(
-    sql, mocks, source_dialect, target_dialect, schemas, strict,
+    sql, mocks, source_dialect, target_dialect, strict,
     strict_translation, select_cte, call,
     pretty = pretty
   )
@@ -381,8 +381,9 @@ run_mocked <- function(sql,
 #' Parses `sql`, finds its real-table references, and matches them against
 #' `mocks`. The result reports which tables were **mocked**, which were left
 #' as **passthrough**, which mock keys went **unused** (matched no table,
-#' usually a typo), and the query's top-level CTE names. Printing it is the
-#' quickest way to find out why a mock did not apply.
+#' usually a typo), which [mock_table()] `types` names were **ignored**
+#' (matched no column of their mock), and the query's top-level CTE names.
+#' Printing it is the quickest way to find out why a mock did not apply.
 #'
 #' `analyze()` does not build the mock CTEs, so it reports what matched even
 #' when the mock rows themselves could not be rendered. Unlike
@@ -390,10 +391,16 @@ run_mocked <- function(sql,
 #' `strict` is a policy applied on top of them.
 #'
 #' @inheritParams render_mocked
+#' @param ... Must be empty. `analyze()` no longer takes `schemas`, as its
+#'   fourth argument or by name: either is a
+#'   `querytest_invalid_argument_error` that says how to write it with
+#'   [mock_table()].
 #' @return A `querytest_plan`: a list with character vectors `mocked`,
-#'   `passthrough`, `unused_mocks`, `unused_schemas` (`schemas` keys that
-#'   matched no mock; all sorted normalized names) and `cte_names` (in
-#'   declaration order); `suggestions`, a named list giving, for each unused
+#'   `passthrough` and `unused_mocks` (all sorted normalized names) and
+#'   `cte_names` (in declaration order); `ignored_types`, a named list
+#'   giving, for each mock whose [mock_table()] `types` has names that
+#'   matched no column of its data frame, those names as written, keyed by
+#'   the mock's normalized name; `suggestions`, a named list giving, for each unused
 #'   mock that was probably meant for a passthrough table (same table name,
 #'   different case, or a near-miss typo), the key(s) that would match it;
 #'   plus the `inputs` it was built from.
@@ -411,12 +418,13 @@ run_mocked <- function(sql,
 analyze <- function(sql,
                     mocks,
                     source_dialect = getOption("querytest.source_dialect"),
-                    schemas = NULL) {
+                    ...) {
   call <- sys.call()
+  check_no_more(..., fn = "analyze", call = call)
   check_source_dialect(source_dialect, call)
-  inputs <- prepare_inputs(sql, mocks, source_dialect, schemas, call)
+  inputs <- prepare_inputs(sql, mocks, source_dialect, call)
   v <- bridge_call(
-    "analyze", inputs$sql, inputs$mocks, source_dialect, inputs$schemas,
+    "analyze", inputs$sql, inputs$mocks, source_dialect, inputs$types,
     call = call
   )
   structure(
@@ -425,13 +433,12 @@ analyze <- function(sql,
       passthrough = chr(v$passthrough),
       unused_mocks = chr(v$unused_mocks),
       cte_names = chr(v$cte_names),
-      unused_schemas = unused_schema_keys(inputs$matching),
+      ignored_types = inputs$ignored_types,
       suggestions = mock_suggestions(inputs$matching),
       inputs = list(
         sql = inputs$sql,
         mocks = mocks,
-        source_dialect = source_dialect,
-        schemas = schemas
+        source_dialect = source_dialect
       )
     ),
     class = "querytest_plan"
@@ -470,7 +477,7 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
   check_plan(plan, call)
   i <- plan$inputs
   render_impl(
-    i$sql, i$mocks, i$source_dialect, target_dialect, i$schemas,
+    i$sql, i$mocks, i$source_dialect, target_dialect,
     strict = FALSE, strict_translation = FALSE, select_cte = select_cte,
     call = call, pretty = pretty
   )$sql
@@ -490,7 +497,7 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
 #' on mocked columns as on passthrough ones. Their texts are querytest's and
 #' those of sqlglot, the library it translates with. A gap can depend on
 #' a mocked column's type: Snowflake's `EXTRACT(NANOSECOND FROM tm)` is one
-#' for DuckDB when `schemas` types `tm` as `TIME`. Rendering in the source
+#' for DuckDB when [mock_table()] types `tm` as `TIME`. Rendering in the source
 #' dialect itself has none.
 #'
 #' @param plan A `querytest_plan` from [analyze()].
@@ -508,11 +515,11 @@ translation_gaps <- function(plan, target_dialect = NULL) {
   check_plan(plan, call)
   i <- plan$inputs
   check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
-  inputs <- prepare_inputs(i$sql, i$mocks, i$source_dialect, i$schemas, call)
+  inputs <- prepare_inputs(i$sql, i$mocks, i$source_dialect, call)
   check_dialects(i$source_dialect, target_dialect, call)
   chr(bridge_call(
     "translation_gaps", inputs$sql, inputs$mocks, i$source_dialect,
-    inputs$schemas, target_dialect,
+    inputs$types, target_dialect,
     call = call
   ))
 }
@@ -530,19 +537,13 @@ format.querytest_plan <- function(x, ...) {
   } else {
     "  unused mocks: (none)"
   }
-  if (length(x$unused_schemas)) {
-    keys <- names(x$inputs$mocks)
-    near <- schema_key_suggestions(list(
-      mock_keys = stats::setNames(keys, keys),
-      schema_keys = stats::setNames(x$unused_schemas, x$unused_schemas)
-    ))
+  ignored <- x$ignored_types
+  if (length(ignored)) {
+    shown <- sort(names(ignored))
     unused <- c(
       unused,
-      paste0("! unused schemas: ", show(x$unused_schemas)),
-      "  These `schemas` keys matched no mock, so they do nothing.",
-      paste0("  ", describe_suggestions(x$unused_schemas, near))[
-        lengths(near[x$unused_schemas]) > 0L
-      ]
+      "  ignored types: `types` names that match no column of the mock's rows",
+      paste0("    ", shown, ": ", vapply(ignored[shown], show, character(1)))
     )
   }
   c(
@@ -594,7 +595,7 @@ engine_description <- function(connection) {
   }
 }
 
-render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
+render_impl <- function(sql, mocks, source_dialect, target_dialect,
                         strict, strict_translation, select_cte, call,
                         pretty = FALSE) {
   check_flag(strict, "strict", call)
@@ -603,13 +604,13 @@ render_impl <- function(sql, mocks, source_dialect, target_dialect, schemas,
   check_string(target_dialect, "target_dialect", call, null_ok = TRUE)
   check_string(select_cte, "select_cte", call, null_ok = TRUE)
   inputs <- prepare_inputs(
-    sql, mocks, source_dialect, schemas, call,
+    sql, mocks, source_dialect, call,
     strict = strict, render = TRUE
   )
   check_dialects(source_dialect, target_dialect, call)
   out <- bridge_call(
     "render", inputs$sql, inputs$mocks, source_dialect, target_dialect,
-    inputs$schemas, strict_translation, select_cte, pretty,
+    inputs$types, strict_translation, select_cte, pretty,
     call = call
   )
   list(

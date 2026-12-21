@@ -25,10 +25,9 @@ test_that("0.2.0's exceptions also carry the R class for that kind of mistake", 
     cls("MockKeyError", "mocks")[1:3],
     c("querytest_mock_key_error", "querytest_invalid_mocks_error", "querytest_error")
   )
-  expect_equal(
-    cls("MockKeyError", "schemas")[1:3],
-    c("querytest_mock_key_error", "querytest_invalid_schemas_error", "querytest_error")
-  )
+  # querytest-py 0.4.0 has no `schemas` keys: an argument other than
+  # "mocks" adds nothing.
+  expect_equal(cls("MockKeyError", "schemas")[1:2], c("querytest_mock_key_error", "querytest_error"))
   # The argument comes from the exception's attribute, never the message.
   expect_equal(cls("MockKeyError")[1:2], c("querytest_mock_key_error", "querytest_error"))
   expect_equal(
@@ -37,8 +36,10 @@ test_that("0.2.0's exceptions also carry the R class for that kind of mistake", 
   )
   expect_equal(cls("MultipleStatementsError")[1:2],
                c("querytest_multiple_statements_error", "querytest_error"))
-  expect_equal(cls("UnusedSchemaError")[1:2],
-               c("querytest_unused_schema_error", "querytest_error"))
+  # querytest-py 0.4.0 removed UnusedSchemaError, and R no longer has the
+  # class: were it raised, it would be an unexpected Python error.
+  expect_false("UnusedSchemaError" %in% names(python_error_classes))
+  expect_equal(cls("UnusedSchemaError")[1:2], c("querytest_python_error", "querytest_error"))
 })
 
 test_that("unknown Python exceptions keep their traceback, out of the message", {
@@ -119,29 +120,37 @@ test_that("SQL that cannot be parsed says so, in querytest-py's words", {
   expect_equal(lengths(regmatches(conditionMessage(err), gregexpr("could not be parsed", conditionMessage(err)))), 1L)
 })
 
-test_that("a schemas column the mock lacks is named, with a suggestion", {
+test_that("types that name none of the mock's columns are an error, with a suggestion", {
   skip_if_no_querytest()
-  mocks <- list("billing.orders" = data.frame(amount = 1, order_id = 1L, status = "a"))
+  orders <- data.frame(amount = 1, order_id = 1L, status = "a")
+  mocks <- list("billing.orders" = mock_table(orders, types = list(amont = "INT", placed = "DATE")))
   err <- expect_error(
-    render_mocked("SELECT amount FROM billing.orders", mocks, "postgres",
-                  schemas = list("billing.orders" = c(amont = "INT"))),
+    render_mocked("SELECT amount FROM billing.orders", mocks, "postgres"),
     class = "querytest_mock_shape_error"
   )
   expect_equal(
     conditionMessage(err),
     paste0(
-      "`schemas` gives a type for a column that mock `billing.orders` does not ",
-      "have: `amont` (did you mean `amount`?). Its columns are `amount`, ",
-      "`order_id`, `status`."
+      "`types` of mock `billing.orders` names none of its columns: `amont` ",
+      "(did you mean `amount`?), `placed`. Its columns are `amount`, ",
+      "`order_id`, `status`. Check that these are this table's types, and ",
+      "that each name is one the source dialect resolves to the column, case ",
+      "included."
     )
   )
-  expect_equal(err$columns, "amont")
-  # Only for a mock the query uses, as in querytest-py.
+  expect_equal(err$table, "billing.orders")
+  expect_equal(err$columns, c("amont", "placed"))
+  # Only for a mock the query uses, as in querytest-py, and never by analyze().
   expect_type(
     render_mocked("SELECT 1 AS x FROM u", c(mocks, list(u = data.frame(x = 1L))), "postgres",
-                  schemas = list("billing.orders" = c(amont = "INT")), strict = FALSE),
+                  strict = FALSE),
     "character"
   )
+  plan <- analyze("SELECT amount FROM billing.orders", mocks, "postgres")
+  expect_equal(plan$ignored_types, list(billing.orders = c("amont", "placed")))
+  # One name that matches is enough: the others are ignored.
+  mocks <- list("billing.orders" = mock_table(orders, types = list(amont = "INT", amount = "DECIMAL(12, 2)")))
+  expect_match(render_mocked("SELECT amount FROM billing.orders", mocks, "postgres"), "DECIMAL(12, 2)", fixed = TRUE)
 })
 
 test_that("a mock with no columns says so, not that it has no rows", {
@@ -157,9 +166,9 @@ test_that("a mock with no columns says so, not that it has no rows", {
 test_that("errors and warnings in expect_query_result() name expect_query_result()", {
   skip_if_no_querytest()
   err <- expect_error(
-    expect_query_result("SELECT * FROM t", list(t = data.frame(a = 1L)), data.frame(a = 1L),
-                        "duckdb", schemas = list(u = c(a = "INT"))),
-    class = "querytest_unused_schema_error"
+    expect_query_result("SELECT * FROM t", list(t = data.frame(a = 1L), u = data.frame(a = 1L)),
+                        data.frame(a = 1L), "duckdb"),
+    class = "querytest_unmocked_table_error"
   )
   expect_identical(conditionCall(err)[[1]], quote(expect_query_result))
   w <- expect_warning(

@@ -14,17 +14,23 @@ one. The more specific classes are:
 \strong{From querytest's own checks} (the names of the Python exceptions):
 \itemize{
 \item \code{querytest_missing_schema_error}: a column's type cannot be inferred:
-an entirely-\code{NA} logical column (a bare \code{NA}) with no schema entry, or a
-mock with no columns at all. Every such column of the mocked tables is
-reported at once, and the \code{missing} field holds them as a data frame of
-\code{table} and \code{column}.
+an entirely-\code{NA} logical column (a bare \code{NA}) that no \code{\link[=mock_table]{mock_table()}}
+\code{types} entry types, or a mock with no columns and no \code{types}. Every
+such column of the mocked tables is reported at once, with a
+\code{mock_table(df, types = list(...))} to start from and any \code{types} name
+spelled nearly like the column, and the \code{missing} field holds them as a
+data frame of \code{table} and \code{column}.
 \item \code{querytest_ambiguous_type_error}: a value cannot be written in SQL for
 the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{connection} in
 \code{\link[=run_mocked]{run_mocked()}}, or \code{to_sql(plan, "sqlite")}).
-\item \code{querytest_mock_shape_error}: a mock's columns and its schema disagree
-(a \code{schemas} column the mock does not have is named, with the mock
-column it was probably meant for), or its column names are empty or
-duplicated.
+\item \code{querytest_mock_shape_error}: a mock's column names are empty or
+duplicated, a \code{\link[=mock_table]{mock_table()}} \code{types} entry has no name, or, when the
+mock is rendered, its \code{types} names none of the data frame's columns
+(usually another table's types). That case names each \code{types} name with
+the column it was probably meant for, and has the mock key in its
+\code{table} field and the names in \code{columns}. A \code{types} name for a column
+the data frame does not have is not an error: it is ignored, and
+\code{\link[=analyze]{analyze()}} lists it in \code{ignored_types}.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key
 matched no table (an \emph{unused mock}). The message suggests the table it
 was probably meant for, such as \code{analytics.orders} for \code{orders}.
@@ -43,14 +49,18 @@ statement (with or without \code{WITH}, a set operation such as \code{UNION}, or
 \code{VALUES}) but, say, a \verb{CREATE TABLE ... AS}, \code{INSERT}, \code{UPDATE} or
 \code{DELETE}. For \verb{CREATE TABLE ... AS SELECT} or \verb{INSERT ... SELECT}, pass
 that \code{SELECT} on its own.
-\item \code{querytest_mock_key_error}: a \code{mocks} or \code{schemas} key is not exactly one
-table name (\verb{[catalog.][schema.]table}, quoting any part that is not a
-plain identifier), or two keys of one argument name the same table after
-normalization (\code{Orders} and \code{orders} in Postgres). It also carries
-\code{querytest_invalid_mocks_error} or \code{querytest_invalid_schemas_error},
-for the argument at fault.
-\item \code{querytest_schema_type_error}: a \code{schemas} type is not a SQL type. It
-also carries \code{querytest_invalid_schemas_error}.
+\item \code{querytest_mock_key_error}: a \code{mocks} key is not exactly one table name
+(\verb{[catalog.][schema.]table}, quoting any part that is not a plain
+identifier), or two keys name the same table after normalization
+(\code{Orders} and \code{orders} in Postgres). It also carries
+\code{querytest_invalid_mocks_error}.
+\item \code{querytest_schema_type_error}: a \code{\link[=mock_table]{mock_table()}} \code{types} entry is not a
+SQL type: not a single string or \code{\link[=querytest_type]{querytest_type()}} (from
+\code{mock_table()}, as is a \code{types} that is not a named \code{list()}), or, for an
+entry that applies to a column, a string that is not a type in the
+source dialect or an unknown \code{querytest_type()} name (when the mock is
+used, with suggestions). It also carries
+\code{querytest_invalid_schemas_error}.
 \item \code{querytest_mock_too_large_error}: a mock has more rows than the target
 engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
@@ -61,21 +71,21 @@ mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
 the same mistakes, which arrive as the classes of the same names below.)
 \itemize{
 \item \code{querytest_invalid_mocks_error}: \code{mocks} is not a uniquely named list of
-data frames.
+data frames and \code{\link[=mock_table]{mock_table()}}s, or \code{mock_table()} was not given a data
+frame.
 \item \code{querytest_unsupported_column_error}: a mock column has a class querytest
 cannot send to SQL, such as a list-column or \code{difftime} (or an
 \code{integer64} column when bit64 is not installed).
-\item \code{querytest_invalid_schemas_error}: \code{schemas} is malformed or names an
-unknown type.
-\item \code{querytest_unused_schema_error}: with \code{strict = TRUE}, a \code{schemas} key
-matched no mock (usually a typo), whether R or Python caught it. Its \code{unused} field holds the keys.
-Without \code{strict}, schemas for tables you did not mock are allowed, so a
-shared schema list can be passed whole.
+\item \code{querytest_invalid_schemas_error}: a \code{\link[=mock_table]{mock_table()}} \code{types} is
+malformed: it names a column twice, or two of its names are the same
+column in the source dialect and only one of them could apply (\code{x} and
+\code{X} on DuckDB). Every \code{querytest_schema_type_error} is one too.
 \item \code{querytest_invalid_argument_error}: another argument is invalid: of the
 wrong type, an unknown dialect name, a \code{connection} that is not a live
-DBI connection, or an argument or option that was renamed (such as
-\code{con}, now \code{connection}), which names its replacement. Dialect and
-\code{connection} errors name the argument in an \code{argument} field.
+DBI connection, or an argument or option that was renamed or removed
+(such as \code{con}, now \code{connection}, or \code{schemas}, now \code{\link[=mock_table]{mock_table()}}),
+which names its replacement. Dialect and \code{connection} errors, and those
+for a removed argument, name the argument in an \code{argument} field.
 \item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{connection = NULL} on a
 query that reads an unmocked table.
 \item \code{querytest_execution_error}: the database rejected the rewritten query
@@ -127,6 +137,7 @@ installed, such as testthat for \code{\link[=expect_query_result]{expect_query_r
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{dialects}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}},

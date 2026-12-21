@@ -38,12 +38,12 @@
 #'
 #' @inheritParams run_mocked
 #' @param expected A data frame (or tibble) of the rows you expect.
-#' @param ... Other arguments to [run_mocked()], by name: `schemas`,
+#' @param ... Other arguments to [run_mocked()], by name:
 #'   `strict_translation`, `select_cte`, `connection`, `params`, `pretty`. The dialect
 #'   the query runs in follows from `connection`, as in [run_mocked()].
 #' @param strict As in [run_mocked()]: `TRUE` by default (or the
-#'   `querytest.strict` option), so a mock or `schemas` key that matches
-#'   nothing is an error rather than a test of the wrong table.
+#'   `querytest.strict` option), so a mock key that matches nothing is an
+#'   error rather than a test of the wrong table.
 #' @param ignore_row_order If `TRUE`, compare the rows in any order.
 #' @param ignore_col_order If `TRUE`, compare the columns in any order,
 #'   matching them by name. Both sides must still have the same column
@@ -83,7 +83,7 @@ expect_query_result <- function(sql,
       "querytest_invalid_argument_error",
       paste0(
         "Arguments in `...` are passed to `run_mocked()` and must be named, ",
-        "e.g. `schemas = list(...)` or `connection = con`."
+        "e.g. `connection = con` or `select_cte = \"totals\"`."
       ),
       call = call
     )
@@ -268,7 +268,7 @@ rendered_for_failure <- function(sql, mocks, source_dialect, dots, max_lines = 3
     suppressWarnings(
       render_impl(
         sql, mocks, source_dialect, target,
-        schemas = dots[["schemas"]], strict = FALSE, strict_translation = FALSE,
+        strict = FALSE, strict_translation = FALSE,
         select_cte = dots[["select_cte"]], call = NULL, pretty = TRUE
       )$sql,
       classes = "querytest_warning"

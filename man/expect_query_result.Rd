@@ -20,7 +20,8 @@ expect_query_result(
 than one is joined with newlines, so \code{readLines("query.sql")} works.}
 
 \item{mocks}{A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+\code{\link[=mock_table]{mock_table()}} where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name \code{"orders"} matches an unquoted
 \code{Orders} or \code{orders} in \code{sql}. A schema-qualified table needs its
@@ -36,13 +37,13 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
-\item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name: \code{schemas},
+\item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name:
 \code{strict_translation}, \code{select_cte}, \code{connection}, \code{params}, \code{pretty}. The dialect
 the query runs in follows from \code{connection}, as in \code{\link[=run_mocked]{run_mocked()}}.}
 
 \item{strict}{As in \code{\link[=run_mocked]{run_mocked()}}: \code{TRUE} by default (or the
-\code{querytest.strict} option), so a mock or \code{schemas} key that matches
-nothing is an error rather than a test of the wrong table.}
+\code{querytest.strict} option), so a mock key that matches nothing is an
+error rather than a test of the wrong table.}
 
 \item{ignore_row_order}{If \code{TRUE}, compare the rows in any order.}
 

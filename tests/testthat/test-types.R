@@ -2,7 +2,7 @@
 # POSIXct rendering (#24) and integer64 (#26). Assertions use DuckDB's
 # typeof() and the returned R values, never the SQL text.
 
-test_that("Date and POSIXct columns need no schema", {
+test_that("Date and POSIXct columns need no types", {
   skip_if_no_querytest()
   # The analyst's two-table query that needed three failed runs.
   users <- data.frame(
@@ -23,18 +23,17 @@ test_that("Date and POSIXct columns need no schema", {
   expect_equal(unique(out$tt), "TIMESTAMP")
 })
 
-test_that("an explicit schema entry beats inference", {
+test_that("a type given with mock_table() beats inference", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT typeof(d) AS td FROM t",
-    list(t = data.frame(d = as.Date("2024-01-01"))),
-    "duckdb",
-    schemas = list(t = c(d = "VARCHAR"))
+    list(t = mock_table(data.frame(d = as.Date("2024-01-01")), types = list(d = "VARCHAR"))),
+    "duckdb"
   )
   expect_equal(out$td, "VARCHAR")
 })
 
-test_that("a zero-row mock needs no schema and keeps its column classes", {
+test_that("a zero-row mock needs no types and keeps its column classes", {
   skip_if_no_querytest()
   df <- data.frame(
     id = integer(), amount = double(), status = character(), paid = logical(),
@@ -51,17 +50,30 @@ test_that("a zero-row mock needs no schema and keeps its column classes", {
   expect_s3_class(out$at, "POSIXct")
 })
 
-test_that("a partial schema for a zero-row mock is fine, in data frame order", {
+test_that("types for some columns of a zero-row mock are fine, in data frame order", {
   skip_if_no_querytest()
   df <- data.frame(id = integer(), name = character())
   out <- run_mocked(
-    "SELECT * FROM t", list(t = df), "duckdb",
-    schemas = list(t = c(name = "TEXT"))
+    "SELECT * FROM t", list(t = mock_table(df, types = list(name = "TEXT", extra = "INT"))), "duckdb"
   )
+  # The data frame decides the columns: `extra` is ignored.
   expect_equal(names(out), c("id", "name"))
 })
 
-test_that("typed NA columns are inferred; a bare NA still needs a schema", {
+test_that("a mock with no columns takes them all from its types", {
+  skip_if_no_querytest()
+  out <- run_mocked(
+    "SELECT * FROM t",
+    list(t = mock_table(data.frame(), types = list(id = "INT", name = "TEXT", day = querytest_type("DATE")))),
+    "duckdb"
+  )
+  expect_equal(nrow(out), 0)
+  expect_equal(names(out), c("id", "name", "day"))
+  expect_type(out$id, "integer")
+  expect_s3_class(out$day, "Date")
+})
+
+test_that("typed NA columns are inferred; a bare NA still needs a type", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT typeof(a) AS ta, typeof(b) AS tb, typeof(c) AS tc FROM t",
@@ -75,13 +87,12 @@ test_that("typed NA columns are inferred; a bare NA still needs a schema", {
   )
 })
 
-test_that("inference merges with a differently-cased schema key", {
+test_that("inference fills in beside a differently-cased types name", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT typeof(id) AS ti, typeof(d) AS td FROM orders",
-    list(orders = data.frame(id = 1L, d = as.Date("2024-01-01"))),
-    "postgres",
-    schemas = list(Orders = c(id = "BIGINT"))
+    list(orders = mock_table(data.frame(id = 1L, d = as.Date("2024-01-01")), types = list(ID = "BIGINT"))),
+    "postgres"
   )
   expect_equal(c(out$ti, out$td), c("BIGINT", "DATE"))
 })
@@ -103,8 +114,11 @@ test_that("POSIXct values round-trip as the same instant", {
     ts <- cols[[name]]
     out <- quietly(run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb"))
     expect_equal(as.numeric(out$ts), as.numeric(ts), label = name)
-    out <- quietly(run_mocked("SELECT ts FROM t", list(t = data.frame(ts = ts)), "duckdb",
-                              schemas = list(t = c(ts = "TIMESTAMPTZ"))))
+    out <- quietly(run_mocked(
+      "SELECT ts FROM t",
+      list(t = mock_table(data.frame(ts = ts), types = list(ts = "TIMESTAMPTZ"))),
+      "duckdb"
+    ))
     expect_equal(as.numeric(out$ts), as.numeric(ts), label = paste(name, "TIMESTAMPTZ"))
   }
 })
@@ -136,7 +150,7 @@ test_that("integer64 mock columns are exact BIGINTs end to end", {
   expect_true(bit64::identical.integer64(out$id, ids))
 })
 
-test_that("NaN and Inf need no schema and round-trip (#30)", {
+test_that("NaN and Inf need no types and round-trip (#30)", {
   skip_if_no_querytest()
   x <- c(1.5, NaN, Inf, -Inf)
   out <- run_mocked(
@@ -151,9 +165,9 @@ test_that("NaN and Inf need no schema and round-trip (#30)", {
   expect_equal(s$s, Inf)
   s <- run_mocked("SELECT SUM(x) AS s FROM t", list(t = data.frame(x = c(1, NaN))), "postgres")
   expect_true(is.nan(s$s))
-  # With a schema, as written.
-  out <- run_mocked("SELECT x FROM t", list(t = data.frame(x = x)), "postgres",
-                    schemas = list(t = c(x = "FLOAT")))
+  # With a type given, as written.
+  out <- run_mocked("SELECT x FROM t", list(t = mock_table(data.frame(x = x), types = list(x = "FLOAT"))),
+                    "postgres")
   expect_identical(out$x, x)
 })
 

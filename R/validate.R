@@ -123,8 +123,28 @@ check_connection <- function(connection, call = NULL) {
 # An argument that was removed or renamed is not ignored, nor taken for a
 # typo: it fails with a message naming what replaced it. The package is not
 # on CRAN, so there is no deprecation period (docs/adr/0002).
+#
+# `schemas` went from every function that took it (querytest-r#107): a
+# table's column types now go with its mock, through mock_table(). Even
+# `schemas = NULL` is an error, as `schemas=None` is in Python querytest.
+schemas_removed <- function(fn) {
+  paste0(
+    "`", fn, "()` no longer takes `schemas`: a table's column types now go ",
+    "with its mock, as `mock_table(df, types = ...)`. Write ",
+    "`mocks = list(orders = mock_table(df, types = list(amount = ",
+    "\"DECIMAL(12, 2)\")))` where you wrote `mocks = list(orders = df), ",
+    "schemas = list(orders = c(amount = \"DECIMAL(12, 2)\"))`. A list of types ",
+    "for many tables is looked up per mock: ",
+    "`mock_table(df, types = registry[[\"orders\"]])`."
+  )
+}
+
 removed_arguments <- list(
+  analyze = c(
+    schemas = schemas_removed("analyze")
+  ),
   render_mocked = c(
+    schemas = schemas_removed("render_mocked"),
     target_dialect = paste0(
       "`render_mocked()` no longer takes `target_dialect`: it renders the ",
       "query in `source_dialect`. For the rewritten query in another ",
@@ -137,6 +157,7 @@ removed_arguments <- list(
     )
   ),
   run_mocked = c(
+    schemas = schemas_removed("run_mocked"),
     target_dialect = paste0(
       "`run_mocked()` no longer takes `target_dialect`: it renders the query ",
       "for the database it runs on, DuckDB with no `connection`, SQLite for a ",
@@ -232,5 +253,38 @@ check_named_only <- function(..., fn, after, call = NULL) {
     msg,
     call = call,
     argument = if (length(named)) named[[1L]] else "..."
+  )
+}
+
+# analyze() takes nothing after `source_dialect`; its `...` is there only so
+# that the removed `schemas`, which was its fourth argument, fails with a
+# message saying what to write, by name or by position, as in Python
+# querytest. The dots are read with substitute(), never evaluated.
+check_no_more <- function(..., fn, call = NULL) {
+  dots <- as.list(substitute(list(...)))[-1L]
+  if (length(dots) == 0L) {
+    return(invisible())
+  }
+  given <- names(dots)
+  if (is.null(given)) {
+    given <- rep("", length(dots))
+  }
+  check_removed_arguments(given, fn, call)
+  if (given[[1L]] == "") {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      unname(removed_arguments[[fn]][["schemas"]]),
+      call = call,
+      argument = "schemas"
+    )
+  }
+  qt_abort(
+    "querytest_invalid_argument_error",
+    paste0(
+      "`", fn, "()` has no argument ", paste0("`", given[given != ""], "`", collapse = ", "),
+      "."
+    ),
+    call = call,
+    argument = given[given != ""][[1L]]
   )
 }

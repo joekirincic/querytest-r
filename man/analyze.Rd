@@ -8,7 +8,7 @@ analyze(
   sql,
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
-  schemas = NULL
+  ...
 )
 }
 \arguments{
@@ -16,7 +16,8 @@ analyze(
 than one is joined with newlines, so \code{readLines("query.sql")} works.}
 
 \item{mocks}{A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+\code{\link[=mock_table]{mock_table()}} where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name \code{"orders"} matches an unquoted
 \code{Orders} or \code{orders} in \code{sql}. A schema-qualified table needs its
@@ -30,24 +31,18 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
-\item{schemas}{Column types that override the ones querytest infers (see
-Mocks and types): a named list keyed by table name like \code{mocks} (and
-matched to them the same way), each element a named character vector of
-SQL types written in \code{source_dialect}, e.g.
-\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))}.
-Parameterized and nested types (\code{"VARCHAR(10)"}, \code{"TIMESTAMP(3)"},
-\code{"INT[]"}, \code{"STRUCT(a INT)"}) are rendered as written. Type names are
-case-insensitive. To name a type the same way in every dialect, use
-\code{\link[=querytest_type]{querytest_type()}} in a named list:
-\code{list(orders = list(id = "INT", placed = querytest_type("DATE")))}. A bare \code{"DECIMAL"} takes the engine's default
-precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
-\code{0}: give the precision and scale for money.}
+\item{...}{Must be empty. \code{analyze()} no longer takes \code{schemas}, as its
+fourth argument or by name: either is a
+\code{querytest_invalid_argument_error} that says how to write it with
+\code{\link[=mock_table]{mock_table()}}.}
 }
 \value{
 A \code{querytest_plan}: a list with character vectors \code{mocked},
-\code{passthrough}, \code{unused_mocks}, \code{unused_schemas} (\code{schemas} keys that
-matched no mock; all sorted normalized names) and \code{cte_names} (in
-declaration order); \code{suggestions}, a named list giving, for each unused
+\code{passthrough} and \code{unused_mocks} (all sorted normalized names) and
+\code{cte_names} (in declaration order); \code{ignored_types}, a named list
+giving, for each mock whose \code{\link[=mock_table]{mock_table()}} \code{types} has names that
+matched no column of its data frame, those names as written, keyed by
+the mock's normalized name; \code{suggestions}, a named list giving, for each unused
 mock that was probably meant for a passthrough table (same table name,
 different case, or a near-miss typo), the key(s) that would match it;
 plus the \code{inputs} it was built from.
@@ -58,8 +53,9 @@ It holds no Python objects, so it can be saved and reloaded. Use
 Parses \code{sql}, finds its real-table references, and matches them against
 \code{mocks}. The result reports which tables were \strong{mocked}, which were left
 as \strong{passthrough}, which mock keys went \strong{unused} (matched no table,
-usually a typo), and the query's top-level CTE names. Printing it is the
-quickest way to find out why a mock did not apply.
+usually a typo), which \code{\link[=mock_table]{mock_table()}} \code{types} names were \strong{ignored}
+(matched no column of their mock), and the query's top-level CTE names.
+Printing it is the quickest way to find out why a mock did not apply.
 }
 \details{
 \code{analyze()} does not build the mock CTEs, so it reports what matched even
@@ -80,6 +76,7 @@ plan
 \seealso{
 Other querytest API:
 \code{\link{dialects}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

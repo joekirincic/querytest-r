@@ -247,8 +247,8 @@ bridge_call <- function(fn, ..., call = NULL) {
   result$value
 }
 
-resolve_type_names <- function(schemas, dialect, call = NULL) {
-  types <- unique(unlist(schemas, use.names = FALSE))
+resolve_type_names <- function(mock_types, dialect, call = NULL) {
+  types <- unique(unlist(mock_types, use.names = FALSE))
   # querytest_type() names are checked against the type names, not parsed.
   types <- types[!is_type_marker(types)]
   if (length(types) == 0L) {
