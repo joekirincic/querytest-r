@@ -59,7 +59,10 @@ dialect-specific functions and types behave as they would in production.
 
 Column types come from your data: integers, doubles, strings, logicals,
 dates and date-times all work without declaring anything, and so do
-empty mocks.
+empty mocks. Where a column needs a type its values cannot give, such as
+an exact `DECIMAL(12, 2)`, a `TIMESTAMPTZ` or a column of bare `NA`,
+wrap that one mock in `mock_table()`:
+`mocks = list(orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)")))`.
 
 ## In a test
 

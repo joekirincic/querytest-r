@@ -207,8 +207,8 @@ test_that("no orders means no rows, not an error", {
 
 When a test fails on a long query, the failure is somewhere in a chain of
 CTEs. `select_cte` returns the rows of one step, so each step can have its
-own test. Arguments of `run_mocked()` such as `select_cte`, `schemas` and
-`connection` pass straight through `expect_query_result()`:
+own test. Arguments of `run_mocked()` such as `select_cte` and `connection`
+pass straight through `expect_query_result()`:
 
 ```{r}
 test_that("the paid step drops refunded orders", {
