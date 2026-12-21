@@ -16,7 +16,7 @@ the <- new.env(parent = emptyenv())
 # To develop against an unreleased querytest-py, add your copy to the
 # requirements before Python starts:
 #   reticulate::py_require("querytest @ /path/to/querytest-py")
-querytest_py_version <- "0.3.0"
+querytest_py_version <- "0.4.0"
 querytest_python_floor <- "3.12"
 
 # No upper bound: reticulate asks packages not to set one, because every
@@ -107,7 +107,7 @@ querytest_requirement <- function() paste0("querytest>=", querytest_py_version)
 #' @section Versions:
 #' Each version of the R package needs a minimum version of the Python package
 #' and is tested with it and later versions up to the next minor release: for
-#' 0.3.0, versions 0.3.0 up to (not including) 0.4.0. The first call that needs
+#' 0.4.0, versions 0.4.0 up to (not including) 0.5.0. The first call that needs
 #' Python checks the version in use. An older one is a
 #' `querytest_python_version_error`; a newer one, a
 #' `querytest_python_version_warning`.

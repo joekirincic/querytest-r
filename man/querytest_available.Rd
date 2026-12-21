@@ -73,7 +73,7 @@ the extension is already installed (see \code{?duckdb::duckdb_storage}).
 
 Each version of the R package needs a minimum version of the Python package
 and is tested with it and later versions up to the next minor release: for
-0.3.0, versions 0.3.0 up to (not including) 0.4.0. The first call that needs
+0.4.0, versions 0.4.0 up to (not including) 0.5.0. The first call that needs
 Python checks the version in use. An older one is a
 \code{querytest_python_version_error}; a newer one, a
 \code{querytest_python_version_warning}.
