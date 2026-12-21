@@ -117,3 +117,49 @@ test_that("a mock_table() runs beside plain data frames", {
   expect_equal(as.numeric(out$total), c(15.5, 1.25))
   expect_equal(out$ty[[1]], "DECIMAL(38,2)")
 })
+
+test_that("a data frame with rows but no columns has no column for `types`", {
+  zc <- data.frame(row.names = 1:3)
+  # Pure R: every name is unmatched, as for rows of empty dicts in Python.
+  split <- split_mocks(list(t = mock_table(zc, types = list(id = "INT"))))
+  out <- encode_inputs(split$rows, split$types)
+  expect_equal(out$unmatched, data.frame(table = "t", column = "id"))
+  expect_equal(out$types, list())
+  expect_equal(out$from_types, character())
+  expect_equal(out$no_columns, character())
+  skip_if_no_querytest()
+  mocks <- list(t = mock_table(zc, types = list(id = "INT", n = "TEXT")))
+  # It used to run on no rows at all.
+  for (call in list(
+    quote(run_mocked("SELECT count(*) AS n FROM t", mocks, "duckdb")),
+    quote(render_mocked("SELECT * FROM t", mocks, "duckdb"))
+  )) {
+    err <- expect_error(eval(call), class = "querytest_mock_shape_error")
+    expect_equal(err$table, "t")
+    expect_equal(err$columns, c("id", "n"))
+    expect_equal(
+      conditionMessage(err),
+      paste0(
+        "Mock `t` has 3 rows but no columns, so its `types` (`id`, `n`) type ",
+        "none: a mock takes its columns from `types` only when it has no ",
+        "rows. Give the data frame its columns, or, for a mock with no rows, ",
+        "use `mock_table(data.frame(), types = ...)`."
+      )
+    )
+  }
+  # analyze() reports the names instead, as querytest-py's plan does.
+  plan <- analyze("SELECT * FROM t", mocks, "duckdb")
+  expect_equal(plan$ignored_types, list(t = c("id", "n")))
+  # No rows: the columns come from `types`.
+  out <- run_mocked("SELECT * FROM t", list(t = mock_table(data.frame(), types = list(id = "INT"))), "duckdb")
+  expect_equal(names(out), "id")
+  expect_equal(nrow(out), 0L)
+  # With no types it is a mock with no columns, as for a plain data frame.
+  for (m in list(zc, mock_table(zc))) {
+    expect_error(
+      render_mocked("SELECT * FROM t", list(t = m), "duckdb"),
+      "^Mock `t` has no columns",
+      class = "querytest_missing_schema_error"
+    )
+  }
+})

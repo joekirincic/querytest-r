@@ -34,6 +34,12 @@ match_mock_types <- function(split, dialect, call = NULL) {
     if (is.null(given)) {
       return(NULL)
     }
+    df <- split$rows[[table]]
+    if (ncol(df) == 0L && nrow(df) > 0L) {
+      # The rows decide the columns, and there are none: every name is
+      # ignored, as querytest-py ignores them for rows of empty dicts.
+      return(list(applied = character(), ignored = names(given)))
+    }
     v <- bridge_call(
       "match_types", table, as.list(names(split$rows[[table]])),
       as.list(names(given)), dialect,
@@ -165,6 +171,22 @@ check_mock_columns <- function(encoded, mocks, m, call = NULL) {
   table <- unmatched$table[[1L]]
   cols <- unmatched$column[unmatched$table == table]
   have <- names(mocks[[table]])
+  if (length(have) == 0L) {
+    n <- nrow(mocks[[table]])
+    qt_abort(
+      "querytest_mock_shape_error",
+      paste0(
+        "Mock ", quoted(table), " has ", n, " row", if (n != 1L) "s",
+        " but no columns, so its `types` (", quoted(cols), ") type none: ",
+        "a mock takes its columns from `types` only when it has no rows. ",
+        "Give the data frame its columns, or, for a mock with no rows, use ",
+        "`mock_table(data.frame(), types = ...)`."
+      ),
+      call = call,
+      table = table,
+      columns = cols
+    )
+  }
   near <- stats::setNames(lapply(cols, near_names, candidates = have), cols)
   qt_abort(
     "querytest_mock_shape_error",

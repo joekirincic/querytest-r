@@ -47,11 +47,14 @@ change here.
 - **The data frame decides the columns.** A `types` entry for a column the
   data frame lacks is ignored, and `analyze()` lists it in `ignored_types`
   (Python's `RewritePlan.ignored_types`, keyed the same way) and prints it.
-  A data frame with no columns takes them all from `types`, in order. A
-  data frame with columns and no rows keeps its own columns: R knows a
-  zero-row data frame's columns, where Python's empty list of rows has none.
-  So `types` entries for other columns are ignored there too, and its
-  columns are still typed from their R classes.
+  A data frame with no rows and no columns takes them all from `types`, in
+  order. A data frame with columns and no rows keeps its own columns: R
+  knows a zero-row data frame's columns, where Python's empty list of rows
+  has none. So `types` entries for other columns are ignored there too, and
+  its columns are still typed from their R classes. A data frame with rows
+  and no columns has no column for `types` to type, as rows of empty dicts
+  have none in Python: every name is ignored, and rendering it is a
+  `querytest_mock_shape_error`, as there.
 - **A `types` name matches a column by Python's rule**: the same spelling,
   then the source dialect's folding of a bare name, then the column whose
   exact name it is. R does not reimplement it. The bridge runs querytest's
@@ -63,8 +66,8 @@ change here.
   for the columns they type, and those inferred from R classes for the rest,
   in the data frame's order. querytest-py then links each to the column of
   the same name, and an empty mock's columns are the data frame's, as
-  written, in its order. A mock with no columns sends its `types` as
-  written. Ignored entries never reach Python.
+  written, in its order. A mock with no rows and no columns sends its
+  `types` as written. Ignored entries never reach Python.
 - **Only the entries that apply are checked**, against sqlglot's parser in
   the source dialect, with R's suggestions; an ignored entry may hold a type
   querytest cannot read, such as a Postgres enum.
@@ -100,7 +103,7 @@ change here.
   the column's type inferred, unless no other name matches either. This is
   the price of passing a registry entry whole; `ignored_types` keeps it
   visible.
-- With a whole registry entry, a mock with no columns has every column of
+- With a whole registry entry, a mock with no rows and no columns has every column of
   the table, while a data frame with columns, with or without rows, has only
   its own.
 - The bridge relies on `querytest.mocks.match_types`, which querytest-py

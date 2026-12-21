@@ -23,7 +23,8 @@
 # user's, for the columns they type, and the inferred ones, so querytest-py
 # sees one set of types per mock, and its own matching links each to the
 # column of the same name. The user's types always win. A mock with no
-# columns sends its `types` as written: they are its columns.
+# columns and no rows sends its `types` as written: they are its columns. A
+# mock with rows and no columns has no column for `types` to type.
 encode_inputs <- function(rows, types = list(), matched = NULL, call = NULL) {
   payload <- vector("list", length(rows))
   names(payload) <- names(rows)
@@ -37,9 +38,13 @@ encode_inputs <- function(rows, types = list(), matched = NULL, call = NULL) {
     given <- types[[table]]
     payload[[table]] <- encode_mock(df, table, call)
     if (ncol(df) == 0L) {
-      if (length(given)) {
+      if (length(given) && nrow(df) == 0L) {
         sent[[table]] <- given
         from_types <- c(from_types, table)
+      } else if (length(given)) {
+        # Rows but no columns: the rows decide the columns, and there are
+        # none, so no `types` name types one, as in querytest-py.
+        unmatched[[table]] <- data.frame(table = table, column = names(given))
       } else {
         no_columns <- c(no_columns, table)
       }

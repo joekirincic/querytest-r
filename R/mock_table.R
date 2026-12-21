@@ -10,8 +10,8 @@
 #' from its R class (see "Mocks and types" in [render_mocked()]). Wrap a data
 #' frame in `mock_table()` only for a column whose type cannot be inferred
 #' (an entirely-`NA` logical column), for an exact type (`DECIMAL(12, 2)`,
-#' `TIMESTAMPTZ`, `VARCHAR(10)`), or for a mock with no columns, whose
-#' columns come from `types`. Use the result as a value of `mocks`, beside
+#' `TIMESTAMPTZ`, `VARCHAR(10)`), or for a mock with no rows and no
+#' columns, whose columns come from `types`. Use the result as a value of `mocks`, beside
 #' plain data frames:
 #'
 #' ```r
@@ -69,6 +69,12 @@
 #' A data frame with columns and no rows keeps its own columns, typed from
 #' their R classes where `types` does not type them.
 #'
+#' A data frame with rows and no columns, such as
+#' `data.frame(row.names = 1:3)`, has no column for `types` to type, as rows
+#' of empty dicts have none in Python querytest: rendering it is a
+#' `querytest_mock_shape_error`, and [analyze()] lists its `types` names in
+#' `ignored_types`.
+#'
 #' @section A registry of types:
 #' querytest keeps no registry of its own. A list of types for many tables is
 #' an ordinary list of `types` lists, looked up per mock:
@@ -81,8 +87,8 @@
 #' ```
 #'
 #' @param df The mock's rows: a data frame (tibbles and data.tables work
-#'   too), as for a value of `mocks`. It may have no rows, or, when `types`
-#'   gives the columns, no columns.
+#'   too), as for a value of `mocks`. It may have no rows, or, with no rows
+#'   and `types` giving the columns, no columns either.
 #' @param types Column types, as a named `list()` with one entry per column:
 #'   a type string read in the query's `source_dialect`, such as
 #'   `"DECIMAL(18, 2)"`, `"TIMESTAMPTZ"`, `"INT[]"` or

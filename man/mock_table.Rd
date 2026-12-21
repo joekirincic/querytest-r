@@ -8,8 +8,8 @@ mock_table(df, types = NULL)
 }
 \arguments{
 \item{df}{The mock's rows: a data frame (tibbles and data.tables work
-too), as for a value of \code{mocks}. It may have no rows, or, when \code{types}
-gives the columns, no columns.}
+too), as for a value of \code{mocks}. It may have no rows, or, with no rows
+and \code{types} giving the columns, no columns either.}
 
 \item{types}{Column types, as a named \code{list()} with one entry per column:
 a type string read in the query's \code{source_dialect}, such as
@@ -31,8 +31,8 @@ Most mocks need no types: a column's SQL type comes from its values, or
 from its R class (see "Mocks and types" in \code{\link[=render_mocked]{render_mocked()}}). Wrap a data
 frame in \code{mock_table()} only for a column whose type cannot be inferred
 (an entirely-\code{NA} logical column), for an exact type (\code{DECIMAL(12, 2)},
-\code{TIMESTAMPTZ}, \code{VARCHAR(10)}), or for a mock with no columns, whose
-columns come from \code{types}. Use the result as a value of \code{mocks}, beside
+\code{TIMESTAMPTZ}, \code{VARCHAR(10)}), or for a mock with no rows and no
+columns, whose columns come from \code{types}. Use the result as a value of \code{mocks}, beside
 plain data frames:
 }
 \details{
@@ -94,6 +94,12 @@ from \code{types}, all of them, in order, with no rows:
 \code{mock_table(data.frame(), types = list(id = "INT", status = "TEXT"))}.
 A data frame with columns and no rows keeps its own columns, typed from
 their R classes where \code{types} does not type them.
+
+A data frame with rows and no columns, such as
+\code{data.frame(row.names = 1:3)}, has no column for \code{types} to type, as rows
+of empty dicts have none in Python querytest: rendering it is a
+\code{querytest_mock_shape_error}, and \code{\link[=analyze]{analyze()}} lists its \code{types} names in
+\code{ignored_types}.
 }
 
 \section{A registry of types}{
