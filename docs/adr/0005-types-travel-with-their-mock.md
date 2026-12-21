@@ -57,11 +57,16 @@ change here.
   `querytest_mock_shape_error`, as there.
 - **A `types` name matches a column by Python's rule**: the same spelling,
   then the source dialect's folding of a bare name, then the column whose
-  exact name it is. R does not reimplement it. The bridge runs querytest's
-  own `match_types` on a stand-in row with the data frame's columns, which
-  also raises Python's `InvalidSchemasError` for two names of which only one
-  could apply, and links each name to its column by the same order of
-  preference, checking that it agrees with querytest's result.
+  exact name it is. R does not reimplement it, and neither does the bridge.
+  The bridge runs querytest's own `match_types` on a stand-in row with the
+  data frame's columns, which also raises Python's `InvalidSchemasError` for
+  two names of which only one could apply. `match_types` returns each
+  matched column's type, not the name that typed it, so the bridge gives
+  each name a `QueryTestType` member of its own as a stand-in type and reads
+  the name back from the type: querytest links names to columns by name
+  alone, so the stand-ins change nothing else. With more names than members
+  (130 in 0.4.0), a second run with the next digit of each name's index
+  tells them apart.
 - **R sends the types keyed by the data frame's column names**: the user's
   for the columns they type, and those inferred from R classes for the rest,
   in the data frame's order. querytest-py then links each to the column of
@@ -112,9 +117,11 @@ change here.
   the table, while a data frame with columns, with or without rows, has only
   its own.
 - The bridge relies on `querytest.mocks.match_types`, which querytest-py
-  does not export, beside `querytest.matching.normalize_column` and
-  `normalize_quoted_column`. A querytest-py release that changes them breaks
-  the bridge loudly (a `querytest_python_error`), not silently; the version
-  range in `R/version.R` is what keeps them in step.
+  does not export, on its result's shape (a `schema` of the types applied,
+  keyed by column, and `ignored`), and on
+  `querytest.matching.normalize_column`. A querytest-py release that
+  changes them is meant to break the bridge loudly (a
+  `querytest_python_error`) or fail the tests; the version range in
+  `R/version.R` is what keeps them in step.
 - Shared mock tables under `strict = TRUE` (querytest-r#95) are a separate
   decision, not addressed here.

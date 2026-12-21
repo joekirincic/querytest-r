@@ -367,59 +367,47 @@ def match_tables(sql, mock_keys, dialect):
     return _call(_match_tables, sql, mock_keys, dialect, _dialect=dialect)
 
 
-def _link_types(columns, names, dialect):
-    """Which `types` name types which column: querytest's own rule, the
-    order of preference in `querytest.mocks.match_types`, which returns the
-    columns and ignored names but not the link between them. Each name links
-    to at most one column and each column to at most one name, the earlier
-    names and columns first."""
-    from querytest.matching import normalize_column, normalize_quoted_column
-
-    bare = {n: normalize_column(n, dialect) for n in names}
-    quoted = {n: normalize_quoted_column(n, dialect) for n in names}
-    resolved = {c: normalize_column(c, dialect) for c in columns}
-    links = (
-        lambda n, c: n == c,
-        lambda n, c: bare[n] == resolved[c],
-        lambda n, c: quoted[n] == resolved[c],
-    )
-    applied = {}  # column -> name
-    for link in links:
-        for name in names:
-            if name in applied.values():
-                continue
-            for column in columns:
-                if column not in applied and link(name, column):
-                    applied[column] = name
-                    break
-    return applied
-
-
 def _match_types(label, columns, names, dialect):
     from querytest.mocks import match_types
 
     columns = _as_list(columns) if columns else []
     names = _as_list(names) if names else []
-    # querytest's matching, run on a stand-in row with the data frame's
+    # querytest's own matching, run on a stand-in row with the data frame's
     # columns, so that a data frame with no rows has its own columns too: the
-    # rows decide the columns. The types are stand-ins as well: R checks each
-    # type that applies itself, with suggestions. This raises querytest's own
+    # rows decide the columns. This raises querytest's own
     # InvalidSchemasError for two names of which only one could apply.
-    placeholder = next(iter(_TYPES))
+    #
+    # The types are stand-ins as well (R checks each type that applies
+    # itself, with suggestions): each name gets a QueryTestType member of its
+    # own, so the type match_types returns for a column says which name it
+    # took. match_types links names to columns by name alone, so the
+    # stand-ins change nothing else. With more names than members, a second
+    # run gives each name's index its next base-len(members) digit.
     rows = [dict.fromkeys(columns)] if columns else []
-    matched = match_types(label, rows, dict.fromkeys(names, placeholder), dialect)
+    members = list(_TYPES)
+    size = len(members)
+    if len(names) > size * size:
+        raise ValueError(
+            f"mock {label!r} has {len(names)} `types` entries; the R package "
+            f"takes at most {size * size}"
+        )
+    position = {m.value: i for i, m in enumerate(members)}
+
+    def run(digit):
+        stand_ins = {
+            name: members[(i // size**digit) % size] for i, name in enumerate(names)
+        }
+        return match_types(label, rows, stand_ins, dialect)
+
+    matched = run(0)
     if not columns:  # a mock with no columns takes them all from `types`
         return {"applied": {n: n for n in names}, "ignored": []}
-    applied = _link_types(columns, names, dialect)
-    if set(applied) != set(matched.schema) or set(applied.values()) & set(
-        matched.ignored
-    ):
-        raise RuntimeError(
-            f"the bridge matched the `types` of mock {label!r} to its columns "
-            "differently from querytest; this is a bug in the R package"
-        )
+    index = {c: position[t.this] for c, t in matched.schema.items()}
+    if len(names) > size:
+        high = run(1).schema
+        index = {c: i + size * position[high[c].this] for c, i in index.items()}
     return {
-        "applied": {c: applied[c] for c in columns if c in applied},
+        "applied": {c: names[index[c]] for c in columns if c in index},
         "ignored": list(matched.ignored),
     }
 

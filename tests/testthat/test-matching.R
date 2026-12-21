@@ -213,3 +213,26 @@ test_that("suggestions appear in analyze(), strict and the passthrough error", {
   expect_equal(as.integer(out$n), 2L)
   expect_length(analyze(q, list(analytics.orders = orders), "postgres")$suggestions, 0)
 })
+
+test_that("the bridge reads which name typed which column from querytest itself", {
+  skip_if_no_querytest()
+  link <- function(columns, names, dialect) {
+    split <- list(
+      rows = list(t = as.data.frame(stats::setNames(as.list(rep(1L, length(columns))), columns),
+                                    check.names = FALSE)),
+      types = list(t = stats::setNames(rep("INT", length(names)), names))
+    )
+    match_mock_types(split, dialect)$t
+  }
+  # Snowflake folds a bare name to upper case; the exact name is a last resort.
+  expect_equal(
+    link(c("amount", "Note", "id"), c("ID", "AMOUNT", "status", "Note"), "snowflake"),
+    list(applied = c(amount = "AMOUNT", Note = "Note", id = "ID"), ignored = "status")
+  )
+  # More names than querytest has types to stand in for them: a second run.
+  names <- sprintf("c%03d", 1:300)
+  expect_equal(
+    link(c("C250", "c007", "x"), names, "duckdb"),
+    list(applied = c(C250 = "c250", c007 = "c007"), ignored = setdiff(names, c("c250", "c007")))
+  )
+})
