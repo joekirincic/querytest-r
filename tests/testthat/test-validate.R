@@ -161,8 +161,9 @@ test_that("`schemas` is a removed argument, by name and as analyze()'s fourth", 
     expect_equal(err$argument, "schemas")
     expect_identical(err$call[[1]], cl[[1]])
     msg <- conditionMessage(err)
-    # run_mocked() for expect_query_result(), which passes it on.
-    expect_match(msg, "no longer takes `schemas`", fixed = TRUE)
+    # The function called, also when it is expect_query_result(), which
+    # passes its `...` on to run_mocked().
+    expect_true(startsWith(msg, paste0("`", as.character(cl[[1]]), "()` no longer takes `schemas`: ")))
     expect_match(msg, "mock_table(df, types = list(amount = \"DECIMAL(12, 2)\"))", fixed = TRUE)
     expect_match(msg, "registry[[\"orders\"]]", fixed = TRUE)
   }

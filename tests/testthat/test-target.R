@@ -158,11 +158,20 @@ test_that("target_dialect by name is a classed error, on each function", {
   expect_match(conditionMessage(err), "no longer takes `strict_translation`", fixed = TRUE)
 })
 
-test_that("target_dialect through expect_query_result() gets run_mocked()'s message", {
+test_that("target_dialect through expect_query_result() gets run_mocked()'s message, naming expect_query_result()", {
   err <- named_only_error(expect_query_result(
     "SELECT 1 AS x", list(), data.frame(x = 1L), "postgres", target_dialect = "duckdb"
   ))
-  expect_match(conditionMessage(err), "`run_mocked()` no longer takes `target_dialect`", fixed = TRUE)
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`expect_query_result()` no longer takes `target_dialect`: it renders ",
+      "the query for the database it runs on, DuckDB with no `connection`, ",
+      "SQLite for a SQLite `connection`, and `source_dialect` for any other. ",
+      "See `?run_mocked`."
+    )
+  )
+  expect_identical(err$call[[1]], quote(expect_query_result))
 })
 
 test_that("a misspelt or stray argument is named in the error, and never evaluated", {

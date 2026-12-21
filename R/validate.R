@@ -127,39 +127,41 @@ check_connection <- function(connection, call = NULL) {
 # `schemas` went from every function that took it (querytest-r#107): a
 # table's column types now go with its mock, through mock_table(). Even
 # `schemas = NULL` is an error, as `schemas=None` is in Python querytest.
-schemas_removed <- function(fn) {
-  paste0(
-    "`", fn, "()` no longer takes `schemas`: a table's column types now go ",
-    "with its mock, as `mock_table(df, types = ...)`. Write ",
-    "`mocks = list(orders = mock_table(df, types = list(amount = ",
-    "\"DECIMAL(12, 2)\")))` where you wrote `mocks = list(orders = df), ",
-    "schemas = list(orders = c(amount = \"DECIMAL(12, 2)\"))`. A list of types ",
-    "for many tables is looked up per mock: ",
-    "`mock_table(df, types = registry[[\"orders\"]])`."
-  )
-}
+#
+# `{fn}` in a message stands for the function the user called, filled in by
+# removed_message(): expect_query_result() passes its `...` to run_mocked(),
+# and its errors name expect_query_result() (querytest-r#107).
+schemas_removed <- paste0(
+  "`{fn}()` no longer takes `schemas`: a table's column types now go ",
+  "with its mock, as `mock_table(df, types = ...)`. Write ",
+  "`mocks = list(orders = mock_table(df, types = list(amount = ",
+  "\"DECIMAL(12, 2)\")))` where you wrote `mocks = list(orders = df), ",
+  "schemas = list(orders = c(amount = \"DECIMAL(12, 2)\"))`. A list of types ",
+  "for many tables is looked up per mock: ",
+  "`mock_table(df, types = registry[[\"orders\"]])`."
+)
 
 removed_arguments <- list(
   analyze = c(
-    schemas = schemas_removed("analyze")
+    schemas = schemas_removed
   ),
   render_mocked = c(
-    schemas = schemas_removed("render_mocked"),
+    schemas = schemas_removed,
     target_dialect = paste0(
-      "`render_mocked()` no longer takes `target_dialect`: it renders the ",
+      "`{fn}()` no longer takes `target_dialect`: it renders the ",
       "query in `source_dialect`. For the rewritten query in another ",
       "dialect, use `to_sql(analyze(sql, mocks, source_dialect), \"duckdb\")`."
     ),
     strict_translation = paste0(
-      "`render_mocked()` no longer takes `strict_translation`: it renders the ",
+      "`{fn}()` no longer takes `strict_translation`: it renders the ",
       "query in `source_dialect`, which has no translation gaps. ",
       "`run_mocked()` still takes it."
     )
   ),
   run_mocked = c(
-    schemas = schemas_removed("run_mocked"),
+    schemas = schemas_removed,
     target_dialect = paste0(
-      "`run_mocked()` no longer takes `target_dialect`: it renders the query ",
+      "`{fn}()` no longer takes `target_dialect`: it renders the query ",
       "for the database it runs on, DuckDB with no `connection`, SQLite for a ",
       "SQLite `connection`, and `source_dialect` for any other. See ",
       "`?run_mocked`."
@@ -198,13 +200,20 @@ check_removed_options <- function(call = NULL) {
 }
 
 # The error for a removed argument of `fn`, if any of `given` is one.
-check_removed_arguments <- function(given, fn, call = NULL) {
-  removed <- removed_arguments[[fn]]
-  hit <- intersect(given, names(removed))
+# The message for `arg`, removed from `fn`, naming `called`: the function
+# the user called, which passed it on to `fn`.
+removed_message <- function(fn, arg, called = fn) {
+  gsub("{fn}", called, unname(removed_arguments[[fn]][[arg]]), fixed = TRUE)
+}
+
+# The error for a removed argument of `fn`, if any of `given` is one. The
+# message names `called`.
+check_removed_arguments <- function(given, fn, call = NULL, called = fn) {
+  hit <- intersect(given, names(removed_arguments[[fn]]))
   if (length(hit)) {
     qt_abort(
       "querytest_invalid_argument_error",
-      unname(removed[[hit[[1L]]]]),
+      removed_message(fn, hit[[1L]], called),
       call = call,
       argument = hit[[1L]]
     )
@@ -245,7 +254,7 @@ check_named_only <- function(..., fn, after, call = NULL) {
     },
     if ("target_dialect" %in% names(removed) && length(unnamed) &&
         is.character(dots[given == ""][[1L]])) {
-      paste0("\n", removed[["target_dialect"]])
+      paste0("\n", removed_message(fn, "target_dialect"))
     }
   )
   qt_abort(
@@ -273,7 +282,7 @@ check_no_more <- function(..., fn, call = NULL) {
   if (given[[1L]] == "") {
     qt_abort(
       "querytest_invalid_argument_error",
-      unname(removed_arguments[[fn]][["schemas"]]),
+      removed_message(fn, "schemas"),
       call = call,
       argument = "schemas"
     )
