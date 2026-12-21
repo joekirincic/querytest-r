@@ -24,9 +24,10 @@ data frame of \code{table} and \code{column}.
 the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{connection} in
 \code{\link[=run_mocked]{run_mocked()}}, or \code{to_sql(plan, "sqlite")}).
 \item \code{querytest_mock_shape_error}: a mock's column names are empty or
-duplicated, a \code{\link[=mock_table]{mock_table()}} \code{types} entry has no name, or, when the
-mock is rendered, its \code{types} names none of the data frame's columns
-(usually another table's types). That case names each \code{types} name with
+duplicated, a mock with no rows has two columns that are one column in
+the source dialect (\code{x} and \code{X} on DuckDB), a \code{\link[=mock_table]{mock_table()}} \code{types}
+entry has no name, or, when the mock is rendered, its \code{types} names none
+of the data frame's columns (usually another table's types). That case names each \code{types} name with
 the column it was probably meant for, and has the mock key in its
 \code{table} field and the names in \code{columns}. A \code{types} name for a column
 the data frame does not have is not an error: it is ignored, and

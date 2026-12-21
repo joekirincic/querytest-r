@@ -183,3 +183,37 @@ test_that("a double column is a DOUBLE, so its arithmetic is floating point", {
   expect_identical(out$total, 0.1 * 3)
   expect_equal(out$ty, "DOUBLE")
 })
+
+test_that("a zero-row mock's columns that are one column are named as columns", {
+  skip_if_no_querytest()
+  df <- data.frame(x = integer(), X = character(), y = integer(), check.names = FALSE)
+  for (m in list(df, mock_table(df, types = list(y = "BIGINT")))) {
+    err <- expect_error(
+      render_mocked("SELECT * FROM t", list(t = m), "duckdb"),
+      class = "querytest_mock_shape_error"
+    )
+    expect_equal(err$table, "t")
+    expect_equal(err$columns, c("x", "X"))
+    expect_equal(
+      conditionMessage(err),
+      paste0(
+        "Mock `t` has no rows, and its columns `x`, `X` are the same column ",
+        "in duckdb, `x`. A mock with no rows is made from its column names ",
+        "alone, so it cannot have both: keep only one of them."
+      )
+    )
+    expect_no_match(conditionMessage(err), "types")
+    # querytest-py raises it from analyze() too, so R does.
+    expect_error(analyze("SELECT * FROM t", list(t = m), "duckdb"), class = "querytest_mock_shape_error")
+  }
+  # Different columns where the dialect keeps case, quoted.
+  quoted <- data.frame(`"X"` = integer(), x = integer(), check.names = FALSE)
+  expect_type(render_mocked('SELECT * FROM t', list(t = quoted), "postgres"), "character")
+  # With rows, the row keys are the columns and both are rendered, as in
+  # querytest-py.
+  expect_match(
+    render_mocked("SELECT * FROM t", list(t = data.frame(x = 1L, X = "a", check.names = FALSE)), "duckdb"),
+    "1 AS x, 'a' AS X",
+    fixed = TRUE
+  )
+})

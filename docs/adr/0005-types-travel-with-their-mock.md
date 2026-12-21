@@ -67,7 +67,12 @@ change here.
   in the data frame's order. querytest-py then links each to the column of
   the same name, and an empty mock's columns are the data frame's, as
   written, in its order. A mock with no rows and no columns sends its
-  `types` as written. Ignored entries never reach Python.
+  `types` as written. Ignored entries never reach Python. Since a mock with
+  no rows reaches Python as names alone, two of a zero-row data frame's
+  columns that are one column in the dialect (`x` and `X` on DuckDB) are
+  refused there; R refuses them first, as a `querytest_mock_shape_error`
+  about the columns, where Python's error would name `types` the user never
+  wrote. With rows, both are rendered, as in Python.
 - **Only the entries that apply are checked**, against sqlglot's parser in
   the source dialect, with R's suggestions; an ignored entry may hold a type
   querytest cannot read, such as a Postgres enum.

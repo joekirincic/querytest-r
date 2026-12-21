@@ -59,6 +59,41 @@ match_mock_types <- function(split, dialect, call = NULL) {
   out
 }
 
+# A mock with no rows reaches querytest-py as its column names alone (its
+# columns' types, keyed by name), and querytest-py refuses two names that are
+# the same column in the source dialect, since an empty mock's columns are
+# made from them. For a data frame's own columns, such as `x` and `X` on
+# DuckDB, its message would be about `types` names the user never wrote, so
+# R says it about the columns. With rows, the row keys are the columns and
+# querytest-py emits both, so only a zero-row mock is checked.
+check_zero_row_columns <- function(rows, dialect, call = NULL) {
+  for (table in names(rows)) {
+    df <- rows[[table]]
+    if (nrow(df) > 0L || ncol(df) < 2L) {
+      next
+    }
+    folded <- chr(bridge_call("fold_columns", as.list(names(df)), dialect, call = call))
+    dup <- folded[duplicated(folded)]
+    if (length(dup) == 0L) {
+      next
+    }
+    cols <- names(df)[folded == dup[[1L]]]
+    qt_abort(
+      "querytest_mock_shape_error",
+      paste0(
+        "Mock ", quoted(table), " has no rows, and its columns ", quoted(cols),
+        " are the same column in ", dialect, ", `", dup[[1L]], "`. A mock ",
+        "with no rows is made from its column names alone, so it cannot have ",
+        "both: keep only one of them."
+      ),
+      call = call,
+      table = table,
+      columns = cols
+    )
+  }
+  invisible(rows)
+}
+
 # The `types` names that typed no column, for analyze(): a named list keyed
 # by each mock's normalized name, as in Python's RewritePlan.ignored_types.
 # Mocks with none are left out.

@@ -20,6 +20,7 @@ prepare_inputs <- function(sql, mocks, source_dialect, call,
   }
 
   split <- split_mocks(mocks)
+  check_zero_row_columns(split$rows, source_dialect, call)
   matched <- match_mock_types(split, source_dialect, call)
   encoded <- encode_inputs(split$rows, split$types, matched, call)
   if (render) {

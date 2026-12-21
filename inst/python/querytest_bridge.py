@@ -424,6 +424,18 @@ def _match_types(label, columns, names, dialect):
     }
 
 
+def _fold_columns(columns, dialect):
+    from querytest.matching import normalize_column
+
+    return [normalize_column(c, dialect) for c in (_as_list(columns) if columns else [])]
+
+
+def fold_columns(columns, dialect):
+    """Each mock column name as querytest resolves it in `dialect`, as for
+    the columns of a mock with no rows: two that fold alike are one column."""
+    return _call(_fold_columns, columns, dialect, _dialect=dialect)
+
+
 def match_types(label, columns, names, dialect):
     """For a mock with `types` (querytest-r#107): which column of the data
     frame each `types` name types, by querytest's rule, as `applied` (column

@@ -99,9 +99,10 @@ abort_from_python <- function(result, call = NULL) {
 #'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `connection` in
 #'   [run_mocked()], or `to_sql(plan, "sqlite")`).
 #' * `querytest_mock_shape_error`: a mock's column names are empty or
-#'   duplicated, a [mock_table()] `types` entry has no name, or, when the
-#'   mock is rendered, its `types` names none of the data frame's columns
-#'   (usually another table's types). That case names each `types` name with
+#'   duplicated, a mock with no rows has two columns that are one column in
+#'   the source dialect (`x` and `X` on DuckDB), a [mock_table()] `types`
+#'   entry has no name, or, when the mock is rendered, its `types` names none
+#'   of the data frame's columns (usually another table's types). That case names each `types` name with
 #'   the column it was probably meant for, and has the mock key in its
 #'   `table` field and the names in `columns`. A `types` name for a column
 #'   the data frame does not have is not an error: it is ignored, and
