@@ -22,7 +22,9 @@ does, so nothing named after sqlglot is left in either API.
   strings, and becomes a named list when it holds a `querytest_type()`.
   `c()` strips the class, which would turn the type silently back into a
   dialect-read string, so a `c()` that starts with one is an error that says
-  to use `list()`.
+  to use `list()`. (Amended for querytest-r#107: `schemas` is removed, and a
+  mock's `types` in `mock_table()` is always a `list()`, so a character
+  vector is refused whatever it holds; the `c()` error stays. See ADR 0005.)
 - The name is checked when the schema is used, against the installed
   Python package's names, with suggestions. Building one needs no Python.
 - Messages for a bad type name `querytest_type()` where Python names a
@@ -33,6 +35,8 @@ does, so nothing named after sqlglot is left in either API.
 - With BigQuery as the source, `"TIMESTAMP"` is an instant and
   `querytest_type("TIMESTAMP")` a plain timestamp, in R as in Python.
 - A `c()` that does not start with a `querytest_type()` still strips it
-  without a word; the help page says to use `list()`.
+  without a word; the help page says to use `list()`. (Amended for
+  querytest-r#107: `mock_table()` refuses a character vector as `types`, so
+  such a `c()` no longer reaches a mock. See ADR 0005.)
 - Inside the R pipeline the type travels as a marker string, and the bridge
   turns it into the enum member, under either of its Python names.
