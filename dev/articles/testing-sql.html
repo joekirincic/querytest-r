@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -141,7 +141,10 @@ gives each test a sensible default it can override:</p>
 <span><span class="op">}</span></span></code></pre></div>
 <p>Use integers (<code>10L</code>) for integer columns. R’s
 <code>10</code> is a double, and a double column is a different SQL
-type, which changes the meaning of integer division.</p>
+type, which changes the meaning of integer division. Where a column
+needs a type R has no class for, wrap the fixture:
+<code>mock_table(mock_orders(), types = list(amount = "DECIMAL(12, 2)"))</code>.
+See “Pinning a type” in <code><a href="../articles/querytest.html">vignette("querytest")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="test-the-result-rows">Test the result rows<a class="anchor" aria-label="anchor" href="#test-the-result-rows"></a>
@@ -203,28 +206,9 @@ ran:</p>
 <span><span class="co">#&gt;   `actual$avg_order`: 15.0 5.0</span></span>
 <span><span class="co">#&gt; `expected$avg_order`: 15.0 6.0</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; The rewritten SQL that ran:</span></span>
-<span><span class="co">#&gt; WITH __qt_mock__orders AS (</span></span>
-<span><span class="co">#&gt;   SELECT</span></span>
-<span><span class="co">#&gt;     1 AS customer_id,</span></span>
-<span><span class="co">#&gt;     10 AS amount,</span></span>
-<span><span class="co">#&gt;     'paid' AS status</span></span>
-<span><span class="co">#&gt;   UNION ALL</span></span>
-<span><span class="co">#&gt;   SELECT</span></span>
-<span><span class="co">#&gt;     1 AS customer_id,</span></span>
-<span><span class="co">#&gt;     20 AS amount,</span></span>
-<span><span class="co">#&gt;     'paid' AS status</span></span>
-<span><span class="co">#&gt;   UNION ALL</span></span>
-<span><span class="co">#&gt;   SELECT</span></span>
-<span><span class="co">#&gt;     2 AS customer_id,</span></span>
-<span><span class="co">#&gt;     5 AS amount,</span></span>
-<span><span class="co">#&gt;     'paid' AS status</span></span>
-<span><span class="co">#&gt;   UNION ALL</span></span>
-<span><span class="co">#&gt;   SELECT</span></span>
-<span><span class="co">#&gt;     3 AS customer_id,</span></span>
-<span><span class="co">#&gt;     99 AS amount,</span></span>
-<span><span class="co">#&gt;     'refunded' AS status</span></span>
-<span><span class="co">#&gt; ), paid AS (</span></span>
+<span><span class="co">#&gt; The rewritten SQL that ran, with the mock rows left out:</span></span>
+<span><span class="co">#&gt; WITH __qt_mock__orders AS (&lt;4 mock rows&gt;),</span></span>
+<span><span class="co">#&gt; paid AS (</span></span>
 <span><span class="co">#&gt;   SELECT</span></span>
 <span><span class="co">#&gt;     customer_id,</span></span>
 <span><span class="co">#&gt;     amount</span></span>
@@ -234,9 +218,40 @@ ran:</p>
 <span><span class="co">#&gt; ), per_customer AS (</span></span>
 <span><span class="co">#&gt;   SELECT</span></span>
 <span><span class="co">#&gt;     customer_id,</span></span>
-<span><span class="co">#&gt; ... 13 more lines: see `to_sql(analyze(...), "duckdb", pretty = TRUE)`.</span></span>
+<span><span class="co">#&gt;     SUM(amount) AS revenue,</span></span>
+<span><span class="co">#&gt;     COUNT(*) AS n_orders</span></span>
+<span><span class="co">#&gt;   FROM paid</span></span>
+<span><span class="co">#&gt;   GROUP BY</span></span>
+<span><span class="co">#&gt;     customer_id</span></span>
+<span><span class="co">#&gt; )</span></span>
+<span><span class="co">#&gt; SELECT</span></span>
+<span><span class="co">#&gt;   customer_id,</span></span>
+<span><span class="co">#&gt;   revenue,</span></span>
+<span><span class="co">#&gt;   revenue // CASE WHEN n_orders = 0 THEN ERROR('division by zero') ELSE n_orders END AS avg_order</span></span>
+<span><span class="co">#&gt; FROM per_customer</span></span>
+<span><span class="co">#&gt; ORDER BY</span></span>
+<span><span class="co">#&gt;   customer_id</span></span>
+<span><span class="co">#&gt; For the full SQL, see `to_sql(analyze(...), "duckdb", pretty = TRUE)`.</span></span>
 <span><span class="co">#&gt; Error:</span></span>
 <span><span class="co">#&gt; ! Test failed with 1 failure and 0 successes.</span></span></code></pre></div>
+<p>That SQL is your query as querytest rewrote and ran it:</p>
+<ul>
+<li>Each mock is one line,
+<code>&lt;name&gt; AS (&lt;N mock rows&gt;)</code>: the CTE that stands
+in for the table (<code>__qt_mock__orders</code> for
+<code>orders</code>) and the number of rows you gave it. The rows are
+left out, so this SQL does not run as shown.</li>
+<li>The rest is your query in the dialect it ran in. Here that is
+DuckDB, so Postgres’s integer division is written <code>//</code>. With
+<code>select_cte</code>, it ends with <code>SELECT * FROM</code> that
+CTE.</li>
+<li>At most 30 lines are shown.</li>
+</ul>
+<p>The last line names the call that gives the whole statement, mock
+rows included. Fill in <code>...</code> from the test: the query, the
+mocks, and any other arguments that function takes. When the query ran
+untranslated, as on your own Postgres connection, the call is
+<code>render_mocked(..., pretty = TRUE)</code>.</p>
 <p>The tests here pass no <code>strict</code>: it is on by default, so a
 misspelled mock name fails the test instead of quietly testing the wrong
 table.</p>
@@ -294,9 +309,8 @@ types come from their R classes.</p>
 <p>When a test fails on a long query, the failure is somewhere in a
 chain of CTEs. <code>select_cte</code> returns the rows of one step, so
 each step can have its own test. Arguments of <code><a href="../reference/run_mocked.html">run_mocked()</a></code>
-such as <code>select_cte</code>, <code>schemas</code> and
-<code>connection</code> pass straight through
-<code><a href="../reference/expect_query_result.html">expect_query_result()</a></code>:</p>
+such as <code>select_cte</code> and <code>connection</code> pass
+straight through <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code>:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"the paid step drops refunded orders"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>

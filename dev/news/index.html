@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,64 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="querytest-development-version">querytest (development version)<a class="anchor" aria-label="anchor" href="#querytest-development-version"></a></h2>
 </div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.0" id="querytest-020">querytest 0.2.0<a class="anchor" aria-label="anchor" href="#querytest-020"></a></h2>
+<div class="section level3">
+<h3 id="breaking-changes-0-2-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-2-0"></a></h3>
+<ul><li>
+<p><strong><code>schemas</code> is removed</strong> from <code><a href="../reference/run_mocked.html">run_mocked()</a></code>, <code><a href="../reference/render_mocked.html">render_mocked()</a></code>, <code><a href="../reference/analyze.html">analyze()</a></code> and <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code>. A table’s column types now go with its mock, through the new <code><a href="../reference/mock_table.html">mock_table()</a></code> (below), as in Python querytest 0.4.0. There is no deprecation period: passing <code>schemas</code>, even <code>schemas = NULL</code> or as <code><a href="../reference/analyze.html">analyze()</a></code>’s fourth argument, is a <code>querytest_invalid_argument_error</code> that says what to write (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>). To migrate:</p>
+<ul><li>
+<p>Wrap the mock of each table that had a <code>schemas</code> entry, and turn the entry’s <code><a href="https://rdrr.io/r/base/c.html" class="external-link">c()</a></code> into a <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>. Leave the other mocks as they are.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Before</span></span>
+<span><span class="fu"><a href="../reference/run_mocked.html">run_mocked</a></span><span class="op">(</span></span>
+<span>  <span class="va">sql</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>orders <span class="op">=</span> <span class="va">orders</span>, customers <span class="op">=</span> <span class="va">customers</span><span class="op">)</span>, <span class="st">"postgres"</span>,</span>
+<span>  schemas <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>orders <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>amount <span class="op">=</span> <span class="st">"DECIMAL(12, 2)"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co"># Now</span></span>
+<span><span class="fu"><a href="../reference/run_mocked.html">run_mocked</a></span><span class="op">(</span></span>
+<span>  <span class="va">sql</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    orders <span class="op">=</span> <span class="fu"><a href="../reference/mock_table.html">mock_table</a></span><span class="op">(</span><span class="va">orders</span>, types <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>amount <span class="op">=</span> <span class="st">"DECIMAL(12, 2)"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    customers <span class="op">=</span> <span class="va">customers</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  <span class="st">"postgres"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</li>
+<li><p>If you keep one list of types for many tables, make each table’s entry a <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> too, and look it up for each mock: <code>mock_table(orders, types = warehouse[["orders"]])</code>. Drop <code>strict = FALSE</code> if it was there only so that the whole list could be passed: <code>strict</code> is now about mocks alone.</p></li>
+<li><p>Make a plan saved by an earlier version again with <code><a href="../reference/analyze.html">analyze()</a></code>: the <code>schemas</code> stored in it are no longer read.</p></li>
+</ul></li>
+<li><p><code>querytest_unused_schema_error</code> and <code><a href="../reference/analyze.html">analyze()</a></code>’s <code>unused_schemas</code> are removed, with the “unused schemas” lines of a printed plan: types can no longer name a table that is not mocked (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).</p></li>
+<li><p>A type for a column the mock does not have is ignored, where it was a <code>querytest_mock_shape_error</code>. That error is raised instead when none of a mock’s <code>types</code> names is one of its columns, which usually means another table’s types (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).</p></li>
+<li><p><code>querytest_mock_key_error</code> is now only ever about a <code>mocks</code> key, so it is always a <code>querytest_invalid_mocks_error</code> too, never a <code>querytest_invalid_schemas_error</code> (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).</p></li>
+<li><p>A data frame with no rows and two columns that are one column in the source dialect, such as <code>x</code> and <code>X</code> on DuckDB, is a <code>querytest_mock_shape_error</code>. It used to run, with the second column renamed. With rows, both columns are still rendered (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).</p></li>
+<li><p>querytest now needs Python querytest 0.4.0 or later, the first release with <code><a href="../reference/mock_table.html">mock_table()</a></code>, and is tested with 0.4.x. An environment reticulate manages needs nothing from you; in a Python you manage, run <code>reticulate::py_install("querytest&gt;=0.4.0")</code>. If the installed Python querytest is older, or lacks a function this package needs, the <code>querytest_python_version_error</code> says what to install (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-0-2-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-2-0"></a></h3>
+<ul><li>
+<code>mock_table(df, types = list(...))</code> gives a mock’s columns the SQL types that their values and R class cannot: an entirely-<code>NA</code> column, a <code>TIMESTAMPTZ</code>, an exact <code>DECIMAL(12, 2)</code>. Use it as a value of <code>mocks</code> beside plain data frames, for only the mocks that need types (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).
+<ul><li>
+<code>types</code> is a named <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> of type strings and <code><a href="../reference/querytest_type.html">querytest_type()</a></code>s. A character vector is an error that shows the <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> to write, because <code><a href="https://rdrr.io/r/base/c.html" class="external-link">c()</a></code> can turn a <code><a href="../reference/querytest_type.html">querytest_type()</a></code> into a plain string without a word.</li>
+<li>The data frame decides which columns the mock has, so a table’s whole set of types can be passed for a mock with a few of its columns. The entries for other columns are ignored, and may hold a type querytest cannot read, such as a Postgres enum. <code><a href="../reference/analyze.html">analyze()</a></code> lists them in <code>ignored_types</code>, and a printed plan shows them.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame()</a></code>, with no rows and no columns, takes all its columns from <code>types</code>.</li>
+<li>Names match as the source dialect folds column names: on Snowflake <code>AMOUNT</code> types <code>amount</code>, and on MySQL any case does. <code><a href="../reference/mock_table.html">?mock_table</a></code> has the full rule.</li>
+<li>The error for an entirely-<code>NA</code> column prints the <code><a href="../reference/mock_table.html">mock_table()</a></code> call to write, and names a <code>types</code> entry spelled nearly like the column.</li>
+</ul></li>
+<li>A failing <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code> shows your query instead of the mock rows. In the rewritten SQL that ends the message, each mock is now one line, such as <code>__qt_mock__orders AS (&lt;6 mock rows&gt;)</code>. The rows of a few mocked tables used to fill the 30 lines shown, and the query was cut off. The last line names the call that gives the full SQL. The format is that of Python querytest’s <code>assert_query_result()</code>; <code><a href="../reference/expect_query_result.html">?expect_query_result</a></code> says how to read it (<a href="https://github.com/joekirincic/querytest-r/issues/79" class="external-link">#79</a>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="minor-improvements-0-2-0">Minor improvements<a class="anchor" aria-label="anchor" href="#minor-improvements-0-2-0"></a></h3>
+<ul><li>The error for a removed or misspelt argument of <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code> names <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code>, not the <code><a href="../reference/run_mocked.html">run_mocked()</a></code> it calls, and suggests <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code>’s own arguments too (<a href="https://github.com/joekirincic/querytest-r/issues/107" class="external-link">#107</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.1" id="querytest-011">querytest 0.1.1<a class="anchor" aria-label="anchor" href="#querytest-011"></a></h2>
+<ul><li>querytest now needs Python querytest 0.3.0 or later, and is tested with 0.3.x. Version 0.1.0 warned on the first call of every session that Python querytest 0.3.0, which reticulate installs today, was newer than it had been tested with. An environment reticulate manages needs nothing from you; in a Python you manage, run <code>reticulate::py_install("querytest&gt;=0.3.0")</code> (<a href="https://github.com/joekirincic/querytest-r/issues/91" class="external-link">#91</a>).</li>
+<li>A mock column you refer to as <code>"OrderId"</code> in Postgres or Snowflake can be mocked: write the double quotes in the mock’s column name too. <code><a href="../articles/querytest.html">vignette("querytest")</a></code> said it could not be.</li>
+<li>The README installs the latest release, with <code>pak::pak("joekirincic/querytest-r@*release")</code>, and says how to get the development version.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="querytest-010">querytest 0.1.0<a class="anchor" aria-label="anchor" href="#querytest-010"></a></h2>
 <p>First release. The changes below are relative to the proof of concept, for anyone who installed that from GitHub.</p>

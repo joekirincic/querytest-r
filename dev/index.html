@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,8 +69,9 @@
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
-<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"joekirincic/querytest-r"</span><span class="op">)</span></span></code></pre></div>
-<p>The first time you use querytest, reticulate downloads the Python package, and Python 3.12 or later if you don’t have it. If you manage Python yourself, see <code><a href="reference/querytest_available.html">?querytest_available</a></code>. <code><a href="reference/querytest_sitrep.html">querytest_sitrep()</a></code> says which Python querytest uses, why, and the versions of querytest and sqlglot in it.</p>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"joekirincic/querytest-r@*release"</span><span class="op">)</span></span></code></pre></div>
+<p>That installs the latest release. For the development version, use <code>pak::pak("joekirincic/querytest-r")</code>.</p>
+<p>The first time you use querytest, reticulate downloads the Python package, and Python 3.12 or later if you don’t have it. If you manage Python yourself, see <code><a href="reference/querytest_available.html">?querytest_available</a></code>. <code><a href="reference/querytest_sitrep.html">querytest_sitrep()</a></code> says which Python querytest uses, why, and the versions of querytest and sqlglot in it. The R package needs Python querytest 0.4.0 or later.</p>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
@@ -88,13 +89,18 @@
 <span><span class="co">#&gt; 1       1 2</span></span>
 <span><span class="co">#&gt; 2       2 1</span></span></code></pre></div>
 <p>By default, <code><a href="reference/run_mocked.html">run_mocked()</a></code> runs the rewritten query on a fresh in-memory DuckDB database, translating it to DuckDB’s dialect on the way. Pass <code>connection =</code> to run it on your own DBI connection instead, so dialect-specific functions and types behave as they would in production.</p>
-<p>Column types come from your data: integers, doubles, strings, logicals, dates and date-times all work without declaring anything, and so do empty mocks.</p>
+<p>Column types come from your data: integers, doubles, strings, logicals, dates and date-times all work without declaring anything, and so do empty mocks such as <code>orders[0, ]</code>. Where a column needs a type its values cannot give, such as an exact <code>DECIMAL(12, 2)</code>, a <code>TIMESTAMPTZ</code> or a column of bare <code>NA</code>, wrap that one mock in <code><a href="reference/mock_table.html">mock_table()</a></code>:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">mocks</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  customers <span class="op">=</span> <span class="va">customers</span>,</span>
+<span>  orders <span class="op">=</span> <span class="fu"><a href="reference/mock_table.html">mock_table</a></span><span class="op">(</span><span class="va">orders</span>, types <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>amount <span class="op">=</span> <span class="st">"DECIMAL(12, 2)"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="in-a-test">In a test<a class="anchor" aria-label="anchor" href="#in-a-test"></a>
 </h2>
 <p><code><a href="reference/expect_query_result.html">expect_query_result()</a></code> is a testthat expectation that runs the query and compares the rows:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">testthat</span><span class="fu">::</span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"events are counted per user"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
 <span>    <span class="st">"SELECT user_id, COUNT(*) AS n FROM events GROUP BY user_id ORDER BY user_id"</span>,</span>
@@ -110,7 +116,7 @@
 <h2 id="just-the-rewritten-sql">Just the rewritten SQL<a class="anchor" aria-label="anchor" href="#just-the-rewritten-sql"></a>
 </h2>
 <p><code><a href="reference/render_mocked.html">render_mocked()</a></code> returns the rewritten query as a string, to run however you like. <code>pretty = TRUE</code> lays it out one clause per line:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sql</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/render_mocked.html">render_mocked</a></span><span class="op">(</span></span>
 <span>  <span class="st">"SELECT * FROM analytics.events"</span>,</span>
 <span>  mocks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"analytics.events"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>user_id <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -131,7 +137,7 @@
 <h2 id="inspect-what-happened">Inspect what happened<a class="anchor" aria-label="anchor" href="#inspect-what-happened"></a>
 </h2>
 <p><code><a href="reference/analyze.html">analyze()</a></code> describes the rewrite <em>without</em> running it: which tables were <strong>mocked</strong>, which were left as <strong>passthrough</strong> (resolved against your real connection), and which mock keys went <strong>unused</strong>, meaning a mock that matched nothing, usually a typo.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/analyze.html">analyze</a></span><span class="op">(</span></span>
 <span>  <span class="st">"SELECT * FROM analytics.events e JOIN dim_date d ON e.d = d.d"</span>,</span>
 <span>  mocks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -168,6 +174,8 @@
 <code><a href="articles/querytest.html">vignette("querytest")</a></code>: getting started, including types, table names, timestamps, passthrough tables, dialects and current limits.</li>
 <li>
 <code><a href="articles/testing-sql.html">vignette("testing-sql")</a></code>: unit-testing SQL with testthat.</li>
+<li>
+<code><a href="reference/mock_table.html">?mock_table</a></code>: giving a mock’s columns their SQL types.</li>
 <li>
 <code><a href="reference/querytest_options.html">?querytest_options</a></code>: project-wide defaults.</li>
 <li>

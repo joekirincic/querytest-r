@@ -99,8 +99,10 @@ Databricks and Spark:
 SQL Server (`"tsql"`):
 
 - A `POSIXct` mock column is typed as `ROWVERSION` and comes back as raw
-  bytes. Give its type in `schemas`, as in
-  `schemas = list("dbo.T" = c(t = "DATETIME2"))`
+  bytes. Give its type with
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md),
+  as in
+  `mocks = list("dbo.T" = mock_table(df, types = list(t = "DATETIME2")))`
   ([querytest-r#80](https://github.com/joekirincic/querytest-r/issues/80)).
 
 - `AVG` of an integer column returns a fraction; SQL Server returns an
@@ -162,6 +164,7 @@ to run it on DuckDB.
 
 Other querytest API:
 [`analyze()`](https://joekirincic.github.io/querytest-r/dev/reference/analyze.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md),
 [`querytest_error`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_error.md),
 [`querytest_options`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md),
 [`querytest_warning`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_warning.md),

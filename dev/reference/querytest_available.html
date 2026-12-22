@@ -11,7 +11,7 @@ testthat::skip_if_not(), and your own tests."><meta property="og:image" content=
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -82,7 +82,7 @@ named <code>r-querytest</code> or <code>r-reticulate</code> all come first: see 
 If querytest is not in the one found, you can either:</p><ul><li><p>ignore it and let reticulate build an environment: run
 <code>Sys.setenv(RETICULATE_PYTHON = "managed")</code> at the start of the R session,
 or put <code>RETICULATE_PYTHON=managed</code> in your <code>.Renviron</code>; or</p></li>
-<li><p>install querytest in it: <code>reticulate::py_install("querytest")</code>.</p></li>
+<li><p>install querytest in it: <code>reticulate::py_install("querytest&gt;=0.4.0")</code>.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="offline-and-locked-down-machines">Offline and locked-down machines<a class="anchor" aria-label="anchor" href="#offline-and-locked-down-machines"></a></h2>
@@ -98,9 +98,9 @@ Python. Two ways round it:</p><ul><li><p>Point uv at your organisation's package
 <code>Sys.setenv(UV_INDEX_URL = "https://pypi.example.com/simple")</code>, so the
 packages come from there; uv itself and Python still have to come from
 somewhere, or be installed already.</p></li>
-<li><p>Install querytest (<code>pip install querytest</code>) into a Python 3.12 or later
-you already have, from wherever you get Python packages, and point
-<code>RETICULATE_PYTHON</code> at that Python.</p></li>
+<li><p>Install querytest (<code>pip install "querytest&gt;=0.4.0"</code>) into a Python 3.12
+or later you already have, from wherever you get Python packages, and
+point <code>RETICULATE_PYTHON</code> at that Python.</p></li>
 </ul><p>DuckDB also downloads extensions on first use, from
 <code>extensions.duckdb.org</code>: <code>icu</code> for time zones and <code>current_date</code>, <code>json</code>
 for JSON. A query that needs one fails where that host is blocked, unless
@@ -112,18 +112,20 @@ the extension is already installed (see <code><a href="https://r.duckdb.org/refe
 
 <p>Each version of the R package needs a minimum version of the Python package
 and is tested with it and later versions up to the next minor release: for
-0.2.0, versions 0.2.0 up to (not including) 0.3.0. The first call that needs
-Python checks the version in use. An older one is a
+0.4.0, versions 0.4.0 up to (not including) 0.5.0. The first call that needs
+Python checks the version in use, which <code>querytest_available()</code> does not.
+An older one, or one that lacks a function the R package needs, is a
 <code>querytest_python_version_error</code>; a newer one, a
 <code>querytest_python_version_warning</code>.</p>
 <p>sqlglot, which does querytest's parsing and translation, can change
 results as well as formatting from one version to the next, and querytest
 asks only for a minimum, so two machines that set Python up months apart
 can differ. To hold it still for a project or in CI, ask reticulate for
-an exact version before Python starts, for example at the top of
-<code>tests/testthat/setup.R</code>: <code>reticulate::py_require("sqlglot==30.39.0")</code>
-(that is reticulate's managed environment; in a Python you chose, install
-that version into it). <code><a href="querytest_sitrep.html">querytest_sitrep()</a></code> shows the versions in use.</p>
+an exact version before Python starts, for example at the top of your
+project's <code>tests/testthat/setup.R</code>:
+<code>reticulate::py_require("sqlglot==30.39.0")</code> (that is reticulate's managed
+environment; in a Python you chose, install that version into it).
+<code><a href="querytest_sitrep.html">querytest_sitrep()</a></code> shows the versions in use.</p>
     </div>
 
     <div class="section level2">

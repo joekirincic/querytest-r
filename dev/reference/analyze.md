@@ -3,8 +3,11 @@
 Parses `sql`, finds its real-table references, and matches them against
 `mocks`. The result reports which tables were **mocked**, which were
 left as **passthrough**, which mock keys went **unused** (matched no
-table, usually a typo), and the query's top-level CTE names. Printing it
-is the quickest way to find out why a mock did not apply.
+table, usually a typo), which
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
+`types` names were **ignored** (matched no column of their mock), and
+the query's top-level CTE names. Printing it is the quickest way to find
+out why a mock did not apply.
 
 ## Usage
 
@@ -13,7 +16,7 @@ analyze(
   sql,
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
-  schemas = NULL
+  ...
 )
 ```
 
@@ -27,7 +30,9 @@ analyze(
 - mocks:
 
   A named list of data frames, one per table to mock, each holding that
-  table's mock rows (tibbles and data.tables work too). Each name is
+  table's mock rows (tibbles and data.tables work too), or a
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
+  where columns need types their values cannot give. Each name is
   matched to the query's tables after the dialect's identifier
   normalization, so in Postgres the name `"orders"` matches an unquoted
   `Orders` or `orders` in `sql`. A schema-qualified table needs its
@@ -44,33 +49,26 @@ analyze(
   `querytest.source_dialect` option; with neither, it is an error (see
   [querytest_options](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md)).
 
-- schemas:
+- ...:
 
-  Column types that override the ones querytest infers (see Mocks and
-  types): a named list keyed by table name like `mocks` (and matched to
-  them the same way), each element a named character vector of SQL types
-  written in `source_dialect`, e.g.
-  `list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))`.
-  Parameterized and nested types (`"VARCHAR(10)"`, `"TIMESTAMP(3)"`,
-  `"INT[]"`, `"STRUCT(a INT)"`) are rendered as written. Type names are
-  case-insensitive. To name a type the same way in every dialect, use
-  [`querytest_type()`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_type.md)
-  in a named list:
-  `list(orders = list(id = "INT", placed = querytest_type("DATE")))`. A
-  bare `"DECIMAL"` takes the engine's default precision, which on DuckDB
-  is `DECIMAL(18,3)` and rounds `0.0001` to `0`: give the precision and
-  scale for money.
+  Must be empty. `analyze()` no longer takes `schemas`, as its fourth
+  argument or by name: either is a `querytest_invalid_argument_error`
+  that says how to write it with
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md).
 
 ## Value
 
 A `querytest_plan`: a list with character vectors `mocked`,
-`passthrough`, `unused_mocks`, `unused_schemas` (`schemas` keys that
-matched no mock; all sorted normalized names) and `cte_names` (in
-declaration order); `suggestions`, a named list giving, for each unused
-mock that was probably meant for a passthrough table (same table name,
-different case, or a near-miss typo), the key(s) that would match it;
-plus the `inputs` it was built from. It holds no Python objects, so it
-can be saved and reloaded. Use
+`passthrough` and `unused_mocks` (all sorted normalized names) and
+`cte_names` (in declaration order); `ignored_types`, a named list
+giving, for each mock whose
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
+`types` has names that matched no column of its data frame, those names
+as written, keyed by the mock's normalized name; `suggestions`, a named
+list giving, for each unused mock that was probably meant for a
+passthrough table (same table name, different case, or a near-miss
+typo), the key(s) that would match it; plus the `inputs` it was built
+from. It holds no Python objects, so it can be saved and reloaded. Use
 [`to_sql()`](https://joekirincic.github.io/querytest-r/dev/reference/to_sql.md)
 and
 [`translation_gaps()`](https://joekirincic.github.io/querytest-r/dev/reference/translation_gaps.md)
@@ -88,6 +86,7 @@ applied on top of them.
 
 Other querytest API:
 [`dialects`](https://joekirincic.github.io/querytest-r/dev/reference/dialects.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md),
 [`querytest_error`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_error.md),
 [`querytest_options`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md),
 [`querytest_warning`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_warning.md),

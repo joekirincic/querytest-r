@@ -38,8 +38,9 @@ Snowflake's `RANDOM(42)` ("RANDOM with seed is not supported in
 DuckDB"), on mocked columns as on passthrough ones. Their texts are
 querytest's and those of sqlglot, the library it translates with. A gap
 can depend on a mocked column's type: Snowflake's
-`EXTRACT(NANOSECOND FROM tm)` is one for DuckDB when `schemas` types
-`tm` as `TIME`. Rendering in the source dialect itself has none.
+`EXTRACT(NANOSECOND FROM tm)` is one for DuckDB when
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
+types `tm` as `TIME`. Rendering in the source dialect itself has none.
 
 ## See also
 

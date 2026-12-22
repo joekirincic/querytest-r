@@ -9,7 +9,7 @@ expected. A testthat expectation: use it inside test_that()."><meta property="og
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,7 +69,8 @@ than one is joined with newlines, so <code>readLines("query.sql")</code> works.<
 
 <dt id="arg-mocks">mocks<a class="anchor" aria-label="anchor" href="#arg-mocks"></a></dt>
 <dd><p>A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+<code><a href="mock_table.html">mock_table()</a></code> where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name <code>"orders"</code> matches an unquoted
 <code>Orders</code> or <code>orders</code> in <code>sql</code>. A schema-qualified table needs its
@@ -91,15 +92,16 @@ settings. <a href="dialects.html">dialects</a> lists the names and settings. Def
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Other arguments to <code><a href="run_mocked.html">run_mocked()</a></code>, by name: <code>schemas</code>,
-<code>strict_translation</code>, <code>select_cte</code>, <code>connection</code>, <code>params</code>, <code>pretty</code>. The dialect
-the query runs in follows from <code>connection</code>, as in <code><a href="run_mocked.html">run_mocked()</a></code>.</p></dd>
+<dd><p>Other arguments to <code><a href="run_mocked.html">run_mocked()</a></code>, by name:
+<code>strict_translation</code>, <code>select_cte</code>, <code>connection</code>, <code>params</code>, <code>pretty</code>.
+The dialect the query runs in follows from <code>connection</code>, as in
+<code><a href="run_mocked.html">run_mocked()</a></code>.</p></dd>
 
 
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p>As in <code><a href="run_mocked.html">run_mocked()</a></code>: <code>TRUE</code> by default (or the
-<code>querytest.strict</code> option), so a mock or <code>schemas</code> key that matches
-nothing is an error rather than a test of the wrong table.</p></dd>
+<code>querytest.strict</code> option), so a mock key that matches nothing is an
+error rather than a test of the wrong table.</p></dd>
 
 
 <dt id="arg-ignore-row-order">ignore_row_order<a class="anchor" aria-label="anchor" href="#arg-ignore-row-order"></a></dt>
@@ -138,7 +140,28 @@ order, the failure says so.</p></li>
 with <code>ORDER BY</code>. Pass <code>ignore_row_order = TRUE</code> to compare the rows as a
 set. If the rows match apart from their order, the failure says so.</p></li>
 </ul><p>On failure it prints the differences, then the rewritten SQL that ran,
-pretty-printed and cut to its first 30 lines.</p>
+pretty-printed, with each mock as one line, and cut to its first 30 lines.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="the-sql-in-a-failure">The SQL in a failure<a class="anchor" aria-label="anchor" href="#the-sql-in-a-failure"></a></h2>
+
+
+<p>The SQL is your query as querytest rewrote and ran it, in the dialect it
+ran in (DuckDB's for <code>connection = NULL</code>), which may read differently from
+the dialect you wrote it in. With <code>select_cte</code>, it ends with
+<code>SELECT * FROM</code> that CTE.</p>
+<p>Each mock is one line, <code>&lt;name&gt; AS (&lt;N mock rows&gt;)</code>: the CTE that stands
+in for the table (<code>__qt_mock__shop__orders</code> for <code>shop.orders</code>) and the
+number of rows you gave it. The rows themselves are left out, so the 30
+lines go to your query, and the SQL does not run as shown. The last line
+names the call that gives the whole statement, mock rows included: fill
+in <code>...</code> from the test. It is
+<code>to_sql(analyze(...), "duckdb", pretty = TRUE)</code> for a query that was
+translated (with <code>select_cte</code> too, if you passed it), and
+<code>render_mocked(..., pretty = TRUE)</code> for one that ran as written.</p>
+<p>If the query reads no mock, or querytest cannot shorten the mocks this
+way, the SQL is shown as it ran, and there is a last line only when lines
+were cut.</p>
     </div>
     <div class="section level2">
     <h2 id="snapshots">Snapshots<a class="anchor" aria-label="anchor" href="#snapshots"></a></h2>

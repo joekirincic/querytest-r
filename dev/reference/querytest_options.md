@@ -16,10 +16,10 @@ argument you pass always wins over its option.
   querytest never guesses a dialect.
 
 - `querytest.strict`: the default `strict`. **`TRUE` by default**: a
-  mock key that matches no table, or a `schemas` key that matches no
-  mock, is an error. If you share one fixture list across queries, so
-  that keys go unused by design, set `options(querytest.strict = FALSE)`
-  or pass `strict = FALSE` on those calls.
+  mock key that matches no table is an error. If you share one fixture
+  list across queries, so that keys go unused by design, set
+  `options(querytest.strict = FALSE)` or pass `strict = FALSE` on those
+  calls.
 
 - `querytest.strict_translation`: the default `strict_translation` of
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
@@ -65,6 +65,7 @@ argument, then the option, then the built-in default).
 Other querytest API:
 [`analyze()`](https://joekirincic.github.io/querytest-r/dev/reference/analyze.md),
 [`dialects`](https://joekirincic.github.io/querytest-r/dev/reference/dialects.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md),
 [`querytest_error`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_error.md),
 [`querytest_warning`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_warning.md),
 [`render_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/render_mocked.md),

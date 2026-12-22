@@ -17,7 +17,7 @@ eventually runs the SQL."><meta property="og:image" content="https://joekirincic
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,7 +63,6 @@ eventually runs the SQL.</p>
 <span>  <span class="va">mocks</span>,</span>
 <span>  source_dialect <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"querytest.source_dialect"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span>,</span>
-<span>  schemas <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  strict <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"querytest.strict"</span>, <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>  select_cte <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  pretty <span class="op">=</span> <span class="cn">FALSE</span></span>
@@ -81,7 +80,8 @@ than one is joined with newlines, so <code>readLines("query.sql")</code> works.<
 
 <dt id="arg-mocks">mocks<a class="anchor" aria-label="anchor" href="#arg-mocks"></a></dt>
 <dd><p>A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+<code><a href="mock_table.html">mock_table()</a></code> where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name <code>"orders"</code> matches an unquoted
 <code>Orders</code> or <code>orders</code> in <code>sql</code>. A schema-qualified table needs its
@@ -102,29 +102,15 @@ settings. <a href="dialects.html">dialects</a> lists the names and settings. Def
 <dd><p>Must be empty. The arguments after <code>source_dialect</code> must be
 named, as they are keyword-only in Python querytest, so a call that
 passes them by position fails with a <code>querytest_invalid_argument_error</code>
-instead of shifting a value into the wrong argument.</p></dd>
-
-
-<dt id="arg-schemas">schemas<a class="anchor" aria-label="anchor" href="#arg-schemas"></a></dt>
-<dd><p>Column types that override the ones querytest infers (see
-Mocks and types): a named list keyed by table name like <code>mocks</code> (and
-matched to them the same way), each element a named character vector of
-SQL types written in <code>source_dialect</code>, e.g.
-<code>list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))</code>.
-Parameterized and nested types (<code>"VARCHAR(10)"</code>, <code>"TIMESTAMP(3)"</code>,
-<code>"INT[]"</code>, <code>"STRUCT(a INT)"</code>) are rendered as written. Type names are
-case-insensitive. To name a type the same way in every dialect, use
-<code><a href="querytest_type.html">querytest_type()</a></code> in a named list:
-<code>list(orders = list(id = "INT", placed = querytest_type("DATE")))</code>. A bare <code>"DECIMAL"</code> takes the engine's default
-precision, which on DuckDB is <code>DECIMAL(18,3)</code> and rounds <code>0.0001</code> to
-<code>0</code>: give the precision and scale for money.</p></dd>
+instead of shifting a value into the wrong argument. So does the removed
+<code>schemas</code> argument, whose message says how to write it with
+<code><a href="mock_table.html">mock_table()</a></code>.</p></dd>
 
 
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p>If <code>TRUE</code>, signal a <code>querytest_unmocked_table_error</code> when a
-mock key matched no table in the query, and a
-<code>querytest_unused_schema_error</code> when a <code>schemas</code> key matched no mock
-(both usually typos). <strong><code>TRUE</code> by default</strong>, as in Python querytest;
+mock key matched no table in the query (usually a typo). <strong><code>TRUE</code> by
+default</strong>, as in Python querytest;
 the <code>querytest.strict</code> option changes the default. Pass
 <code>FALSE</code> when one shared fixture list is meant to cover several queries.</p></dd>
 
@@ -161,22 +147,27 @@ rewritten query in another dialect, use <code><a href="to_sql.html">to_sql()</a>
 no values to read it from (a zero-row mock, or a column that is entirely
 <code>NA</code>), or where a bare literal would not carry it (doubles, dates,
 date-times, 64-bit integers), the type comes from the column's R class
-instead. An entry in <code>schemas</code>
-always wins over both.</p>
+instead. A type given with <code><a href="mock_table.html">mock_table()</a></code> always wins over both.</p>
 <p>Columns with values become bare literals:</p><ul><li><p>integer becomes an integer literal. In R, <code>1</code> is a double, which is a
 <code>DOUBLE</code> (below): write <code>1L</code> (or <code>1:3</code>) for an integer column, or pin the
-type with <code>schemas</code>.</p></li>
+type with <code><a href="mock_table.html">mock_table()</a></code>.</p></li>
 <li><p>character and factor (its labels) become strings; logical becomes
 <code>TRUE</code>/<code>FALSE</code>; <code>NA</code> of every type becomes <code>NULL</code>.</p></li>
-</ul><p>Columns typed from their class:</p><table class="table table"><tr><td>R class</td><td>SQL type</td></tr><tr><td><code>Date</code></td><td><code>DATE</code></td></tr><tr><td><code>POSIXct</code>, <code>POSIXlt</code></td><td><code>TIMESTAMP</code></td></tr><tr><td><code>integer64</code> (bit64)</td><td><code>BIGINT</code></td></tr><tr><td>double</td><td><code>DOUBLE</code></td></tr><tr><td>integer, zero rows or all <code>NA</code></td><td><code>INT</code></td></tr><tr><td>character or factor, zero rows or all <code>NA</code></td><td><code>VARCHAR</code></td></tr><tr><td>logical, zero rows</td><td><code>BOOLEAN</code></td></tr></table><p>So a zero-row mock needs no schema, and a partial one is fine. A double is
-a <code>DOUBLE</code> with or without values, as a Python <code>float</code> is in querytest-py:
-a bare decimal literal such as <code>0.1</code> would be a <code>DECIMAL</code> in DuckDB, so
+</ul><p>Columns typed from their class:</p><table class="table table"><tr><td>R class</td><td>SQL type</td></tr><tr><td><code>Date</code></td><td><code>DATE</code></td></tr><tr><td><code>POSIXct</code>, <code>POSIXlt</code></td><td><code>TIMESTAMP</code></td></tr><tr><td><code>integer64</code> (bit64)</td><td><code>BIGINT</code></td></tr><tr><td>double</td><td><code>DOUBLE</code></td></tr><tr><td>integer, zero rows or all <code>NA</code></td><td><code>INT</code></td></tr><tr><td>character or factor, zero rows or all <code>NA</code></td><td><code>VARCHAR</code></td></tr><tr><td>logical, zero rows</td><td><code>BOOLEAN</code></td></tr></table><p>So an empty mock needs no types: <code>orders[0, ]</code> will do. A double is a
+<code>DOUBLE</code> with or without values, as a Python <code>float</code> is in querytest-py: a
+bare decimal literal such as <code>0.1</code> would be a <code>DECIMAL</code> in DuckDB, so
 arithmetic on it would be decimal arithmetic.</p>
-<p>The one column that still needs a schema entry is an <strong>entirely <code>NA</code>
-logical column</strong> (a bare <code>NA</code>), because its class is usually not what you
-meant. Type the <code>NA</code> instead (<code>NA_integer_</code>, <code>NA_character_</code>,
-<code>as.Date(NA)</code>, ...) or add a schema entry.</p>
-<p><code>NaN</code>, <code>Inf</code> and <code>-Inf</code> round-trip, with or without a schema entry,
+<p>The one column that must be given a type is an <strong>entirely <code>NA</code> logical
+column</strong> (a bare <code>NA</code>), because its class is usually not what you meant.
+Type the <code>NA</code> instead (<code>NA_integer_</code>, <code>NA_character_</code>, <code>as.Date(NA)</code>, ...)
+or give the column's type with <code><a href="mock_table.html">mock_table()</a></code>.</p>
+<p><code><a href="mock_table.html">mock_table()</a></code> is also for a type that no R class has, such as an exact
+<code>DECIMAL(12, 2)</code> or a <code>TIMESTAMPTZ</code>. Wrap only the mocks that need it:</p>
+<p></p><div class="sourceCode r"><pre><code><span><span class="va">mocks</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  customers <span class="op">=</span> <span class="va">customers</span>,</span>
+<span>  orders <span class="op">=</span> <span class="fu"><a href="../reference/mock_table.html">mock_table</a></span><span class="op">(</span><span class="va">orders</span>, types <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>amount <span class="op">=</span> <span class="st">"DECIMAL(12, 2)"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre><p></p></div>
+<p><code>NaN</code>, <code>Inf</code> and <code>-Inf</code> round-trip, with or without a type given,
 except that SQLite cannot store <code>NaN</code> (a <code>querytest_ambiguous_type_error</code>
 when rendering for SQLite). Any other column class (list-columns,
 <code>difftime</code>, <code>hms</code>, ...) is rejected: convert it first.</p>
@@ -188,8 +179,8 @@ when rendering for SQLite). Any other column class (list-columns,
 <p>An <code>integer64</code> column (from the bit64 package) is sent exactly and typed
 <code>BIGINT</code>, so ids beyond <code>2^53</code> survive. A double column is not treated
 specially, however large its whole numbers: <code>3000000000</code> is a <code>DOUBLE</code>,
-so <code>CAST(id AS VARCHAR)</code> gives <code>"3000000000.0"</code>. Use <code><a href="https://bit64.r-lib.org/reference/as.integer64.character.html" class="external-link">bit64::as.integer64()</a></code> or a <code>BIGINT</code> schema entry
-for ids.</p>
+so <code>CAST(id AS VARCHAR)</code> gives <code>"3000000000.0"</code>. Use <code><a href="https://bit64.r-lib.org/reference/as.integer64.character.html" class="external-link">bit64::as.integer64()</a></code>
+or a <code>BIGINT</code> type in <code><a href="mock_table.html">mock_table()</a></code> for ids.</p>
 <p>Results come back as the DBI driver returns them. The default DuckDB
 connection of <code><a href="run_mocked.html">run_mocked()</a></code> returns <code>BIGINT</code> values (including
 <code>COUNT(*)</code>) as doubles, which are exact only up to <code>2^53</code>; see that
@@ -213,24 +204,28 @@ build the timestamps in UTC: <code>as.POSIXct("2024-01-31 23:30", tz = "UTC")</c
 <code>POSIXct</code> labelled UTC, the instant you put in, while its Python driver
 returns one without a time zone; each package picks the type that
 round-trips (see <code>docs/adr/0004-datetime-mock-types-differ-from-python.md</code>
-in the source repository). A <code>schemas</code> entry pins the type in either.</p>
+in the source repository). A type given with <code><a href="mock_table.html">mock_table()</a></code> wins in either.</p>
+<p><code>TIMESTAMP</code> is read in the source dialect. In BigQuery, Databricks, Spark,
+MySQL and StarRocks it names an instant, so there a <code>POSIXct</code> column is a
+<code>TIMESTAMPTZ</code> on DuckDB. For a plain <code>TIMESTAMP</code>, give the column
+<code>querytest_type("TIMESTAMP")</code> with <code><a href="mock_table.html">mock_table()</a></code>.</p>
 <p>A date-time with <strong>no time zone</strong> is the trap.
 <code>as.POSIXct("2024-01-31 21:00:00")</code>, with no <code>tz</code>, is read in the machine's
 time zone, so the same fixture is a different instant on a machine in
-another zone, and a test can pass on a laptop and fail in CI. querytest cannot fix that, since the
-instant is decided before it sees the value, so it signals a
-<code>querytest_timezone_warning</code> naming every such column as <code>table.column</code>,
-once per call. Give the column a zone where you build it (<code>tz = "UTC"</code>).
+another zone, and a test can pass on a laptop and fail in CI. querytest
+cannot fix that, since the instant is decided before it sees the value, so
+it signals a <code>querytest_timezone_warning</code> naming every such column as
+<code>table.column</code>, once per call. Give the column a zone where you build it (<code>tz = "UTC"</code>).
 If the values are already the instants you mean, as from <code><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.time()</a></code>,
 label them with <code>attr(x, "tzone") &lt;- "UTC"</code>. To silence the warning
 instead, wrap the call in
 <code>suppressWarnings(..., classes = "querytest_timezone_warning")</code>. A
 <code>POSIXlt</code> made without <code>tz</code> while the <code>TZ</code> environment variable is set
 records that zone's name, so querytest cannot tell it was given none.</p>
-<p>For a <code>TIMESTAMPTZ</code> column, add a schema entry. DuckDB's time-zone-aware
-functions on <code>TIMESTAMPTZ</code> (such as <code>DATE_TRUNC</code>) need its ICU extension,
-which DuckDB downloads on first use; on a machine without network access
-they fail with an "Extension Autoloading Error". Once ICU is loaded,
+<p>For a <code>TIMESTAMPTZ</code> column, give its type with <code><a href="mock_table.html">mock_table()</a></code>. DuckDB's
+time-zone-aware functions on <code>TIMESTAMPTZ</code> (such as <code>DATE_TRUNC</code>) need its
+ICU extension, which DuckDB downloads on first use; on a machine without
+network access they fail with an "Extension Autoloading Error". Once ICU is loaded,
 those functions bucket in the session time zone.</p>
 <p><strong>The default connection of <code><a href="run_mocked.html">run_mocked()</a></code> runs in UTC</strong>, whatever the
 machine's time zone, as in Python querytest, so such a query gives the
@@ -268,6 +263,7 @@ side of the bridge it came from. See <a href="querytest_error.html">querytest_er
     <div class="dont-index"><p>Other querytest API:
 <code><a href="analyze.html">analyze()</a></code>,
 <code><a href="dialects.html">dialects</a></code>,
+<code><a href="mock_table.html">mock_table()</a></code>,
 <code><a href="querytest_error.html">querytest_error</a></code>,
 <code><a href="querytest_options.html">querytest_options</a></code>,
 <code><a href="querytest_warning.html">querytest_warning</a></code>,

@@ -6,14 +6,22 @@ Rewrite a query so its mocked tables become CTEs, and optionally run it.
 
 - [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
   : Rewrite a query against mocks, run it, and return the rows
-
 - [`render_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/render_mocked.md)
   : Rewrite a query so its mocked tables become CTEs
+
+## Type a mock’s columns
+
+Give a column a SQL type that its values and R class cannot.
+
+- [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
+  : Attach column types to a mock's rows
 
 - [`querytest_type()`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_type.md)
   :
 
-  Name a SQL type for `schemas`, independent of the dialect
+  Name a SQL type for
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md),
+  independent of the dialect
 
 ## Test
 

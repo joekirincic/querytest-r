@@ -13,7 +13,7 @@ R, and the result rows never cross into Python."><meta property="og:image" conte
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,7 +57,6 @@ R, and the result rows never cross into Python.</p>
 <span>  <span class="va">mocks</span>,</span>
 <span>  source_dialect <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"querytest.source_dialect"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span>,</span>
-<span>  schemas <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  strict <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"querytest.strict"</span>, <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>  strict_translation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"querytest.strict_translation"</span>, <span class="cn">FALSE</span><span class="op">)</span>,</span>
 <span>  select_cte <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -78,7 +77,8 @@ than one is joined with newlines, so <code>readLines("query.sql")</code> works.<
 
 <dt id="arg-mocks">mocks<a class="anchor" aria-label="anchor" href="#arg-mocks"></a></dt>
 <dd><p>A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+<code><a href="mock_table.html">mock_table()</a></code> where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name <code>"orders"</code> matches an unquoted
 <code>Orders</code> or <code>orders</code> in <code>sql</code>. A schema-qualified table needs its
@@ -99,29 +99,15 @@ settings. <a href="dialects.html">dialects</a> lists the names and settings. Def
 <dd><p>Must be empty. The arguments after <code>source_dialect</code> must be
 named, as they are keyword-only in Python querytest, so a call that
 passes them by position fails with a <code>querytest_invalid_argument_error</code>
-instead of shifting a value into the wrong argument.</p></dd>
-
-
-<dt id="arg-schemas">schemas<a class="anchor" aria-label="anchor" href="#arg-schemas"></a></dt>
-<dd><p>Column types that override the ones querytest infers (see
-Mocks and types): a named list keyed by table name like <code>mocks</code> (and
-matched to them the same way), each element a named character vector of
-SQL types written in <code>source_dialect</code>, e.g.
-<code>list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))</code>.
-Parameterized and nested types (<code>"VARCHAR(10)"</code>, <code>"TIMESTAMP(3)"</code>,
-<code>"INT[]"</code>, <code>"STRUCT(a INT)"</code>) are rendered as written. Type names are
-case-insensitive. To name a type the same way in every dialect, use
-<code><a href="querytest_type.html">querytest_type()</a></code> in a named list:
-<code>list(orders = list(id = "INT", placed = querytest_type("DATE")))</code>. A bare <code>"DECIMAL"</code> takes the engine's default
-precision, which on DuckDB is <code>DECIMAL(18,3)</code> and rounds <code>0.0001</code> to
-<code>0</code>: give the precision and scale for money.</p></dd>
+instead of shifting a value into the wrong argument. So does the removed
+<code>schemas</code> argument, whose message says how to write it with
+<code><a href="mock_table.html">mock_table()</a></code>.</p></dd>
 
 
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p>If <code>TRUE</code>, signal a <code>querytest_unmocked_table_error</code> when a
-mock key matched no table in the query, and a
-<code>querytest_unused_schema_error</code> when a <code>schemas</code> key matched no mock
-(both usually typos). <strong><code>TRUE</code> by default</strong>, as in Python querytest;
+mock key matched no table in the query (usually a typo). <strong><code>TRUE</code> by
+default</strong>, as in Python querytest;
 the <code>querytest.strict</code> option changes the default. Pass
 <code>FALSE</code> when one shared fixture list is meant to cover several queries.</p></dd>
 
@@ -241,6 +227,7 @@ configure the default connection project-wide with the
     <div class="dont-index"><p>Other querytest API:
 <code><a href="analyze.html">analyze()</a></code>,
 <code><a href="dialects.html">dialects</a></code>,
+<code><a href="mock_table.html">mock_table()</a></code>,
 <code><a href="querytest_error.html">querytest_error</a></code>,
 <code><a href="querytest_options.html">querytest_options</a></code>,
 <code><a href="querytest_warning.html">querytest_warning</a></code>,

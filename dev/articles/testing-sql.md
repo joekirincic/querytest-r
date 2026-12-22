@@ -88,7 +88,11 @@ mock_orders <- function(...) {
 
 Use integers (`10L`) for integer columns. R’s `10` is a double, and a
 double column is a different SQL type, which changes the meaning of
-integer division.
+integer division. Where a column needs a type R has no class for, wrap
+the fixture:
+`mock_table(mock_orders(), types = list(amount = "DECIMAL(12, 2)"))`.
+See “Pinning a type” in
+[`vignette("querytest")`](https://joekirincic.github.io/querytest-r/dev/articles/querytest.md).
 
 ## Test the result rows
 
@@ -152,28 +156,9 @@ test_that("a wrong expectation shows what the query returned", {
 #>   `actual$avg_order`: 15.0 5.0
 #> `expected$avg_order`: 15.0 6.0
 #> 
-#> The rewritten SQL that ran:
-#> WITH __qt_mock__orders AS (
-#>   SELECT
-#>     1 AS customer_id,
-#>     10 AS amount,
-#>     'paid' AS status
-#>   UNION ALL
-#>   SELECT
-#>     1 AS customer_id,
-#>     20 AS amount,
-#>     'paid' AS status
-#>   UNION ALL
-#>   SELECT
-#>     2 AS customer_id,
-#>     5 AS amount,
-#>     'paid' AS status
-#>   UNION ALL
-#>   SELECT
-#>     3 AS customer_id,
-#>     99 AS amount,
-#>     'refunded' AS status
-#> ), paid AS (
+#> The rewritten SQL that ran, with the mock rows left out:
+#> WITH __qt_mock__orders AS (<4 mock rows>),
+#> paid AS (
 #>   SELECT
 #>     customer_id,
 #>     amount
@@ -183,10 +168,40 @@ test_that("a wrong expectation shows what the query returned", {
 #> ), per_customer AS (
 #>   SELECT
 #>     customer_id,
-#> ... 13 more lines: see `to_sql(analyze(...), "duckdb", pretty = TRUE)`.
+#>     SUM(amount) AS revenue,
+#>     COUNT(*) AS n_orders
+#>   FROM paid
+#>   GROUP BY
+#>     customer_id
+#> )
+#> SELECT
+#>   customer_id,
+#>   revenue,
+#>   revenue // CASE WHEN n_orders = 0 THEN ERROR('division by zero') ELSE n_orders END AS avg_order
+#> FROM per_customer
+#> ORDER BY
+#>   customer_id
+#> For the full SQL, see `to_sql(analyze(...), "duckdb", pretty = TRUE)`.
 #> Error:
 #> ! Test failed with 1 failure and 0 successes.
 ```
+
+That SQL is your query as querytest rewrote and ran it:
+
+- Each mock is one line, `<name> AS (<N mock rows>)`: the CTE that
+  stands in for the table (`__qt_mock__orders` for `orders`) and the
+  number of rows you gave it. The rows are left out, so this SQL does
+  not run as shown.
+- The rest is your query in the dialect it ran in. Here that is DuckDB,
+  so Postgres’s integer division is written `//`. With `select_cte`, it
+  ends with `SELECT * FROM` that CTE.
+- At most 30 lines are shown.
+
+The last line names the call that gives the whole statement, mock rows
+included. Fill in `...` from the test: the query, the mocks, and any
+other arguments that function takes. When the query ran untranslated, as
+on your own Postgres connection, the call is
+`render_mocked(..., pretty = TRUE)`.
 
 The tests here pass no `strict`: it is on by default, so a misspelled
 mock name fails the test instead of quietly testing the wrong table.
@@ -253,7 +268,7 @@ When a test fails on a long query, the failure is somewhere in a chain
 of CTEs. `select_cte` returns the rows of one step, so each step can
 have its own test. Arguments of
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
-such as `select_cte`, `schemas` and `connection` pass straight through
+such as `select_cte` and `connection` pass straight through
 [`expect_query_result()`](https://joekirincic.github.io/querytest-r/dev/reference/expect_query_result.md):
 
 ``` r

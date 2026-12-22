@@ -75,6 +75,7 @@ for the errors.
 Other querytest API:
 [`analyze()`](https://joekirincic.github.io/querytest-r/dev/reference/analyze.md),
 [`dialects`](https://joekirincic.github.io/querytest-r/dev/reference/dialects.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md),
 [`querytest_error`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_error.md),
 [`querytest_options`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md),
 [`render_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/render_mocked.md),

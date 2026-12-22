@@ -11,7 +11,7 @@ argument you pass always wins over its option."><meta property="og:image" conten
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,8 +56,8 @@ argument you pass always wins over its option.</p>
 <code><a href="expect_query_result.html">expect_query_result()</a></code>. Unset by default, so you must pass
 <code>source_dialect</code> or set this; querytest never guesses a dialect.</p></li>
 <li><p><code>querytest.strict</code>: the default <code>strict</code>. <strong><code>TRUE</code> by default</strong>: a mock
-key that matches no table, or a <code>schemas</code> key that matches no mock, is an
-error. If you share one fixture list across queries, so that keys go
+key that matches no table is an error. If you share one fixture list
+across queries, so that keys go
 unused by design, set <code>options(querytest.strict = FALSE)</code> or pass
 <code>strict = FALSE</code> on those calls.</p></li>
 <li><p><code>querytest.strict_translation</code>: the default <code>strict_translation</code> of
@@ -98,6 +98,7 @@ argument, then the option, then the built-in default).</p>
     <div class="dont-index"><p>Other querytest API:
 <code><a href="analyze.html">analyze()</a></code>,
 <code><a href="dialects.html">dialects</a></code>,
+<code><a href="mock_table.html">mock_table()</a></code>,
 <code><a href="querytest_error.html">querytest_error</a></code>,
 <code><a href="querytest_warning.html">querytest_warning</a></code>,
 <code><a href="render_mocked.html">render_mocked()</a></code>,

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">querytest</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.1.0.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,8 +49,11 @@
 <p><em>Avoid</em>: “transpile” for what <code><a href="reference/render_mocked.html">render_mocked()</a></code> does.</p>
 </div>
 <div class="section level2">
-<h2 id="schemas">Schemas<a class="anchor" aria-label="anchor" href="#schemas"></a></h2>
-<p><strong>Schema type</strong>: what a <code>schemas</code> entry gives a mock column: a type string, read in the source dialect, or a <code><a href="reference/querytest_type.html">querytest_type()</a></code>, which names a type with no dialect and no parameters (Python’s <code>QueryTestType</code> member). See <code>docs/adr/0003-querytest-type.md</code>.</p>
+<h2 id="column-types">Column types<a class="anchor" aria-label="anchor" href="#column-types"></a></h2>
+<p><strong>Mock table</strong> (<code><a href="reference/mock_table.html">mock_table()</a></code>): a mock’s data frame with types for some or all of its columns, given as a value of <code>mocks</code> where a column needs a type its values and R class cannot give. Python’s <code>MockTable</code>. Most mocks are plain data frames. See <code>docs/adr/0005-types-travel-with-their-mock.md</code>.</p>
+<p><strong>Types</strong> (<code>types</code>): a mock table’s column types, a named <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> with one entry per column: a type string, read in the source dialect, or a <code><a href="reference/querytest_type.html">querytest_type()</a></code>, which names a type with no dialect and no parameters (Python’s <code>QueryTestType</code> member; see <code>docs/adr/0003-querytest-type.md</code>). The data frame decides the columns; a <code>types</code> name matches a column as the source dialect folds column names.</p>
+<p><strong>Ignored types</strong>: <code>types</code> names that match no column of their mock’s data frame. Not an error; <code><a href="reference/analyze.html">analyze()</a></code> lists them in <code>ignored_types</code>.</p>
+<p><em>Avoid</em>: “schemas”, “schema entry” for these. <code>schemas</code> is a removed argument. The condition classes <code>querytest_missing_schema_error</code>, <code>querytest_schema_type_error</code> and <code>querytest_invalid_schemas_error</code> keep their names, after Python’s exceptions.</p>
 </div>
 <div class="section level2">
 <h2 id="parity">Parity<a class="anchor" aria-label="anchor" href="#parity"></a></h2>
