@@ -109,6 +109,7 @@ expect_query_result <- function(sql,
     )
   }
   check_removed_arguments(names(dots), "run_mocked", call, called = "expect_query_result")
+  check_passed_on(names(dots), call)
 
   act <- as_called_from(run_mocked(sql, mocks, source_dialect, ..., strict = strict), call)
 

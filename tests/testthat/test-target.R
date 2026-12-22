@@ -136,6 +136,7 @@ test_that("an old positional target dialect is a classed error that says what to
   err <- named_only_error(render_mocked("SELECT x FROM t", m, "postgres", "duckdb"))
   expect_match(conditionMessage(err), "after `source_dialect` must be named", fixed = TRUE)
   expect_match(conditionMessage(err), "Unnamed: `\"duckdb\"`", fixed = TRUE)
+  expect_match(conditionMessage(err), "\n`render_mocked()` no longer takes `target_dialect`", fixed = TRUE)
   expect_match(conditionMessage(err), "to_sql(analyze(sql, mocks, source_dialect), \"duckdb\")", fixed = TRUE)
   expect_equal(err$argument, "...")
   err <- named_only_error(run_mocked("SELECT x FROM t", m, "postgres", "duckdb"))
@@ -182,6 +183,29 @@ test_that("a misspelt or stray argument is named in the error, and never evaluat
   err <- named_only_error(render_mocked("SELECT x FROM t", m, "duckdb", stop("evaluated")))
   expect_match(conditionMessage(err), "Unnamed: `stop(\"evaluated\")`", fixed = TRUE)
   expect_no_match(conditionMessage(err), "target_dialect")
+})
+
+test_that("an argument expect_query_result() does not have is its own error", {
+  expect <- function(...) {
+    expect_query_result("SELECT 1 AS x", list(), data.frame(x = 1L), "duckdb", ...)
+  }
+  err <- named_only_error(expect(selct_cte = "x"))
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`expect_query_result()` has no argument `selct_cte`. Did you mean ",
+      "`select_cte`? By name, it takes `strict`, `strict_translation`, ",
+      "`select_cte`, `connection`, `params`, `pretty`, `ignore_row_order`, ",
+      "`ignore_col_order`."
+    )
+  )
+  expect_equal(err$argument, "selct_cte")
+  expect_identical(err$call[[1]], quote(expect_query_result))
+  # Its own arguments are suggested too.
+  err <- named_only_error(expect(ignore_roworder = TRUE))
+  expect_match(conditionMessage(err), "Did you mean `ignore_row_order`?", fixed = TRUE)
+  err <- named_only_error(expect(zzzzzzzz = TRUE))
+  expect_no_match(conditionMessage(err), "Did you mean")
 })
 
 test_that("to_sql() takes pretty by name only", {

@@ -77,8 +77,9 @@
   rendered, as in Python querytest (#107).
 * A removed argument passed to `expect_query_result()`, such as `schemas` or
   `target_dialect`, is an error that names `expect_query_result()`, not the
-  `run_mocked()` it passes its `...` to (#107).
-
+  `run_mocked()` it passes its `...` to. So is a misspelt one, such as
+  `selct_cte`, and it suggests `expect_query_result()`'s own arguments too
+  (#107).
 * A failing `expect_query_result()` shows the query, not the mock rows. In
   the rewritten SQL that ends the message, each mock CTE is now one line,
   `__qt_mock__orders AS (<6 mock rows>)`, so the 30 lines go to the query's

@@ -199,7 +199,6 @@ check_removed_options <- function(call = NULL) {
   invisible()
 }
 
-# The error for a removed argument of `fn`, if any of `given` is one.
 # The message for `arg`, removed from `fn`, naming `called`: the function
 # the user called, which passed it on to `fn`.
 removed_message <- function(fn, arg, called = fn) {
@@ -219,6 +218,32 @@ check_removed_arguments <- function(given, fn, call = NULL, called = fn) {
     )
   }
   invisible()
+}
+
+# Names given to expect_query_result() that neither it nor run_mocked(), which
+# gets its `...`, has, so that the error is about the function the user
+# called and suggests its own arguments too.
+check_passed_on <- function(given, call = NULL) {
+  after_dots <- function(fn) {
+    args <- names(formals(fn))
+    args[seq_along(args) > match("...", args)]
+  }
+  valid <- union(after_dots(run_mocked), after_dots(expect_query_result))
+  unknown <- setdiff(given, valid)
+  if (length(unknown) == 0L) {
+    return(invisible())
+  }
+  near <- unique(unlist(lapply(unknown, suggest, candidates = valid, n = 1L, max_dist = 2L)))
+  qt_abort(
+    "querytest_invalid_argument_error",
+    paste0(
+      "`expect_query_result()` has no argument ", quoted(unknown), ".",
+      if (length(near)) paste0(" Did you mean ", quoted_or(near), "?"),
+      " By name, it takes ", quoted(valid), "."
+    ),
+    call = call,
+    argument = unknown[[1L]]
+  )
 }
 
 check_named_only <- function(..., fn, after, call = NULL) {
