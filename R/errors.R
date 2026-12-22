@@ -105,11 +105,13 @@ abort_from_python <- function(result, call = NULL) {
 #'   duplicated, a mock with no rows has two columns that are one column in
 #'   the source dialect (`x` and `X` on DuckDB), a [mock_table()] `types`
 #'   entry has no name, or, when the mock is rendered, its `types` names none
-#'   of the data frame's columns (usually another table's types). That case names each `types` name with
-#'   the column it was probably meant for, and has the mock key in its
-#'   `table` field and the names in `columns`. A `types` name for a column
-#'   the data frame does not have is not an error: it is ignored, and
-#'   [analyze()] lists it in `ignored_types`.
+#'   of the data frame's columns: they are usually another table's types,
+#'   and the message gives the column a name was probably meant for, if one
+#'   is spelled nearly like it, or the data frame has rows but no columns.
+#'   That case has the mock key in its `table` field and the `types` names in
+#'   `columns`. A `types` name for a column the data frame does not have is
+#'   not otherwise an error: it is ignored, and [analyze()] lists it in
+#'   `ignored_types`.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
 #'   matched no table (an *unused mock*). The message suggests the table it
 #'   was probably meant for, such as `analytics.orders` for `orders`.
@@ -167,13 +169,13 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_passthrough_error`: `run_mocked()` with `connection = NULL` on a
 #'   query that reads an unmocked table.
 #' * `querytest_execution_error`: the database rejected the rewritten query
-#'   in [run_mocked()], on any `connection`. The message is the database's own, with
-#'   the internal mock CTE names translated back to your table names, plus a
-#'   hint where querytest can give one (a column no mock has, a function
-#'   from another dialect, a missing passthrough table, a value that cannot
-#'   be cast). Fields: `sql` (the rewritten SQL that failed), `parent` (the
-#'   driver's original condition) and `hint` (a character vector, possibly
-#'   empty).
+#'   in [run_mocked()], on any `connection`. The message is the database's
+#'   own, with the internal mock CTE names translated back to your table
+#'   names, plus a hint where querytest can give one (a column no mock has, a
+#'   function from another dialect, a missing passthrough table, a value that
+#'   cannot be cast). Fields: `sql` (the rewritten SQL that failed), `parent`
+#'   (the driver's original condition) and `hint` (a character vector,
+#'   possibly empty).
 #' * `querytest_not_installed_error`: the Python side is not available. The
 #'   message says why and what to do; see also [querytest_available()]. The
 #'   `parent` field holds reticulate's original error. [querytest_sitrep()]

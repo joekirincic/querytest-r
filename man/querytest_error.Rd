@@ -27,11 +27,13 @@ the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{connectio
 duplicated, a mock with no rows has two columns that are one column in
 the source dialect (\code{x} and \code{X} on DuckDB), a \code{\link[=mock_table]{mock_table()}} \code{types}
 entry has no name, or, when the mock is rendered, its \code{types} names none
-of the data frame's columns (usually another table's types). That case names each \code{types} name with
-the column it was probably meant for, and has the mock key in its
-\code{table} field and the names in \code{columns}. A \code{types} name for a column
-the data frame does not have is not an error: it is ignored, and
-\code{\link[=analyze]{analyze()}} lists it in \code{ignored_types}.
+of the data frame's columns: they are usually another table's types,
+and the message gives the column a name was probably meant for, if one
+is spelled nearly like it, or the data frame has rows but no columns.
+That case has the mock key in its \code{table} field and the \code{types} names in
+\code{columns}. A \code{types} name for a column the data frame does not have is
+not otherwise an error: it is ignored, and \code{\link[=analyze]{analyze()}} lists it in
+\code{ignored_types}.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key
 matched no table (an \emph{unused mock}). The message suggests the table it
 was probably meant for, such as \code{analytics.orders} for \code{orders}.
@@ -90,13 +92,13 @@ for a removed argument, name the argument in an \code{argument} field.
 \item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{connection = NULL} on a
 query that reads an unmocked table.
 \item \code{querytest_execution_error}: the database rejected the rewritten query
-in \code{\link[=run_mocked]{run_mocked()}}, on any \code{connection}. The message is the database's own, with
-the internal mock CTE names translated back to your table names, plus a
-hint where querytest can give one (a column no mock has, a function
-from another dialect, a missing passthrough table, a value that cannot
-be cast). Fields: \code{sql} (the rewritten SQL that failed), \code{parent} (the
-driver's original condition) and \code{hint} (a character vector, possibly
-empty).
+in \code{\link[=run_mocked]{run_mocked()}}, on any \code{connection}. The message is the database's
+own, with the internal mock CTE names translated back to your table
+names, plus a hint where querytest can give one (a column no mock has, a
+function from another dialect, a missing passthrough table, a value that
+cannot be cast). Fields: \code{sql} (the rewritten SQL that failed), \code{parent}
+(the driver's original condition) and \code{hint} (a character vector,
+possibly empty).
 \item \code{querytest_not_installed_error}: the Python side is not available. The
 message says why and what to do; see also \code{\link[=querytest_available]{querytest_available()}}. The
 \code{parent} field holds reticulate's original error. \code{\link[=querytest_sitrep]{querytest_sitrep()}}

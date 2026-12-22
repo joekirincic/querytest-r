@@ -206,6 +206,10 @@ test_that("a zero-row mock's columns that are one column are named as columns", 
     # querytest-py raises it from analyze() too, so R does.
     expect_error(analyze("SELECT * FROM t", list(t = m), "duckdb"), class = "querytest_mock_shape_error")
   }
+  # With no other column.
+  two <- list(t = data.frame(x = integer(), X = character(), check.names = FALSE))
+  err <- expect_error(render_mocked("SELECT * FROM t", two, "duckdb"), class = "querytest_mock_shape_error")
+  expect_equal(err$columns, c("x", "X"))
   # Different columns where the dialect keeps case, quoted.
   quoted <- data.frame(`"X"` = integer(), x = integer(), check.names = FALSE)
   expect_type(render_mocked('SELECT * FROM t', list(t = quoted), "postgres"), "character")
