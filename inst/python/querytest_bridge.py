@@ -1,13 +1,15 @@
 """Bridge between the querytest R package and the querytest Python package.
 
 This module is transport only. R has already validated and typed every mock
-column; here we (1) zip columns into the row dicts querytest expects, (2) pass
-schema type strings through as written, and (3) catch every exception
-so it crosses back to R as plain data rather than a Python object.
+column; here we (1) zip columns into the row dicts querytest expects, (2) wrap
+a mock that has column types in ``mock_table``, passing its type strings
+through as written, and (3) catch every exception so it crosses back to R as
+plain data rather than a Python object.
 
 Every public function returns ``{"ok": True, "value": ...}`` or
 ``{"ok": False, "error_class": ..., "message": ..., "traceback": ...,
-"argument": ...}`` (``argument`` is MockKeyError's: "mocks" or "schemas").
+"argument": ...}`` (``argument`` is that of MockKeyError or
+InvalidArgumentError).
 
 A successful result also carries ``"warnings"``: the querytest warnings the
 call raised (``LargeMockWarning``), as ``{"class": ..., "message": ...}``, so
@@ -23,6 +25,8 @@ from __future__ import annotations
 
 import contextlib as _contextlib
 import datetime as _dt
+import importlib as _importlib
+import inspect as _inspect
 import logging as _logging
 import re as _re
 import traceback as _tb
@@ -49,7 +53,7 @@ _REPORTED_WARNINGS = tuple(
 def _type_enum(module):
     """querytest's enum of SQL type names: `QueryTestType` from the release
     after 0.2.0, `SqlglotType` in 0.2.0 (querytest-py#58 renamed it). R asks
-    for querytest>=0.3.0, which has the new name; the old one is still found."""
+    for querytest>=0.4.0, which has the new name; the old one is still found."""
     for name in ("QueryTestType", "SqlglotType"):
         enum = getattr(module, name, None)
         if enum is not None:
@@ -85,26 +89,31 @@ def _rows(columns: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [dict(zip(names, row)) for row in zip(*values)]
 
 
-def _mocks(payload: Any) -> dict[str, list[dict[str, Any]]]:
-    if not payload:  # an empty R list() arrives as [] rather than {}
-        return {}
-    return {name: _rows(_as_list(cols)) for name, cols in payload.items()}
-
-
-def _schemas(payload: Any) -> dict[str, dict[str, str]] | None:
+def _types(payload: Any) -> dict[str, Any]:
     # Type strings go to querytest as the user wrote them; it parses them in
     # the source dialect and renders them verbatim (querytest-r#27).
     # A querytest_type() arrives as {"querytest_type": name}: querytest's enum
     # member of that name, which no dialect reads (querytest-r#57).
-    if not payload:
-        return None
     return {
-        table: {
-            col: _TYPES[t["querytest_type"]] if isinstance(t, dict) else t
-            for col, t in dict(cols).items()
-        }
-        for table, cols in payload.items()
+        col: _TYPES[t["querytest_type"]] if isinstance(t, dict) else t
+        for col, t in dict(payload).items()
     }
+
+
+def _mocks(payload: Any, types: Any = None) -> dict[str, Any]:
+    """The mocks for querytest: each mock's rows, wrapped in `mock_table` when
+    R sends column types for it (querytest-r#107). R has already matched the
+    types to the data frame's columns, so they are keyed by its column names,
+    or, for a mock with no rows and no columns, are its columns."""
+    if not payload:  # an empty R list() arrives as [] rather than {}
+        return {}
+    types = dict(types) if types else {}
+    out = {}
+    for name, cols in payload.items():
+        rows = _rows(_as_list(cols))
+        t = types.get(name)
+        out[name] = _qt.mock_table(rows, types=_types(t)) if t else rows
+    return out
 
 
 @_contextlib.contextmanager
@@ -180,8 +189,8 @@ def _call_inner(fn, *args, **kwargs) -> dict[str, Any]:
         }
 
 
-def _analyze(sql, mocks, source_dialect, schemas):
-    plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
+def _analyze(sql, mocks, source_dialect, types):
+    plan = _qt.analyze(sql, _mocks(mocks, types), source_dialect)
     return {
         "mocked": sorted(plan.mocked),
         "passthrough": sorted(plan.passthrough),
@@ -190,22 +199,57 @@ def _analyze(sql, mocks, source_dialect, schemas):
     }
 
 
-def analyze(sql, mocks, source_dialect, schemas=None):
-    return _call(_analyze, sql, mocks, source_dialect, schemas,
+def analyze(sql, mocks, source_dialect, types=None):
+    return _call(_analyze, sql, mocks, source_dialect, types,
                  _dialect=source_dialect)
 
 
-def _render(sql, mocks, source_dialect, target_dialect, schemas,
-            strict_translation, select_cte, pretty=False):
+def _collapsed_sql(plan, target_dialect, select_cte):
+    """The statement pretty-printed with each mock CTE written as
+    ``<name> AS (<N mock rows>)``, as querytest's assert_query_result shows
+    it when it fails (querytest-py#75, querytest-r#79); None if it can't be
+    had.
+
+    querytest has no public API for this text. It is the private
+    ``RewritePlan._render_collapsed`` of querytest 0.4.0, called as
+    assert_query_result calls it. It is looked up by name and any error is
+    caught, so a querytest where it was renamed or changed gives None and
+    the caller shows the full SQL instead of failing inside a failure
+    message. The R tests expect the collapsed text, so such a change fails
+    them rather than passing unnoticed."""
+    collapse = getattr(plan, "_render_collapsed", None)
+    if collapse is None:
+        return None
+    try:
+        sql = collapse(target_dialect, select_cte)
+    except Exception:
+        return None
+    return sql if isinstance(sql, str) else None
+
+
+def _render(sql, mocks, source_dialect, target_dialect, types,
+            strict_translation, select_cte, pretty=False, collapse_mocks=False):
     # querytest's render_mocked() is analyze -> strict check -> to_sql ->
     # translation check. The strict check is R's: it runs, with suggestions,
     # in the pre-render analysis (R/prepare.R) before this is called. One plan
     # then yields both the SQL and the gaps (memoized). Only analyze(),
     # RewritePlan.to_sql() and RewritePlan.translation_gaps() are used, with
-    # the dialect passed by position, so this works with querytest 0.2.0 and
-    # with releases whose render_mocked() no longer takes a target dialect.
-    m, s = _mocks(mocks), _schemas(schemas)
-    plan = _qt.analyze(sql, m, source_dialect, schemas=s)
+    # the dialect passed by position.
+    #
+    # `collapse_mocks` is for expect_query_result()'s failure message: the
+    # query has run, so its gaps were reported then and none are returned.
+    # The SQL is pretty-printed with each mock CTE collapsed to one line, or,
+    # if querytest can't do that, rendered in full as asked. "collapsed" says
+    # whether mock rows were left out.
+    plan = _qt.analyze(sql, _mocks(mocks, types), source_dialect)
+    if collapse_mocks:
+        collapsed = _collapsed_sql(plan, target_dialect, select_cte)
+        if collapsed is not None:
+            return {
+                "sql": collapsed,
+                "passthrough": sorted(plan.passthrough),
+                "collapsed": bool(plan.mocked),
+            }
     rendered = plan.to_sql(target_dialect, select_cte=select_cte, pretty=pretty)
     gaps = sorted(plan.translation_gaps(target_dialect))
     if strict_translation and gaps:
@@ -218,22 +262,25 @@ def _render(sql, mocks, source_dialect, target_dialect, schemas,
         "sql": rendered,
         "passthrough": sorted(plan.passthrough),
         "gaps": gaps,
+        "collapsed": False,
     }
 
 
-def render(sql, mocks, source_dialect, target_dialect=None, schemas=None,
-           strict_translation=False, select_cte=None, pretty=False):
-    return _call(_render, sql, mocks, source_dialect, target_dialect, schemas,
-                 strict_translation, select_cte, pretty, _dialect=source_dialect)
+def render(sql, mocks, source_dialect, target_dialect=None, types=None,
+           strict_translation=False, select_cte=None, pretty=False,
+           collapse_mocks=False):
+    return _call(_render, sql, mocks, source_dialect, target_dialect, types,
+                 strict_translation, select_cte, pretty, collapse_mocks,
+                 _dialect=source_dialect)
 
 
-def _gaps(sql, mocks, source_dialect, schemas, target_dialect):
-    plan = _qt.analyze(sql, _mocks(mocks), source_dialect, schemas=_schemas(schemas))
+def _gaps(sql, mocks, source_dialect, types, target_dialect):
+    plan = _qt.analyze(sql, _mocks(mocks, types), source_dialect)
     return sorted(plan.translation_gaps(target_dialect))
 
 
-def translation_gaps(sql, mocks, source_dialect, schemas=None, target_dialect=None):
-    return _call(_gaps, sql, mocks, source_dialect, schemas, target_dialect,
+def translation_gaps(sql, mocks, source_dialect, types=None, target_dialect=None):
+    return _call(_gaps, sql, mocks, source_dialect, types, target_dialect,
                  _dialect=source_dialect)
 
 
@@ -243,7 +290,7 @@ def type_names() -> list[str]:
 
 def resolve_types(names, dialect):
     """Whether each user-written type string is a SQL type in `dialect`, by
-    the rule querytest applies to schema strings: sqlglot's own type parser
+    the rule querytest applies to `types` strings: sqlglot's own type parser
     accepts it. Parameterized and nested types (DECIMAL(18, 2), INT[],
     STRUCT<a INT>) and aliases (INTEGER, character varying) all pass. The
     strings themselves go to querytest unchanged (querytest-r#27)."""
@@ -284,10 +331,8 @@ def _key_for(name, dialect):
     """A mock key that normalizes to the normalized table name `name`: `name`
     itself when it round-trips, otherwise every part quoted (so a quoted,
     case-sensitive table such as "Orders" gets the key '"Orders"')."""
-    from querytest.matching import normalize_key
-
     try:
-        if normalize_key(name, dialect) == name:
+        if _qt.normalize_key(name, dialect) == name:
             return name
     except Exception:
         pass
@@ -297,21 +342,14 @@ def _key_for(name, dialect):
     )
 
 
-def _match_tables(sql, mock_keys, schema_keys, dialect):
-    from querytest.matching import normalize_key
-
+def _match_tables(sql, mock_keys, dialect):
     mock_keys = _as_list(mock_keys) if mock_keys else []
-    schema_keys = _as_list(schema_keys) if schema_keys else []
-    # Keys only: querytest validates every mocks and schemas key here
-    # (MockKeyError for a malformed or duplicate-normalizing one).
-    plan = _qt.analyze(
-        sql, {k: [] for k in mock_keys}, dialect,
-        schemas={k: {} for k in schema_keys},
-    )
+    # Keys only: querytest validates every mocks key here (MockKeyError for
+    # a malformed or duplicate-normalizing one).
+    plan = _qt.analyze(sql, {k: [] for k in mock_keys}, dialect)
     passthrough = sorted(plan.passthrough)
     return {
-        "mock_keys": [normalize_key(k, dialect) for k in mock_keys],
-        "schema_keys": [normalize_key(k, dialect) for k in schema_keys],
+        "mock_keys": [_qt.normalize_key(k, dialect) for k in mock_keys],
         "mocked": sorted(plan.mocked),
         "passthrough": passthrough,
         "unused_mocks": sorted(plan.unused_mocks),
@@ -319,10 +357,77 @@ def _match_tables(sql, mock_keys, schema_keys, dialect):
     }
 
 
-def match_tables(sql, mock_keys, schema_keys, dialect):
+def match_tables(sql, mock_keys, dialect):
     """The pre-render analysis R uses to check its inputs (querytest-r#31,
-    #32, #35): normalized mock and schema keys, which tables were mocked or
-    passed through, and a writable mock key for each passthrough table. Only
-    the keys cross: the rows are not needed to match tables."""
-    return _call(_match_tables, sql, mock_keys, schema_keys, dialect,
-                 _dialect=dialect)
+    #32, #35): normalized mock keys, which tables were mocked or passed
+    through, and a writable mock key for each passthrough table. Only the
+    keys cross: the rows are not needed to match tables."""
+    return _call(_match_tables, sql, mock_keys, dialect, _dialect=dialect)
+
+
+class UnsupportedQuerytest(Exception):
+    """The installed querytest lacks a function this bridge needs, or has a
+    different one under its name. R turns it into the condition for an
+    unsupported version of querytest (R/version.R), not a "Python raised"."""
+
+
+def _contracted(module, name, *args):
+    """querytest's function `name` in `module`, ready to be called with
+    `args`. For the two functions that are a contract with this bridge rather
+    than user API: ``querytest.mocks.link_types`` and
+    ``querytest.matching.normalize_column`` (querytest-py's ADR 0012).
+
+    Whether it takes `args` is asked of its signature, before the call: a
+    TypeError from the call itself is what it raises for a bug on this side,
+    and has to reach R as that."""
+    path = f"{module}.{name}"
+    try:
+        fn = getattr(_importlib.import_module(module), name)
+    except (ImportError, AttributeError):
+        raise UnsupportedQuerytest(f"it has no `{path}()`") from None
+    try:
+        _inspect.signature(fn).bind(*args)
+    except TypeError:
+        raise UnsupportedQuerytest(f"its `{path}()` takes other arguments") from None
+    return fn
+
+
+def _match_types(label, columns, names, dialect):
+    link_types = _contracted(
+        "querytest.mocks", "link_types", label, columns, names, dialect
+    )
+    links = link_types(label, columns, names, dialect)
+    try:  # by name: the result may gain fields
+        applied, ignored = links.columns, links.ignored
+    except AttributeError:
+        raise UnsupportedQuerytest(
+            "its `querytest.mocks.link_types()` returns something else"
+        ) from None
+    return {"applied": dict(applied), "ignored": list(ignored)}
+
+
+def match_types(label, columns, names, dialect):
+    """For a mock with `types` (querytest-r#107): which column of the data
+    frame each `types` name types, by querytest's rule, as `applied` (column
+    -> name, in column order), and the names that type no column, as
+    `ignored`.
+
+    `columns` and `names` are lists, passed on as they come, so that one R
+    sent wrongly is refused rather than guessed at. `columns` is None, R's
+    NULL, for a data frame with neither rows nor columns, which takes every
+    name as a column, and an empty list for one with rows but no columns,
+    which takes none."""
+    return _call(_match_types, label, columns, names, dialect, _dialect=dialect)
+
+
+def _fold_columns(columns, dialect):
+    normalize_column = _contracted(
+        "querytest.matching", "normalize_column", "", dialect
+    )
+    return [normalize_column(c, dialect) for c in _as_list(columns)]
+
+
+def fold_columns(columns, dialect):
+    """Each mock column name as querytest resolves it in `dialect`, as for
+    the columns of a mock with no rows: two that fold alike are one column."""
+    return _call(_fold_columns, columns, dialect, _dialect=dialect)

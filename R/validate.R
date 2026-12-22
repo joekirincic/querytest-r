@@ -123,22 +123,45 @@ check_connection <- function(connection, call = NULL) {
 # An argument that was removed or renamed is not ignored, nor taken for a
 # typo: it fails with a message naming what replaced it. The package is not
 # on CRAN, so there is no deprecation period (docs/adr/0002).
+#
+# `schemas` went from every function that took it (querytest-r#107): a
+# table's column types now go with its mock, through mock_table(). Even
+# `schemas = NULL` is an error, as `schemas=None` is in Python querytest.
+#
+# `{fn}` in a message stands for the function the user called, filled in by
+# removed_message(): expect_query_result() passes its `...` to run_mocked(),
+# and its errors name expect_query_result() (querytest-r#107).
+schemas_removed <- paste0(
+  "`{fn}()` no longer takes `schemas`: a table's column types now go ",
+  "with its mock, as `mock_table(df, types = ...)`. Write ",
+  "`mocks = list(orders = mock_table(df, types = list(amount = ",
+  "\"DECIMAL(12, 2)\")))` where you wrote `mocks = list(orders = df), ",
+  "schemas = list(orders = c(amount = \"DECIMAL(12, 2)\"))`. A list of types ",
+  "for many tables is looked up per mock: ",
+  "`mock_table(df, types = registry[[\"orders\"]])`."
+)
+
 removed_arguments <- list(
+  analyze = c(
+    schemas = schemas_removed
+  ),
   render_mocked = c(
+    schemas = schemas_removed,
     target_dialect = paste0(
-      "`render_mocked()` no longer takes `target_dialect`: it renders the ",
+      "`{fn}()` no longer takes `target_dialect`: it renders the ",
       "query in `source_dialect`. For the rewritten query in another ",
       "dialect, use `to_sql(analyze(sql, mocks, source_dialect), \"duckdb\")`."
     ),
     strict_translation = paste0(
-      "`render_mocked()` no longer takes `strict_translation`: it renders the ",
+      "`{fn}()` no longer takes `strict_translation`: it renders the ",
       "query in `source_dialect`, which has no translation gaps. ",
       "`run_mocked()` still takes it."
     )
   ),
   run_mocked = c(
+    schemas = schemas_removed,
     target_dialect = paste0(
-      "`run_mocked()` no longer takes `target_dialect`: it renders the query ",
+      "`{fn}()` no longer takes `target_dialect`: it renders the query ",
       "for the database it runs on, DuckDB with no `connection`, SQLite for a ",
       "SQLite `connection`, and `source_dialect` for any other. See ",
       "`?run_mocked`."
@@ -176,19 +199,51 @@ check_removed_options <- function(call = NULL) {
   invisible()
 }
 
-# The error for a removed argument of `fn`, if any of `given` is one.
-check_removed_arguments <- function(given, fn, call = NULL) {
-  removed <- removed_arguments[[fn]]
-  hit <- intersect(given, names(removed))
+# The message for `arg`, removed from `fn`, naming `called`: the function
+# the user called, which passed it on to `fn`.
+removed_message <- function(fn, arg, called = fn) {
+  gsub("{fn}", called, unname(removed_arguments[[fn]][[arg]]), fixed = TRUE)
+}
+
+# The error for a removed argument of `fn`, if any of `given` is one. The
+# message names `called`.
+check_removed_arguments <- function(given, fn, call = NULL, called = fn) {
+  hit <- intersect(given, names(removed_arguments[[fn]]))
   if (length(hit)) {
     qt_abort(
       "querytest_invalid_argument_error",
-      unname(removed[[hit[[1L]]]]),
+      removed_message(fn, hit[[1L]], called),
       call = call,
       argument = hit[[1L]]
     )
   }
   invisible()
+}
+
+# Names given to expect_query_result() that neither it nor run_mocked(), which
+# gets its `...`, has, so that the error is about the function the user
+# called and suggests its own arguments too.
+check_passed_on <- function(given, call = NULL) {
+  after_dots <- function(fn) {
+    args <- names(formals(fn))
+    args[seq_along(args) > match("...", args)]
+  }
+  valid <- union(after_dots(run_mocked), after_dots(expect_query_result))
+  unknown <- setdiff(given, valid)
+  if (length(unknown) == 0L) {
+    return(invisible())
+  }
+  near <- unique(unlist(lapply(unknown, suggest, candidates = valid, n = 1L, max_dist = 2L)))
+  qt_abort(
+    "querytest_invalid_argument_error",
+    paste0(
+      "`expect_query_result()` has no argument ", quoted(unknown), ".",
+      if (length(near)) paste0(" Did you mean ", quoted_or(near), "?"),
+      " By name, it takes ", quoted(valid), "."
+    ),
+    call = call,
+    argument = unknown[[1L]]
+  )
 }
 
 check_named_only <- function(..., fn, after, call = NULL) {
@@ -224,7 +279,7 @@ check_named_only <- function(..., fn, after, call = NULL) {
     },
     if ("target_dialect" %in% names(removed) && length(unnamed) &&
         is.character(dots[given == ""][[1L]])) {
-      paste0("\n", removed[["target_dialect"]])
+      paste0("\n", removed_message(fn, "target_dialect"))
     }
   )
   qt_abort(
@@ -232,5 +287,38 @@ check_named_only <- function(..., fn, after, call = NULL) {
     msg,
     call = call,
     argument = if (length(named)) named[[1L]] else "..."
+  )
+}
+
+# analyze() takes nothing after `source_dialect`; its `...` is there only so
+# that the removed `schemas`, which was its fourth argument, fails with a
+# message saying what to write, by name or by position, as in Python
+# querytest. The dots are read with substitute(), never evaluated.
+check_no_more <- function(..., fn, call = NULL) {
+  dots <- as.list(substitute(list(...)))[-1L]
+  if (length(dots) == 0L) {
+    return(invisible())
+  }
+  given <- names(dots)
+  if (is.null(given)) {
+    given <- rep("", length(dots))
+  }
+  check_removed_arguments(given, fn, call)
+  if (given[[1L]] == "") {
+    qt_abort(
+      "querytest_invalid_argument_error",
+      removed_message(fn, "schemas"),
+      call = call,
+      argument = "schemas"
+    )
+  }
+  qt_abort(
+    "querytest_invalid_argument_error",
+    paste0(
+      "`", fn, "()` has no argument ", paste0("`", given[given != ""], "`", collapse = ", "),
+      "."
+    ),
+    call = call,
+    argument = given[given != ""][[1L]]
   )
 }

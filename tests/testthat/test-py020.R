@@ -19,19 +19,6 @@ test_that("a malformed or duplicate mocks key is a classed invalid-mocks error",
                class = "querytest_invalid_mocks_error")
 })
 
-test_that("a malformed or duplicate schemas key is a classed invalid-schemas error", {
-  skip_if_no_querytest()
-  for (schemas in list(list(`raw orders` = c(id = "INT")),
-                       list(T = c(id = "INT"), t = c(id = "INT")))) {
-    err <- expect_error(
-      render_mocked("SELECT * FROM t", list(t = df), "postgres", schemas = schemas),
-      class = "querytest_mock_key_error"
-    )
-    expect_s3_class(err, "querytest_invalid_schemas_error")
-    expect_false(inherits(err, "querytest_invalid_mocks_error"))
-  }
-})
-
 test_that("multi-statement SQL is a classed error; a trailing semicolon is fine", {
   skip_if_no_querytest()
   expect_error(
@@ -42,19 +29,21 @@ test_that("multi-statement SQL is a classed error; a trailing semicolon is fine"
   expect_equal(as.integer(out$n), 2L)
 })
 
-test_that("Python's UnusedSchemaError maps through the bridge's choke point", {
+test_that("Python's refusal of `schemas` maps through the bridge's choke point", {
   skip_if_no_querytest()
-  # R raises this itself before calling Python, and the bridge's render no
-  # longer runs querytest's strict check, so call querytest's render_mocked()
-  # through the bridge's error capture directly.
+  # R refuses `schemas` itself before calling Python, so call querytest's
+  # analyze() through the bridge's error capture directly. querytest-py
+  # 0.4.0 refuses it even as None.
   qt <- reticulate::import("querytest", convert = TRUE)
   result <- bridge()$`_call`(
-    qt$render_mocked, "SELECT * FROM t", reticulate::dict(t = list(reticulate::dict(id = 1L))),
-    "duckdb", schemas = reticulate::dict(u = reticulate::dict(id = "INT")), strict = TRUE
+    qt$analyze, "SELECT * FROM t", reticulate::dict(t = list(reticulate::dict(id = 1L))),
+    "duckdb", schemas = NULL
   )
+  expect_equal(result$argument, "schemas")
   err <- tryCatch(abort_from_python(result), error = identity)
-  expect_s3_class(err, "querytest_unused_schema_error")
-  expect_equal(err$python_class, "UnusedSchemaError")
+  expect_s3_class(err, "querytest_invalid_argument_error")
+  expect_equal(err$python_class, "InvalidArgumentError")
+  expect_match(conditionMessage(err), "mock_table", fixed = TRUE)
 })
 
 test_that("qualified column references to a mocked table work", {
@@ -90,9 +79,17 @@ test_that("a mock column name in double quotes is quoted in the rewrite", {
     'AS "OrderId"',
     fixed = TRUE
   )
-  # `schemas` names the column the same way.
+  # `types` names the column the same way, or by its exact name.
+  typed <- function(name) {
+    list(orders = mock_table(m$orders, types = stats::setNames(list("BIGINT"), name)))
+  }
   expect_match(
-    render_mocked(sql, m, "postgres", schemas = list(orders = c(`"OrderId"` = "BIGINT"))),
+    render_mocked(sql, typed('"OrderId"'), "postgres"),
+    'CAST(1 AS BIGINT) AS "OrderId"',
+    fixed = TRUE
+  )
+  expect_match(
+    render_mocked(sql, typed("OrderId"), "postgres"),
     'CAST(1 AS BIGINT) AS "OrderId"',
     fixed = TRUE
   )
@@ -110,22 +107,22 @@ test_that("execution errors translate suffixed mock CTE names", {
   expect_no_match(conditionMessage(err), "__qt_mock__")
 })
 
-test_that("parameterized and nested schema types are sent as written (#27)", {
+test_that("parameterized and nested types are sent as written (#27)", {
   skip_if_no_querytest()
   # The money case: a bare DECIMAL is DuckDB's DECIMAL(18,3) and rounds.
   fx <- data.frame(rate = c(1.2345, 0.0001), amt = c(100L, 100L))
   sql <- "SELECT rate, amt * rate AS converted, typeof(rate) AS ty FROM fx"
-  out <- run_mocked(sql, list(fx = fx), "postgres", schemas = list(fx = c(rate = "DECIMAL(18,4)")))
+  out <- run_mocked(sql, list(fx = mock_table(fx, types = list(rate = "DECIMAL(18,4)"))), "postgres")
   expect_equal(as.numeric(out$rate), c(1.2345, 0.0001))
   expect_equal(as.numeric(out$converted), c(123.45, 0.01))
   expect_equal(out$ty[[1]], "DECIMAL(18,4)")
   # That rounding is a translation gap: a bare Postgres NUMERIC is unbounded.
   # The warning lists exactly what translation_gaps() does.
-  bare_schema <- list(fx = c(rate = "decimal"))
-  gaps <- translation_gaps(analyze(sql, list(fx = fx), "postgres", schemas = bare_schema), "duckdb")
+  bare_mocks <- list(fx = mock_table(fx, types = list(rate = "decimal")))
+  gaps <- translation_gaps(analyze(sql, bare_mocks, "postgres"), "duckdb")
   expect_match(gaps, "NUMERIC without a precision", fixed = TRUE)
   w <- expect_warning(
-    bare <- run_mocked(sql, list(fx = fx), "postgres", schemas = bare_schema),
+    bare <- run_mocked(sql, bare_mocks, "postgres"),
     class = "querytest_translation_gap_warning"
   )
   expect_equal(w$gaps, gaps)
@@ -133,9 +130,11 @@ test_that("parameterized and nested schema types are sent as written (#27)", {
 
   out <- run_mocked(
     "SELECT typeof(a) AS a, typeof(b) AS b, typeof(c) AS c, typeof(d) AS d FROM t",
-    list(t = data.frame(a = "x", b = NA_character_, c = "2024-01-01 12:00:00.123", d = NA)),
-    "postgres",
-    schemas = list(t = c(a = "varchar(10)", b = "INT[]", c = "TIMESTAMP(3)", d = "STRUCT(Ab INT)"))
+    list(t = mock_table(
+      data.frame(a = "x", b = NA_character_, c = "2024-01-01 12:00:00.123", d = NA),
+      types = list(a = "varchar(10)", b = "INT[]", c = "TIMESTAMP(3)", d = "STRUCT(Ab INT)")
+    )),
+    "postgres"
   )
   expect_equal(out$a, "VARCHAR")
   expect_equal(out$b, "INTEGER[]")
@@ -144,11 +143,12 @@ test_that("parameterized and nested schema types are sent as written (#27)", {
   expect_match(out$d, "Ab", fixed = TRUE)
 })
 
-test_that("an unknown schema type is an R error with a suggestion", {
+test_that("an unknown type is an R error with a suggestion", {
   skip_if_no_querytest()
   err <- expect_error(
-    render_mocked("SELECT * FROM t", list(t = data.frame(x = 1L)), "duckdb",
-                  schemas = list(t = c(x = "DECIMLA(18,2)"))),
+    render_mocked("SELECT * FROM t",
+                  list(t = mock_table(data.frame(x = 1L), types = list(x = "DECIMLA(18,2)"))),
+                  "duckdb"),
     "Did you mean `DECIMAL`",
     class = "querytest_schema_type_error"
   )
@@ -157,7 +157,8 @@ test_that("an unknown schema type is an R error with a suggestion", {
 
 test_that("Python's SchemaTypeError maps through the bridge", {
   skip_if_no_querytest()
-  # R checks types before calling Python, so call the bridge directly.
+  # R checks types before calling Python, so call the bridge directly, with
+  # the types for its `mock_table()`.
   mocks <- list(t = list(list(name = "id", kind = "plain", values = list(1L))))
   err <- tryCatch(
     bridge_call("analyze", "SELECT * FROM t", mocks, "duckdb", list(t = list(id = "INTEGR"))),
@@ -168,15 +169,16 @@ test_that("Python's SchemaTypeError maps through the bridge", {
   expect_equal(err$python_class, "SchemaTypeError")
 })
 
-test_that("a bare DECIMAL or NUMERIC schema type works in every dialect", {
+test_that("a bare DECIMAL or NUMERIC type works in every dialect", {
   skip_if_no_querytest()
   # The pre-0.2.0 R path rejected these as parameterized under duckdb and
   # snowflake.
   for (dialect in c("duckdb", "snowflake", "postgres")) {
     for (type in c("DECIMAL", "NUMERIC", "decimal")) {
       expect_type(
-        render_mocked("SELECT x FROM t", list(t = data.frame(x = 1.5)), dialect,
-                      schemas = list(t = c(x = type))),
+        render_mocked("SELECT x FROM t",
+                      list(t = mock_table(data.frame(x = 1.5), types = list(x = type))),
+                      dialect),
         "character"
       )
     }
@@ -186,26 +188,26 @@ test_that("a bare DECIMAL or NUMERIC schema type works in every dialect", {
 test_that("the translation warning lists exactly translation_gaps()", {
   skip_if_no_querytest()
   sql <- "SELECT EXTRACT(NANOSECOND FROM tm) AS n, a / b AS r FROM t"
-  mocks <- list(t = data.frame(tm = "10:00:00", a = 1L, b = 2L))
-  schemas <- list(t = c(tm = "TIME"))
-  plan <- analyze(sql, mocks, "snowflake", schemas = schemas)
+  untyped <- list(t = data.frame(tm = "10:00:00", a = 1L, b = 2L))
+  mocks <- list(t = mock_table(untyped$t, types = list(tm = "TIME")))
+  plan <- analyze(sql, mocks, "snowflake")
   gaps <- translation_gaps(plan, "duckdb")
   # 0.2.0 sees mocked column types: the NANOSECOND gap exists only because
-  # `schemas` makes the mock column a TIME.
+  # `types` makes the mock column a TIME.
   expect_true(any(grepl("NANOSECOND is not supported with TIME type", gaps)))
   expect_false(any(grepl(
     "NANOSECOND",
-    translation_gaps(analyze(sql, mocks, "snowflake"), "duckdb")
+    translation_gaps(analyze(sql, untyped, "snowflake"), "duckdb")
   )))
   w <- expect_warning(
-    run_mocked(sql, mocks, "snowflake", schemas = schemas),
+    run_mocked(sql, mocks, "snowflake"),
     class = "querytest_translation_gap_warning"
   )
   expect_equal(w$gaps, gaps)
   # run_mocked() translates to DuckDB for the default connection, and with
   # strict_translation stops before running anything.
   err <- expect_error(
-    run_mocked(sql, mocks, "snowflake", schemas = schemas, strict_translation = TRUE),
+    run_mocked(sql, mocks, "snowflake", strict_translation = TRUE),
     class = "querytest_unfaithful_translation_error"
   )
   # querytest-py's own message.
@@ -214,5 +216,5 @@ test_that("the translation warning lists exactly translation_gaps()", {
     paste0("strict translation: constructs not provably faithful to duckdb: ",
            paste(gaps, collapse = "; "))
   )
-  expect_no_warning(render_mocked(sql, mocks, "snowflake", schemas = schemas))
+  expect_no_warning(render_mocked(sql, mocks, "snowflake"))
 })

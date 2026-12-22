@@ -20,7 +20,8 @@ expect_query_result(
 than one is joined with newlines, so \code{readLines("query.sql")} works.}
 
 \item{mocks}{A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+\code{\link[=mock_table]{mock_table()}} where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name \code{"orders"} matches an unquoted
 \code{Orders} or \code{orders} in \code{sql}. A schema-qualified table needs its
@@ -36,13 +37,14 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \code{querytest.source_dialect} option; with neither, it is an error (see
 \link{querytest_options}).}
 
-\item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name: \code{schemas},
-\code{strict_translation}, \code{select_cte}, \code{connection}, \code{params}, \code{pretty}. The dialect
-the query runs in follows from \code{connection}, as in \code{\link[=run_mocked]{run_mocked()}}.}
+\item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name:
+\code{strict_translation}, \code{select_cte}, \code{connection}, \code{params}, \code{pretty}.
+The dialect the query runs in follows from \code{connection}, as in
+\code{\link[=run_mocked]{run_mocked()}}.}
 
 \item{strict}{As in \code{\link[=run_mocked]{run_mocked()}}: \code{TRUE} by default (or the
-\code{querytest.strict} option), so a mock or \code{schemas} key that matches
-nothing is an error rather than a test of the wrong table.}
+\code{querytest.strict} option), so a mock key that matches nothing is an
+error rather than a test of the wrong table.}
 
 \item{ignore_row_order}{If \code{TRUE}, compare the rows in any order.}
 
@@ -81,7 +83,29 @@ set. If the rows match apart from their order, the failure says so.
 }
 
 On failure it prints the differences, then the rewritten SQL that ran,
-pretty-printed and cut to its first 30 lines.
+pretty-printed, with each mock as one line, and cut to its first 30 lines.
+}
+
+\section{The SQL in a failure}{
+
+The SQL is your query as querytest rewrote and ran it, in the dialect it
+ran in (DuckDB's for \code{connection = NULL}), which may read differently from
+the dialect you wrote it in. With \code{select_cte}, it ends with
+\code{SELECT * FROM} that CTE.
+
+Each mock is one line, \verb{<name> AS (<N mock rows>)}: the CTE that stands
+in for the table (\verb{__qt_mock__shop__orders} for \code{shop.orders}) and the
+number of rows you gave it. The rows themselves are left out, so the 30
+lines go to your query, and the SQL does not run as shown. The last line
+names the call that gives the whole statement, mock rows included: fill
+in \code{...} from the test. It is
+\code{to_sql(analyze(...), "duckdb", pretty = TRUE)} for a query that was
+translated (with \code{select_cte} too, if you passed it), and
+\code{render_mocked(..., pretty = TRUE)} for one that ran as written.
+
+If the query reads no mock, or querytest cannot shorten the mocks this
+way, the SQL is shown as it ran, and there is a last line only when lines
+were cut.
 }
 
 \section{Snapshots}{

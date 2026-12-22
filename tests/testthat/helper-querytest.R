@@ -18,3 +18,32 @@ skip_if_no_querytest <- function() {
 enc <- function(x) {
   encode_column(x, "col", "tbl")
 }
+
+# Replace `name` in the Python module `module` until the calling test ends, by
+# what the Python expression `value` gives, or remove it with `value = NULL`.
+# In `value`, `_qt_old` is what is replaced.
+local_python_attr <- function(module, name, value = NULL, env = parent.frame()) {
+  m <- reticulate::import(module, convert = FALSE)
+  old <- reticulate::py_get_attr(m, name)
+  main <- reticulate::import_main(convert = FALSE)
+  reticulate::py_set_attr(main, "_qt_old", old)
+  if (is.null(value)) {
+    reticulate::py_del_attr(m, name)
+  } else {
+    reticulate::py_set_attr(m, name, reticulate::py_eval(value, convert = FALSE))
+  }
+  withr::defer(reticulate::py_set_attr(m, name, old), envir = env)
+}
+
+# Which of `columns` each of `names` types, as R gets it from querytest.
+link <- function(columns, names, dialect, nrow = 1L) {
+  df <- as.data.frame(
+    stats::setNames(rep(list(rep(1L, nrow)), length(columns)), columns),
+    check.names = FALSE, optional = TRUE
+  )
+  split <- list(
+    rows = list(t = df),
+    types = list(t = stats::setNames(rep("INT", length(names)), names))
+  )
+  match_mock_types(split, dialect)$t
+}

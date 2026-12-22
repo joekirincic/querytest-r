@@ -106,6 +106,9 @@ mock_orders <- function(...) {
 
 Use integers (`10L`) for integer columns. R's `10` is a double, and a double
 column is a different SQL type, which changes the meaning of integer division.
+Where a column needs a type R has no class for, wrap the fixture:
+`mock_table(mock_orders(), types = list(amount = "DECIMAL(12, 2)"))`. See
+"Pinning a type" in `vignette("querytest")`.
 
 ## Test the result rows
 
@@ -150,6 +153,21 @@ test_that("a wrong expectation shows what the query returned", {
   )
 })
 ```
+
+That SQL is your query as querytest rewrote and ran it:
+
+* Each mock is one line, `<name> AS (<N mock rows>)`: the CTE that stands in
+  for the table (`__qt_mock__orders` for `orders`) and the number of rows you
+  gave it. The rows are left out, so this SQL does not run as shown.
+* The rest is your query in the dialect it ran in. Here that is DuckDB, so
+  Postgres's integer division is written `//`. With `select_cte`, it ends
+  with `SELECT * FROM` that CTE.
+* At most 30 lines are shown.
+
+The last line names the call that gives the whole statement, mock rows
+included. Fill in `...` from the test: the query, the mocks, and any other
+arguments that function takes. When the query ran untranslated, as on your
+own Postgres connection, the call is `render_mocked(..., pretty = TRUE)`.
 
 The tests here pass no `strict`: it is on by default, so a misspelled mock
 name fails the test instead of quietly testing the wrong table.
@@ -207,8 +225,8 @@ test_that("no orders means no rows, not an error", {
 
 When a test fails on a long query, the failure is somewhere in a chain of
 CTEs. `select_cte` returns the rows of one step, so each step can have its
-own test. Arguments of `run_mocked()` such as `select_cte`, `schemas` and
-`connection` pass straight through `expect_query_result()`:
+own test. Arguments of `run_mocked()` such as `select_cte` and `connection`
+pass straight through `expect_query_result()`:
 
 ```{r}
 test_that("the paid step drops refunded orders", {

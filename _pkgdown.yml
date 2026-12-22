@@ -24,6 +24,10 @@ reference:
   contents:
   - run_mocked
   - render_mocked
+- title: Type a mock's columns
+  desc: Give a column a SQL type that its values and R class cannot.
+  contents:
+  - mock_table
   - querytest_type
 - title: Test
   desc: Assert on a query's rows inside testthat.

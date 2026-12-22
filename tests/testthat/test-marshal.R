@@ -114,15 +114,6 @@ test_that("tibble-like data frames are accepted", {
   expect_silent(validate_mocks(list(a = df)))
 })
 
-test_that("a zero-row mock's schema may not name columns the data frame lacks", {
-  df <- data.frame(id = integer(), name = character())
-  expect_silent(check_zero_row_shape(df, c(name = "TEXT"), "t"))
-  expect_error(
-    check_zero_row_shape(df, c(id = "INT", name = "TEXT", x = "INT"), "t"),
-    class = "querytest_mock_shape_error"
-  )
-})
-
 test_that("types come from the R class only where values cannot supply them", {
   # Classes whose values have no literal form, at any row count.
   expect_equal(infer_type(as.Date(c("2024-01-01", NA))), "DATE")
@@ -147,89 +138,142 @@ test_that("types come from the R class only where values cannot supply them", {
   expect_equal(infer_type(c(1L, NA)), NA_character_)
   expect_equal(infer_type("a"), NA_character_)
   expect_equal(infer_type(TRUE), NA_character_)
-  # A bare NA is the one case left to a schema entry.
+  # A bare NA is the one case left to a type given with mock_table().
   expect_equal(infer_type(c(NA, NA)), NA_character_)
   expect_true(is_bare_na(c(NA, NA)))
   expect_false(is_bare_na(logical()))
   expect_false(is_bare_na(NA_integer_))
 })
 
-test_that("inferred types fill a schema without overriding the user's entries", {
-  mocks <- list(e = data.frame(d = as.Date("2024-01-01"), x = 1L, s = as.Date("2024-01-01")))
-  out <- encode_inputs(mocks, NULL)
-  expect_equal(out$schemas, list(e = c(d = "DATE", s = "DATE")))
-  out <- encode_inputs(mocks, list(e = c(s = "VARCHAR")))
-  expect_equal(out$schemas, list(e = c(s = "VARCHAR", d = "DATE")))
-  expect_null(encode_inputs(list(e = data.frame(x = 1L)), NULL)$schemas)
+# encode_inputs() on `mocks` as the user writes them. With no `matched`,
+# `types` names match columns as written.
+encode <- function(mocks, matched = NULL) {
+  split <- split_mocks(mocks)
+  encode_inputs(split$rows, split$types, matched)
+}
+
+test_that("inferred types fill the types sent without overriding the user's", {
+  df <- data.frame(d = as.Date("2024-01-01"), x = 1L, s = as.Date("2024-01-01"))
+  out <- encode(list(e = df))
+  expect_equal(out$types, list(e = c(d = "DATE", s = "DATE")))
+  out <- encode(list(e = mock_table(df, types = list(s = "VARCHAR"))))
+  expect_equal(out$types, list(e = c(d = "DATE", s = "VARCHAR")))
+  expect_equal(encode(list(e = data.frame(x = 1L)))$types, list())
 })
 
-test_that("inferred types merge into the schema entry the mock normalizes to", {
-  mocks <- list(orders = data.frame(d = as.Date("2024-01-01"), x = 1L))
-  out <- encode_inputs(
-    mocks, list(ORDERS = c(x = "BIGINT")),
-    mock_keys = c(orders = "orders"), schema_keys = c(ORDERS = "orders")
+test_that("the user's types are sent keyed by the column they type", {
+  # As match_mock_types() reports for Snowflake, where AMOUNT is amount.
+  mocks <- list(orders = mock_table(
+    data.frame(amount = "1.5", d = as.Date("2024-01-01")),
+    types = list(AMOUNT = "DECIMAL(12, 2)", status = "TEXT")
+  ))
+  matched <- list(orders = list(applied = c(amount = "AMOUNT"), ignored = "status"))
+  out <- encode(mocks, matched)
+  expect_equal(out$types, list(orders = c(amount = "DECIMAL(12, 2)", d = "DATE")))
+  expect_equal(nrow(out$unmatched), 0L)
+})
+
+test_that("types that type no column are reported, and the columns inferred", {
+  mocks <- list(
+    t = mock_table(data.frame(a = 1L, b = as.Date("2024-01-01")), types = list(x = "INT", y = "TEXT")),
+    u = mock_table(data.frame(a = 1L), types = list(a = "BIGINT", z = "TEXT"))
   )
-  expect_equal(out$schemas, list(ORDERS = c(x = "BIGINT", d = "DATE")))
+  out <- encode(mocks)
+  expect_equal(out$unmatched, data.frame(table = "t", column = c("x", "y")))
+  expect_equal(out$types, list(t = c(b = "DATE"), u = c(a = "BIGINT")))
 })
 
-test_that("a zero-row mock needs no schema, and a partial one is fine", {
+test_that("a zero-row mock needs no types, and types for some columns are fine", {
   df <- data.frame(id = integer(), n = character(), d = as.Date(character()))
   expect_equal(
-    encode_inputs(list(e = df), NULL)$schemas$e,
+    encode(list(e = df))$types$e,
     c(id = "INT", n = "VARCHAR", d = "DATE")
   )
-  out <- encode_inputs(list(e = df), normalize_schemas(list(e = c(d = "timestamp", id = "bigint"))))
-  expect_equal(out$schemas$e, c(id = "bigint", n = "VARCHAR", d = "timestamp"))
+  out <- encode(list(e = mock_table(df, types = list(d = "timestamp", id = "bigint"))))
+  expect_equal(out$types$e, c(id = "bigint", n = "VARCHAR", d = "timestamp"))
   expect_length(out$mocks$e[[1]]$values, 0)
 })
 
-test_that("bare-NA columns with no schema entry are reported, by table", {
+test_that("a zero-row mock keeps its own columns, in its own order", {
   mocks <- list(
-    u = data.frame(a = NA, b = NA, c = NA_character_),
-    v = data.frame(x = NA)
+    e = mock_table(data.frame(id = integer(), n = character()), types = list(n = "text", x = "INT", id = "int")),
+    f = data.frame(a = 1L)
   )
-  out <- encode_inputs(mocks, list(u = c(b = "INT")))
-  expect_equal(out$needs_schema, data.frame(table = c("u", "v"), column = c("a", "x")))
-  expect_equal(nrow(encode_inputs(list(t = data.frame(x = 1L)), NULL)$needs_schema), 0L)
-})
-
-test_that("encode_inputs reorders a zero-row schema and leaves others alone", {
-  mocks <- list(e = data.frame(id = integer(), n = character()), f = data.frame(a = 1L))
-  out <- encode_inputs(mocks, normalize_schemas(list(e = c(n = "text", id = "int"))))
-  expect_equal(out$schemas$e, c(id = "int", n = "text"))
+  out <- encode(mocks)
+  # `x` is not a column of the data frame: it is ignored, not added.
+  expect_equal(out$types$e, c(id = "int", n = "text"))
   expect_length(out$mocks$e[[1]]$values, 0)
   expect_equal(out$mocks$f[[1]]$values, list(1L))
+  expect_equal(out$from_types, character())
 })
 
-test_that("schemas accept named vectors or named lists, kept as written", {
-  expect_equal(
-    normalize_schemas(list(t = c(a = "int"), u = list(b = "STRUCT<Ab INT>"))),
-    list(t = c(a = "int"), u = c(b = "STRUCT<Ab INT>"))
+test_that("a mock with no columns takes them all from its types, as written", {
+  out <- encode(list(
+    e = mock_table(data.frame(), types = list(id = "INT", Placed = querytest_type("DATE"))),
+    f = data.frame()
+  ))
+  expect_equal(out$types$e, c(id = "INT", Placed = as_type_marker(querytest_type("DATE"))))
+  expect_equal(out$mocks$e, list())
+  expect_equal(out$from_types, "e")
+  expect_equal(out$no_columns, "f")
+  expect_equal(nrow(out$unmatched), 0L)
+})
+
+test_that("bare-NA columns that types do not type are reported, by table", {
+  mocks <- list(
+    u = mock_table(data.frame(a = NA, b = NA, c = NA_character_), types = list(b = "INT")),
+    v = data.frame(x = NA)
   )
-  expect_null(normalize_schemas(NULL))
-  expect_null(normalize_schemas(list()))
-  expect_error(normalize_schemas("INT"), class = "querytest_invalid_schemas_error")
-  expect_error(normalize_schemas(list(t = "INT")), class = "querytest_invalid_schemas_error")
-  expect_error(normalize_schemas(list(t = c(a = 1))), class = "querytest_invalid_schemas_error")
-  expect_error(normalize_schemas(list(c(a = "INT"))), class = "querytest_invalid_schemas_error")
+  out <- encode(mocks)
+  expect_equal(out$needs_schema, data.frame(table = c("u", "v"), column = c("a", "x")))
+  expect_equal(nrow(encode(list(t = data.frame(x = 1L)))$needs_schema), 0L)
 })
 
-test_that("schema types are checked by the parser and sent as written", {
-  schemas <- list(t = c(a = "integer", b = "DECIMAL(18, 4)", c = "INT[]"))
+test_that("types are checked by the parser and sent as written", {
+  types <- list(t = c(a = "integer", b = "DECIMAL(18, 4)", c = "INT[]"))
   resolved <- c(integer = TRUE, "DECIMAL(18, 4)" = TRUE, "INT[]" = TRUE)
-  expect_equal(resolve_schema_types(schemas, resolved, c("INT", "DECIMAL")), schemas)
+  expect_equal(resolve_mock_types(types, resolved, c("INT", "DECIMAL")), types)
 
   err <- expect_error(
-    resolve_schema_types(list(t = c(a = "INTEGR")), c(INTEGR = FALSE), c("INT", "TEXT")),
+    resolve_mock_types(list(t = c(a = "INTEGR")), c(INTEGR = FALSE), c("INT", "TEXT")),
     "Did you mean `INT`",
     class = "querytest_schema_type_error"
   )
   expect_s3_class(err, "querytest_invalid_schemas_error")
+  expect_equal(err$table, "t")
+  expect_equal(err$column, "a")
   expect_error(
-    resolve_schema_types(list(t = c(a = "decimla(18,2)")), c("decimla(18,2)" = FALSE), "DECIMAL"),
+    resolve_mock_types(list(t = c(a = "decimla(18,2)")), c("decimla(18,2)" = FALSE), "DECIMAL"),
     "Did you mean `DECIMAL`",
     class = "querytest_invalid_schemas_error"
   )
+})
+
+test_that("a type error names the types entry as the user wrote it", {
+  err <- expect_error(
+    resolve_mock_types(
+      list(orders = c(amount = "NUMBR")), c(NUMBR = FALSE), "NUMERIC", "snowflake",
+      links = list(orders = c(amount = "AMOUNT"))
+    ),
+    class = "querytest_schema_type_error"
+  )
+  expect_equal(err$column, "AMOUNT")
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "Mock `orders`, `types` column `AMOUNT`: \"NUMBR\" is not a SQL type ",
+      "querytest can read in the snowflake dialect. Give a `querytest_type()` ",
+      "or a type string such as \"DECIMAL(18, 2)\", or leave `amount` out of ",
+      "the data frame if the query does not read it. Did you mean `NUMERIC`?"
+    )
+  )
+  # With no columns of its own, every entry is a column.
+  err <- expect_error(
+    resolve_mock_types(list(e = c(x = "NUMBR")), c(NUMBR = FALSE), "NUMERIC", "duckdb",
+                       from_types = "e"),
+    class = "querytest_schema_type_error"
+  )
+  expect_match(conditionMessage(err), "The mock has no columns of its own", fixed = TRUE)
 })
 
 test_that("integer64 is sent exactly, as decimal strings, and types as BIGINT", {

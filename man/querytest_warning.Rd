@@ -63,6 +63,7 @@ is a \code{querytest_not_installed_error} unless it has been fixed by then.
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{dialects}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link[=render_mocked]{render_mocked()}},

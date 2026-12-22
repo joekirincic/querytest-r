@@ -39,12 +39,27 @@ translation was asked for. A render in the source dialect has none.
 
 _Avoid_: "transpile" for what `render_mocked()` does.
 
-## Schemas
+## Column types
 
-**Schema type**: what a `schemas` entry gives a mock column: a type string,
-read in the source dialect, or a `querytest_type()`, which names a type with
-no dialect and no parameters (Python's `QueryTestType` member). See
-`docs/adr/0003-querytest-type.md`.
+**Mock table** (`mock_table()`): a mock's data frame with types for some or
+all of its columns, given as a value of `mocks` where a column needs a type
+its values and R class cannot give. Python's `MockTable`. Most mocks are
+plain data frames. See `docs/adr/0005-types-travel-with-their-mock.md`.
+
+**Types** (`types`): a mock table's column types, a named `list()` with one
+entry per column: a type string, read in the source dialect, or a
+`querytest_type()`, which names a type with no dialect and no parameters
+(Python's `QueryTestType` member; see `docs/adr/0003-querytest-type.md`).
+The data frame decides the columns; a `types` name matches a column as the
+source dialect folds column names.
+
+**Ignored types**: `types` names that match no column of their mock's data
+frame. Not an error; `analyze()` lists them in `ignored_types`.
+
+_Avoid_: "schemas", "schema entry" for these. `schemas` is a removed
+argument. The condition classes `querytest_missing_schema_error`,
+`querytest_schema_type_error` and `querytest_invalid_schemas_error` keep
+their names, after Python's exceptions.
 
 ## Parity
 

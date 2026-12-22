@@ -136,6 +136,7 @@ test_that("an old positional target dialect is a classed error that says what to
   err <- named_only_error(render_mocked("SELECT x FROM t", m, "postgres", "duckdb"))
   expect_match(conditionMessage(err), "after `source_dialect` must be named", fixed = TRUE)
   expect_match(conditionMessage(err), "Unnamed: `\"duckdb\"`", fixed = TRUE)
+  expect_match(conditionMessage(err), "\n`render_mocked()` no longer takes `target_dialect`", fixed = TRUE)
   expect_match(conditionMessage(err), "to_sql(analyze(sql, mocks, source_dialect), \"duckdb\")", fixed = TRUE)
   expect_equal(err$argument, "...")
   err <- named_only_error(run_mocked("SELECT x FROM t", m, "postgres", "duckdb"))
@@ -143,6 +144,7 @@ test_that("an old positional target dialect is a classed error that says what to
   # A 0.2.0 call that passed NULL for the target, then schemas.
   err <- named_only_error(render_mocked("SELECT x FROM t", m, "duckdb", NULL, list()))
   expect_match(conditionMessage(err), "Unnamed: `NULL`, `list()`", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "`schemas`", fixed = TRUE)
 })
 
 test_that("target_dialect by name is a classed error, on each function", {
@@ -157,11 +159,20 @@ test_that("target_dialect by name is a classed error, on each function", {
   expect_match(conditionMessage(err), "no longer takes `strict_translation`", fixed = TRUE)
 })
 
-test_that("target_dialect through expect_query_result() gets run_mocked()'s message", {
+test_that("target_dialect through expect_query_result() gets run_mocked()'s message, naming expect_query_result()", {
   err <- named_only_error(expect_query_result(
     "SELECT 1 AS x", list(), data.frame(x = 1L), "postgres", target_dialect = "duckdb"
   ))
-  expect_match(conditionMessage(err), "`run_mocked()` no longer takes `target_dialect`", fixed = TRUE)
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`expect_query_result()` no longer takes `target_dialect`: it renders ",
+      "the query for the database it runs on, DuckDB with no `connection`, ",
+      "SQLite for a SQLite `connection`, and `source_dialect` for any other. ",
+      "See `?run_mocked`."
+    )
+  )
+  expect_identical(err$call[[1]], quote(expect_query_result))
 })
 
 test_that("a misspelt or stray argument is named in the error, and never evaluated", {
@@ -172,6 +183,29 @@ test_that("a misspelt or stray argument is named in the error, and never evaluat
   err <- named_only_error(render_mocked("SELECT x FROM t", m, "duckdb", stop("evaluated")))
   expect_match(conditionMessage(err), "Unnamed: `stop(\"evaluated\")`", fixed = TRUE)
   expect_no_match(conditionMessage(err), "target_dialect")
+})
+
+test_that("an argument expect_query_result() does not have is its own error", {
+  expect <- function(...) {
+    expect_query_result("SELECT 1 AS x", list(), data.frame(x = 1L), "duckdb", ...)
+  }
+  err <- named_only_error(expect(selct_cte = "x"))
+  expect_equal(
+    conditionMessage(err),
+    paste0(
+      "`expect_query_result()` has no argument `selct_cte`. Did you mean ",
+      "`select_cte`? By name, it takes `strict`, `strict_translation`, ",
+      "`select_cte`, `connection`, `params`, `pretty`, `ignore_row_order`, ",
+      "`ignore_col_order`."
+    )
+  )
+  expect_equal(err$argument, "selct_cte")
+  expect_identical(err$call[[1]], quote(expect_query_result))
+  # Its own arguments are suggested too.
+  err <- named_only_error(expect(ignore_roworder = TRUE))
+  expect_match(conditionMessage(err), "Did you mean `ignore_row_order`?", fixed = TRUE)
+  err <- named_only_error(expect(zzzzzzzz = TRUE))
+  expect_no_match(conditionMessage(err), "Did you mean")
 })
 
 test_that("to_sql() takes pretty by name only", {
@@ -186,17 +220,17 @@ test_that("to_sql() takes pretty by name only", {
 
 test_that("every argument after the dots still works by name", {
   skip_if_no_querytest()
-  m <- list(t = data.frame(x = 1L), u = data.frame(y = 1L))
+  m <- list(t = mock_table(data.frame(x = 1L), types = list(x = "BIGINT")), u = data.frame(y = 1L))
   sql <- "WITH c AS (SELECT x FROM t) SELECT * FROM c"
   out <- run_mocked(
     sql, m, "duckdb",
-    schemas = list(t = c(x = "BIGINT")), strict = FALSE, strict_translation = TRUE,
-    select_cte = "c", pretty = TRUE, connection = NULL
+    strict = FALSE, strict_translation = TRUE,
+    select_cte = "c", pretty = TRUE, connection = NULL, params = NULL
   )
   expect_equal(nrow(out), 1)
   rendered <- render_mocked(
     sql, m, "duckdb",
-    schemas = list(t = c(x = "BIGINT")), strict = FALSE, select_cte = "c", pretty = TRUE
+    strict = FALSE, select_cte = "c", pretty = TRUE
   )
   expect_match(rendered, "CAST(1 AS BIGINT)", fixed = TRUE)
   # The option defaults still apply to the named-only arguments.

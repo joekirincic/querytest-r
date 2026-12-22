@@ -90,8 +90,8 @@ so it raises with \code{strict_translation = TRUE} (\href{https://github.com/joe
 SQL Server (\code{"tsql"}):
 \itemize{
 \item A \code{POSIXct} mock column is typed as \code{ROWVERSION} and comes back as raw
-bytes. Give its type in \code{schemas}, as in
-\code{schemas = list("dbo.T" = c(t = "DATETIME2"))}
+bytes. Give its type with \code{\link[=mock_table]{mock_table()}}, as in
+\code{mocks = list("dbo.T" = mock_table(df, types = list(t = "DATETIME2")))}
 (\href{https://github.com/joekirincic/querytest-r/issues/80}{querytest-r#80}).
 \item \code{AVG} of an integer column returns a fraction; SQL Server returns an
 integer (\href{https://github.com/joekirincic/querytest-py/issues/82}{querytest-py#82}).
@@ -143,6 +143,7 @@ with settings is still that dialect: \code{\link[=run_mocked]{run_mocked()}} doe
 \seealso{
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

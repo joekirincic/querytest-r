@@ -1,14 +1,14 @@
 # querytest_type(): the R form of a Python `QueryTestType` member
-# (querytest-r#57). A schema entry is a type string, read in the source
-# dialect, or one of these, which names a SQL type with no dialect and no
-# parameters. In the pipeline it travels as a marker string, so that the
-# named character vectors the rest of the code handles keep working; the
+# (querytest-r#57). A mock_table() `types` entry is a type string, read in
+# the source dialect, or one of these, which names a SQL type with no dialect
+# and no parameters. In the pipeline it travels as a marker string, so that
+# the named character vectors the rest of the code handles keep working; the
 # bridge turns the marker into the enum member.
 
-#' Name a SQL type for `schemas`, independent of the dialect
+#' Name a SQL type for `mock_table()`, independent of the dialect
 #'
-#' A `schemas` entry is usually a type string, such as `"DATE"` or
-#' `"DECIMAL(18, 2)"`, read in the query's `source_dialect`. `querytest_type()`
+#' A [mock_table()] `types` entry is usually a type string, such as `"DATE"`
+#' or `"DECIMAL(18, 2)"`, read in the query's `source_dialect`. `querytest_type()`
 #' names a type instead: the same type whatever the dialect. It is the R form
 #' of a `QueryTestType` member in Python querytest (`QueryTestType.DATE` there
 #' is `querytest_type("DATE")` here).
@@ -22,15 +22,20 @@
 #' A `querytest_type()` carries no parameters: write `"DECIMAL(18, 2)"` or
 #' `"VARCHAR(10)"` as a string.
 #'
-#' @section Writing it in `schemas`:
-#' Put it in a `list()`, alone or beside type strings:
+#' @section Writing it in `types`:
+#' `types` is always a `list()`, so put it there, alone or beside type
+#' strings:
 #'
 #' ```r
-#' schemas = list(orders = list(id = "INT", placed = querytest_type("DATE")))
+#' mock_table(orders, types = list(id = "INT", placed = querytest_type("DATE")))
 #' ```
 #'
-#' Not in `c()`: `c()` turns it into a plain string, which is read in the
-#' dialect again. A `c()` that starts with one is an error that says so.
+#' Not in `c()`, which turns it into a plain string, read in the dialect
+#' again. A `c()` that starts with a `querytest_type()` is an error that says
+#' so, and [mock_table()] refuses a character vector. To add to a list of
+#' types, join two lists, `c(types, list(placed = querytest_type("DATE")))`:
+#' `c(types, placed = querytest_type("DATE"))` gives a list that holds the
+#' plain string `"DATE"`, which nothing can detect.
 #'
 #' @section Type names:
 #' The names are those of the installed querytest Python package (and so of
@@ -38,21 +43,23 @@
 #' `"INT"`, `"BIGINT"`, `"DOUBLE"`, `"DECIMAL"`, `"VARCHAR"`, `"TEXT"`,
 #' `"BOOLEAN"`, `"DATE"`, `"TIME"`, `"TIMESTAMP"`, `"TIMESTAMPTZ"`,
 #' `"INTERVAL"`, `"JSON"`, `"UUID"` and `"ARRAY"`. Any case is accepted. A name
-#' is checked when the schema is used, not when `querytest_type()` is called,
+#' is checked when the mock is used, not when `querytest_type()` is called,
 #' so building one needs no Python; an unknown name is then a
 #' `querytest_schema_type_error` that suggests the nearest names.
 #'
 #' @param name The name of a SQL type, such as `"DATE"`.
-#' @return A `querytest_type` object, for `schemas`.
+#' @return A `querytest_type` object, for the `types` of [mock_table()].
 #' @export
 #' @examples
 #' querytest_type("DATE")
 #' @examplesIf querytest_available()
 #' render_mocked(
 #'   "SELECT placed FROM orders",
-#'   list(orders = data.frame(placed = "2024-01-31")),
-#'   "bigquery",
-#'   schemas = list(orders = list(placed = querytest_type("TIMESTAMP")))
+#'   list(orders = mock_table(
+#'     data.frame(placed = "2024-01-31"),
+#'     types = list(placed = querytest_type("TIMESTAMP"))
+#'   )),
+#'   "bigquery"
 #' )
 querytest_type <- function(name) {
   call <- sys.call()
@@ -71,7 +78,7 @@ querytest_type <- function(name) {
       paste0(
         "`querytest_type()` names a type without parameters, and \"", name,
         "\" is not a type name. Write a type with parameters as a string in ",
-        "`schemas`, such as \"DECIMAL(18, 2)\"."
+        "`types`, such as \"DECIMAL(18, 2)\"."
       ),
       call = call,
       argument = "name"
@@ -113,7 +120,7 @@ is_type_marker <- function(x) startsWith(x, type_marker_prefix)
 
 type_marker_name <- function(x) substring(x, nchar(type_marker_prefix) + 1L)
 
-# A schema value as the user wrote it, for messages.
+# A `types` value as the user wrote it, for messages.
 describe_type <- function(x) {
   ifelse(
     is_type_marker(x),

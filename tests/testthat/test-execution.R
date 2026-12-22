@@ -115,8 +115,9 @@ test_that("an execution error is classed, carries the SQL and the parent", {
   expect_match(caught$hint, "`iff` is not a function", fixed = TRUE)
 
   err <- expect_error(
-    run_mocked("SELECT id FROM t", list(t = data.frame(id = c("12", "x"))), "duckdb",
-               schemas = list(t = c(id = "INT"))),
+    run_mocked("SELECT id FROM t",
+               list(t = mock_table(data.frame(id = c("12", "x")), types = list(id = "INT"))),
+               "duckdb"),
     class = "querytest_execution_error"
   )
   expect_match(err$hint, "could not be converted", fixed = TRUE)
