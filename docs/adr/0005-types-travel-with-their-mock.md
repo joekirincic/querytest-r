@@ -58,15 +58,13 @@ change here.
 - **A `types` name matches a column by Python's rule**: the same spelling,
   then the source dialect's folding of a bare name, then the column whose
   exact name it is. R does not reimplement it, and neither does the bridge.
-  The bridge runs querytest's own `match_types` on a stand-in row with the
-  data frame's columns, which also raises Python's `InvalidSchemasError` for
-  two names of which only one could apply. `match_types` returns each
-  matched column's type, not the name that typed it, so the bridge gives
-  each name a `QueryTestType` member of its own as a stand-in type and reads
-  the name back from the type: querytest links names to columns by name
-  alone, so the stand-ins change nothing else. With more names than members
-  (130 in 0.4.0), a second run with the next digit of each name's index
-  tells them apart.
+  The bridge calls `querytest.mocks.link_types`, which returns the name that
+  types each column and the names that type none, with no types involved, and
+  raises Python's `InvalidSchemasError` for two names of which only one could
+  apply. Python's own `analyze()` goes through it, so the two cannot
+  disagree. R passes the data frame's column names, with rows or without; an
+  empty list for a data frame with rows and no columns; and `NULL`, Python's
+  `None`, for one with neither, whose columns are the names.
 - **R sends the types keyed by the data frame's column names**: the user's
   for the columns they type, and those inferred from R classes for the rest,
   in the data frame's order. querytest-py then links each to the column of
@@ -113,15 +111,30 @@ change here.
   the column's type inferred, unless no other name matches either. This is
   the price of passing a registry entry whole; `ignored_types` keeps it
   visible.
-- With a whole registry entry, a mock with no rows and no columns has every column of
-  the table, while a data frame with columns, with or without rows, has only
-  its own.
-- The bridge relies on `querytest.mocks.match_types`, which querytest-py
-  does not export, on its result's shape (a `schema` of the types applied,
-  keyed by column, and `ignored`), and on
-  `querytest.matching.normalize_column`. A querytest-py release that
-  changes them is meant to break the bridge loudly (a
-  `querytest_python_error`) or fail the tests; the version range in
-  `R/version.R` is what keeps them in step.
+- With a whole registry entry, a mock with no rows and no columns has every
+  column of the table, while a data frame with columns, with or without
+  rows, has only its own.
+- **The bridge relies on two functions outside Python querytest's user
+  API**: `querytest.mocks.link_types`, and
+  `querytest.matching.normalize_column` for the zero-row check above.
+  querytest-py's ADR 0012 makes them a contract with this bridge: what they
+  take, return and raise changes incompatibly only in a minor release, and
+  its tests pin it. The bridge keeps to its terms: it reads the result by
+  field name, since fields may be added, and stores no pairing, since the
+  folding is the installed sqlglot's.
+- There is no fallback for a querytest without them. The version check lets
+  through a build from source that already carries the number 0.4.0, and
+  only warns for 0.5.0, so when the bridge needs one of the two it checks
+  that it is there and takes these arguments. If not, the error is a
+  `querytest_python_version_error` with the installed version and the range
+  needed; a query that needs neither still runs. A `TypeError` or
+  `ValueError` the functions raise themselves means that R sent something
+  wrong, and stays a `querytest_python_error`.
+- One private dependency is left, and it has nothing to do with types:
+  `RewritePlan._render_collapsed`, for the SQL in the message of a failed
+  `expect_query_result()` (querytest-r#79). Python promises nothing about
+  it. The bridge looks it up by name and shows the full SQL if it is missing
+  or fails, so a change there makes a failure message longer and breaks
+  nothing else. This package's tests expect the short form, and would fail.
 - Shared mock tables under `strict = TRUE` (querytest-r#95) are a separate
   decision, not addressed here.

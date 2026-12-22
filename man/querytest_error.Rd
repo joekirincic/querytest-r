@@ -113,10 +113,12 @@ Conditions that came from Python carry the original exception name in a
 
 \itemize{
 \item \code{querytest_python_version_error}: the installed querytest Python
-package is older than this version of the R package supports. Its
-\code{found} field holds the installed version and \code{supported} the range.
-It happens only in a Python you manage yourself: upgrade querytest there.
-(A newer version than tested only warns: see \link{querytest_warning}.)
+package is older than this version of the R package supports, or lacks
+something it needs whatever its version, as a build from source may. Its
+\code{found} field holds the installed version and \code{supported} the range. An
+older one is only met in a Python you manage yourself: upgrade querytest
+there. (A newer version than tested only warns, unless it lacks what is
+needed: see \link{querytest_warning}.)
 \item \code{querytest_dependency_error}: an R package a function needs is not
 installed, such as testthat for \code{\link[=expect_query_result]{expect_query_result()}}.
 }

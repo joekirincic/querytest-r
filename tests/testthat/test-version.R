@@ -223,3 +223,65 @@ test_that("the bridge finds querytest's type enum under either name", {
   # And the installed querytest's, whichever it is called.
   expect_true(all(c("DATE", "TIMESTAMPTZ", "DECIMAL") %in% sqlglot_type_names()))
 })
+
+test_that("a querytest without what the bridge needs is an unsupported version", {
+  skip_if_no_querytest()
+  typed <- list(t = mock_table(data.frame(a = 1L), types = list(A = "BIGINT")))
+  unsupported <- function(problem, mocks = typed) {
+    err <- expect_error(
+      render_mocked("SELECT * FROM t", mocks, "duckdb"),
+      class = "querytest_python_version_error"
+    )
+    found <- installed_querytest_version()
+    expect_equal(err$found, found)
+    expect_equal(err$supported, querytest_py_supported())
+    expect_identical(err$call[[1]], quote(render_mocked))
+    msg <- conditionMessage(err)
+    expect_match(
+      msg,
+      paste0(
+        "The installed querytest Python package, version ", found, ", cannot be used ",
+        "with this version of the R package: ", problem, ". The R package needs ",
+        "querytest >= 0.4.0, < 0.5.0."
+      ),
+      fixed = TRUE
+    )
+    expect_no_match(msg, "Python raised")
+  }
+  local({
+    local_python_attr("querytest.mocks", "link_types")
+    unsupported("it has no `querytest.mocks.link_types()`")
+    # What does not need it still works.
+    expect_type(render_mocked("SELECT * FROM t", list(t = data.frame(a = 1L)), "duckdb"), "character")
+  })
+  local({
+    local_python_attr("querytest.mocks", "link_types", "lambda columns, names: None")
+    unsupported("its `querytest.mocks.link_types()` takes other arguments")
+  })
+  local({
+    local_python_attr("querytest.mocks", "link_types", "lambda *args: ({}, ())")
+    unsupported("its `querytest.mocks.link_types()` returns something else")
+  })
+  local({
+    local_python_attr("querytest.matching", "normalize_column")
+    empty <- list(t = data.frame(a = integer(), b = integer()))
+    unsupported("it has no `querytest.matching.normalize_column()`", empty)
+  })
+  # As it was: the attributes are back.
+  expect_match(render_mocked("SELECT * FROM t", typed, "duckdb"), "CAST(1 AS BIGINT) AS a", fixed = TRUE)
+})
+
+test_that("the way out of an unsupported version depends on which it is", {
+  supported <- c(min = "0.4.0", below = "0.5.0")
+  msg <- function(found) {
+    err <- expect_error(
+      unsupported_querytest("it has no `f()`", found, supported),
+      class = "querytest_python_version_error"
+    )
+    conditionMessage(err)
+  }
+  expect_match(msg("0.4.0.dev0"), "reticulate::py_install(\"querytest>=0.4.0\")", fixed = TRUE)
+  expect_match(msg("0.4.0.dev0"), "built from source before the release", fixed = TRUE)
+  expect_match(msg("0.5.0"), "reticulate::py_require(\"querytest<0.5.0\")", fixed = TRUE)
+  expect_no_match(msg("0.5.0"), "py_install")
+})

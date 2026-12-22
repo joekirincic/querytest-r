@@ -214,25 +214,121 @@ test_that("suggestions appear in analyze(), strict and the passthrough error", {
   expect_length(analyze(q, list(analytics.orders = orders), "postgres")$suggestions, 0)
 })
 
-test_that("the bridge reads which name typed which column from querytest itself", {
+test_that("R gets from querytest which name types which column", {
   skip_if_no_querytest()
-  link <- function(columns, names, dialect) {
-    split <- list(
-      rows = list(t = as.data.frame(stats::setNames(as.list(rep(1L, length(columns))), columns),
-                                    check.names = FALSE)),
-      types = list(t = stats::setNames(rep("INT", length(names)), names))
-    )
-    match_mock_types(split, dialect)$t
-  }
-  # Snowflake folds a bare name to upper case; the exact name is a last resort.
   expect_equal(
     link(c("amount", "Note", "id"), c("ID", "AMOUNT", "status", "Note"), "snowflake"),
     list(applied = c(amount = "AMOUNT", Note = "Note", id = "ID"), ignored = "status")
   )
-  # More names than querytest has types to stand in for them: a second run.
+  # One column and one name: neither may reach Python as a bare string.
+  expect_equal(link("ab", "AB", "duckdb"), list(applied = c(ab = "AB"), ignored = character()))
+  # A data frame with no rows has its own columns.
+  expect_equal(
+    link(c("a", "b"), c("c", "B"), "duckdb", nrow = 0L),
+    list(applied = c(b = "B"), ignored = "c")
+  )
+})
+
+test_that("each of many names types its own column", {
+  skip_if_no_querytest()
+  # More than querytest has types (130 or so), in an order of their own.
   names <- sprintf("c%03d", 1:300)
+  expect_equal(
+    link(rev(names), names, "duckdb"),
+    list(applied = stats::setNames(rev(names), rev(names)), ignored = character())
+  )
+  expect_equal(
+    link(rev(toupper(names)), names, "duckdb"),
+    list(applied = stats::setNames(rev(names), toupper(rev(names))), ignored = character())
+  )
   expect_equal(
     link(c("C250", "c007", "x"), names, "duckdb"),
     list(applied = c(C250 = "c250", c007 = "c007"), ignored = setdiff(names, c("c250", "c007")))
   )
+})
+
+test_that("the source dialect decides which column a name types", {
+  skip_if_no_querytest()
+  # A column (quoted or not) and a name; whether the name types it. No two of
+  # the first four dialects agree on every pair, and MySQL's column names
+  # ignore case though its table names may not.
+  pairs <- list(
+    c("amount", "AMOUNT"), c('"AMOUNT"', "amount"), c('"amount"', "AMOUNT"), c('"Amount"', "AMOUNT")
+  )
+  expected <- list(
+    postgres = c(TRUE, FALSE, TRUE, FALSE),
+    snowflake = c(TRUE, TRUE, FALSE, FALSE),
+    clickhouse = c(FALSE, FALSE, FALSE, FALSE),
+    duckdb = c(TRUE, TRUE, TRUE, TRUE),
+    mysql = c(TRUE, TRUE, TRUE, TRUE),
+    starrocks = c(TRUE, TRUE, TRUE, TRUE),
+    "duckdb, normalization_strategy = case_sensitive" = c(FALSE, FALSE, FALSE, FALSE)
+  )
+  for (dialect in names(expected)) {
+    typed <- vapply(pairs, function(p) length(link(p[[1]], p[[2]], dialect)$applied) == 1L, NA)
+    expect_equal(typed, expected[[dialect]], label = dialect)
+  }
+  # And through the public functions.
+  ignored <- function(dialect) {
+    m <- list(orders = mock_table(
+      data.frame(`"AMOUNT"` = 1L, id = 1L, check.names = FALSE),
+      types = list(amount = "BIGINT", id = "BIGINT")
+    ))
+    plan <- analyze("SELECT id FROM orders", m, dialect)
+    length(plan$ignored_types)
+  }
+  expect_equal(ignored("snowflake"), 0L)
+  expect_equal(ignored("postgres"), 1L)
+})
+
+test_that("a data frame's columns reach querytest as a list, or as None", {
+  skip_if_no_querytest()
+  # querytest's analyze() calls it again, with what R then sends: the first
+  # call is R's own.
+  reticulate::py_run_string("_qt_seen = []")
+  local_python_attr(
+    "querytest.mocks", "link_types",
+    paste0(
+      "(lambda old: lambda label, columns, names, dialect: ",
+      "_qt_seen.append(repr((label, columns, names, dialect))) ",
+      "or old(label, columns, names, dialect))(_qt_old)"
+    )
+  )
+  seen <- function(df) {
+    m <- list(t = mock_table(df, types = list(b = "INT", a = "INT")))
+    reticulate::py_run_string("_qt_seen.clear()")
+    plan <- analyze("SELECT * FROM t", m, "duckdb")
+    list(reticulate::py_eval("_qt_seen[0]"), unlist(plan$ignored_types, use.names = FALSE))
+  }
+  expect_equal(seen(data.frame(a = 1:2)), list("('t', ['a'], ['b', 'a'], 'duckdb')", "b"))
+  expect_equal(seen(data.frame(a = integer())), list("('t', ['a'], ['b', 'a'], 'duckdb')", "b"))
+  # Rows and no columns: no column to type.
+  expect_equal(seen(data.frame(row.names = 1:2)), list("('t', [], ['b', 'a'], 'duckdb')", c("b", "a")))
+  # Neither: the names are the columns.
+  expect_equal(seen(data.frame()), list("('t', None, ['b', 'a'], 'duckdb')", NULL))
+})
+
+test_that("two names of which one could apply are the user's mistake", {
+  skip_if_no_querytest()
+  for (df in list(data.frame(x = 1L), data.frame())) {
+    err <- expect_error(
+      analyze("SELECT * FROM t", list(t = mock_table(df, types = list(x = "INT", X = "INT"))), "duckdb"),
+      class = "querytest_invalid_schemas_error"
+    )
+    expect_equal(err$python_class, "InvalidSchemasError")
+  }
+})
+
+test_that("a bug in what R sends to be matched is a querytest_python_error", {
+  skip_if_no_querytest()
+  err <- expect_error(
+    bridge_call("match_types", "t", "ab", list("a"), "duckdb"),
+    class = "querytest_python_error"
+  )
+  expect_equal(err$python_class, "TypeError")
+  err <- expect_error(
+    bridge_call("match_types", "t", list("a", "a"), list("a"), "duckdb"),
+    class = "querytest_python_error"
+  )
+  expect_equal(err$python_class, "ValueError")
 })

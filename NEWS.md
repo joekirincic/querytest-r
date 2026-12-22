@@ -37,7 +37,10 @@
 * querytest now needs Python querytest 0.4.0 or later, the first release
   with `mock_table()`, and is tested with 0.4.x. An environment reticulate
   manages needs nothing from you once 0.4.0 is on PyPI; in a Python you
-  manage, run `reticulate::py_install("querytest>=0.4.0")` (#107).
+  manage, run `reticulate::py_install("querytest>=0.4.0")`. A Python
+  querytest that lacks something this package needs, whatever its version
+  number, is a `querytest_python_version_error` that says what is missing
+  and which versions to install (#107).
 
 ## New features
 

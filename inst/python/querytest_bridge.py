@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import contextlib as _contextlib
 import datetime as _dt
+import importlib as _importlib
+import inspect as _inspect
 import logging as _logging
 import re as _re
 import traceback as _tb
@@ -102,7 +104,7 @@ def _mocks(payload: Any, types: Any = None) -> dict[str, Any]:
     """The mocks for querytest: each mock's rows, wrapped in `mock_table` when
     R sends column types for it (querytest-r#107). R has already matched the
     types to the data frame's columns, so they are keyed by its column names,
-    or, for a mock with no columns, are its columns."""
+    or, for a mock with no rows and no columns, are its columns."""
     if not payload:  # an empty R list() arrives as [] rather than {}
         return {}
     types = dict(types) if types else {}
@@ -329,10 +331,8 @@ def _key_for(name, dialect):
     """A mock key that normalizes to the normalized table name `name`: `name`
     itself when it round-trips, otherwise every part quoted (so a quoted,
     case-sensitive table such as "Orders" gets the key '"Orders"')."""
-    from querytest.matching import normalize_key
-
     try:
-        if normalize_key(name, dialect) == name:
+        if _qt.normalize_key(name, dialect) == name:
             return name
     except Exception:
         pass
@@ -343,15 +343,13 @@ def _key_for(name, dialect):
 
 
 def _match_tables(sql, mock_keys, dialect):
-    from querytest.matching import normalize_key
-
     mock_keys = _as_list(mock_keys) if mock_keys else []
     # Keys only: querytest validates every mocks key here (MockKeyError for
     # a malformed or duplicate-normalizing one).
     plan = _qt.analyze(sql, {k: [] for k in mock_keys}, dialect)
     passthrough = sorted(plan.passthrough)
     return {
-        "mock_keys": [normalize_key(k, dialect) for k in mock_keys],
+        "mock_keys": [_qt.normalize_key(k, dialect) for k in mock_keys],
         "mocked": sorted(plan.mocked),
         "passthrough": passthrough,
         "unused_mocks": sorted(plan.unused_mocks),
@@ -367,66 +365,69 @@ def match_tables(sql, mock_keys, dialect):
     return _call(_match_tables, sql, mock_keys, dialect, _dialect=dialect)
 
 
+class UnsupportedQuerytest(Exception):
+    """The installed querytest lacks a function this bridge needs, or has a
+    different one under its name. R turns it into the condition for an
+    unsupported version of querytest (R/version.R), not a "Python raised"."""
+
+
+def _contracted(module, name, *args):
+    """querytest's function `name` in `module`, ready to be called with
+    `args`. For the two functions that are a contract with this bridge rather
+    than user API: ``querytest.mocks.link_types`` and
+    ``querytest.matching.normalize_column`` (querytest-py's ADR 0012).
+
+    Whether it takes `args` is asked of its signature, before the call: a
+    TypeError from the call itself is what it raises for a bug on this side,
+    and has to reach R as that."""
+    path = f"{module}.{name}"
+    try:
+        fn = getattr(_importlib.import_module(module), name)
+    except (ImportError, AttributeError):
+        raise UnsupportedQuerytest(f"it has no `{path}()`") from None
+    try:
+        _inspect.signature(fn).bind(*args)
+    except TypeError:
+        raise UnsupportedQuerytest(f"its `{path}()` takes other arguments") from None
+    return fn
+
+
 def _match_types(label, columns, names, dialect):
-    from querytest.mocks import match_types
-
-    columns = _as_list(columns) if columns else []
-    names = _as_list(names) if names else []
-    # querytest's own matching, run on a stand-in row with the data frame's
-    # columns, so that a data frame with no rows has its own columns too: the
-    # rows decide the columns. This raises querytest's own
-    # InvalidSchemasError for two names of which only one could apply.
-    #
-    # The types are stand-ins as well (R checks each type that applies
-    # itself, with suggestions): each name gets a QueryTestType member of its
-    # own, so the type match_types returns for a column says which name it
-    # took. match_types links names to columns by name alone, so the
-    # stand-ins change nothing else. With more names than members, a second
-    # run gives each name's index its next base-len(members) digit.
-    rows = [dict.fromkeys(columns)] if columns else []
-    members = list(_TYPES)
-    size = len(members)
-    if len(names) > size * size:
-        raise ValueError(
-            f"mock {label!r} has {len(names)} `types` entries; the R package "
-            f"takes at most {size * size}"
-        )
-    position = {m.value: i for i, m in enumerate(members)}
-
-    def run(digit):
-        stand_ins = {
-            name: members[(i // size**digit) % size] for i, name in enumerate(names)
-        }
-        return match_types(label, rows, stand_ins, dialect)
-
-    matched = run(0)
-    if not columns:  # a mock with no columns takes them all from `types`
-        return {"applied": {n: n for n in names}, "ignored": []}
-    index = {c: position[t.this] for c, t in matched.schema.items()}
-    if len(names) > size:
-        high = run(1).schema
-        index = {c: i + size * position[high[c].this] for c, i in index.items()}
-    return {
-        "applied": {c: names[index[c]] for c in columns if c in index},
-        "ignored": list(matched.ignored),
-    }
-
-
-def _fold_columns(columns, dialect):
-    from querytest.matching import normalize_column
-
-    return [normalize_column(c, dialect) for c in (_as_list(columns) if columns else [])]
-
-
-def fold_columns(columns, dialect):
-    """Each mock column name as querytest resolves it in `dialect`, as for
-    the columns of a mock with no rows: two that fold alike are one column."""
-    return _call(_fold_columns, columns, dialect, _dialect=dialect)
+    link_types = _contracted(
+        "querytest.mocks", "link_types", label, columns, names, dialect
+    )
+    links = link_types(label, columns, names, dialect)
+    try:  # by name: the result may gain fields
+        applied, ignored = links.columns, links.ignored
+    except AttributeError:
+        raise UnsupportedQuerytest(
+            "its `querytest.mocks.link_types()` returns something else"
+        ) from None
+    return {"applied": dict(applied), "ignored": list(ignored)}
 
 
 def match_types(label, columns, names, dialect):
     """For a mock with `types` (querytest-r#107): which column of the data
     frame each `types` name types, by querytest's rule, as `applied` (column
     -> name, in column order), and the names that type no column, as
-    `ignored`. With no columns, every name is a column."""
+    `ignored`.
+
+    `columns` and `names` are lists, passed on as they come, so that one R
+    sent wrongly is refused rather than guessed at. `columns` is None, R's
+    NULL, for a data frame with neither rows nor columns, which takes every
+    name as a column, and an empty list for one with rows but no columns,
+    which takes none."""
     return _call(_match_types, label, columns, names, dialect, _dialect=dialect)
+
+
+def _fold_columns(columns, dialect):
+    normalize_column = _contracted(
+        "querytest.matching", "normalize_column", "", dialect
+    )
+    return [normalize_column(c, dialect) for c in _as_list(columns)]
+
+
+def fold_columns(columns, dialect):
+    """Each mock column name as querytest resolves it in `dialect`, as for
+    the columns of a mock with no rows: two that fold alike are one column."""
+    return _call(_fold_columns, columns, dialect, _dialect=dialect)

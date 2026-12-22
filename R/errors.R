@@ -62,6 +62,9 @@ qt_abort <- function(class, message, call = NULL, ...) {
 # Python traceback on the condition, out of sight but recoverable.
 abort_from_python <- function(result, call = NULL) {
   py_class <- result$error_class
+  if (identical(py_class, "UnsupportedQuerytest")) {
+    unsupported_querytest(result$message, call = call)
+  }
   if (is.na(python_error_classes[py_class])) {
     qt_abort(
       "querytest_python_error",
@@ -184,10 +187,12 @@ abort_from_python <- function(result, call = NULL) {
 #'
 #' @section Version and setup errors:
 #' * `querytest_python_version_error`: the installed querytest Python
-#'   package is older than this version of the R package supports. Its
-#'   `found` field holds the installed version and `supported` the range.
-#'   It happens only in a Python you manage yourself: upgrade querytest there.
-#'   (A newer version than tested only warns: see [querytest_warning].)
+#'   package is older than this version of the R package supports, or lacks
+#'   something it needs whatever its version, as a build from source may. Its
+#'   `found` field holds the installed version and `supported` the range. An
+#'   older one is only met in a Python you manage yourself: upgrade querytest
+#'   there. (A newer version than tested only warns, unless it lacks what is
+#'   needed: see [querytest_warning].)
 #' * `querytest_dependency_error`: an R package a function needs is not
 #'   installed, such as testthat for [expect_query_result()].
 #'

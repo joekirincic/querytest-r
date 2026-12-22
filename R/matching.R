@@ -26,8 +26,12 @@ match_tables <- function(sql, mocks, dialect, call = NULL) {
 # frame's columns each `types` name types, by querytest's own rule (the
 # source dialect's identifier folding; see ?mock_table): `applied`, a
 # character vector of names keyed by column, in column order, and `ignored`,
-# the names that type no column. A mock with no columns takes every name as
-# a column. Mocks with no types get NULL.
+# the names that type no column. Mocks with no types get NULL.
+#
+# The rows decide the columns, and a data frame with no rows still has its
+# own. One with neither rows nor columns takes every name as a column, which
+# querytest is asked for with NULL (None in Python) for the columns; one with
+# rows but no columns takes none, which is an empty list.
 match_mock_types <- function(split, dialect, call = NULL) {
   out <- lapply(names(split$types), function(table) {
     given <- split$types[[table]]
@@ -35,14 +39,9 @@ match_mock_types <- function(split, dialect, call = NULL) {
       return(NULL)
     }
     df <- split$rows[[table]]
-    if (ncol(df) == 0L && nrow(df) > 0L) {
-      # The rows decide the columns, and there are none: every name is
-      # ignored, as querytest-py ignores them for rows of empty dicts.
-      return(list(applied = character(), ignored = names(given)))
-    }
+    columns <- if (nrow(df) > 0L || ncol(df) > 0L) as.list(names(df))
     v <- bridge_call(
-      "match_types", table, as.list(names(split$rows[[table]])),
-      as.list(names(given)), dialect,
+      "match_types", table, columns, as.list(names(given)), dialect,
       call = call
     )
     applied <- v$applied
