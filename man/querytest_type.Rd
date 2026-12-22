@@ -37,9 +37,12 @@ strings:
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{mock_table(orders, types = list(id = "INT", placed = querytest_type("DATE")))
 }\if{html}{\out{</div>}}
 
-Not in \code{c()}: \code{c()} turns it into a plain string, which is read in the
-dialect again. A \code{c()} that starts with one is an error that says so, and
-\code{\link[=mock_table]{mock_table()}} refuses a \code{types} made with \code{c()} whatever comes first.
+Not in \code{c()}, which turns it into a plain string, read in the dialect
+again. A \code{c()} that starts with a \code{querytest_type()} is an error that says
+so, and \code{\link[=mock_table]{mock_table()}} refuses a character vector. To add to a list of
+types, join two lists, \code{c(types, list(placed = querytest_type("DATE")))}:
+\code{c(types, placed = querytest_type("DATE"))} gives a list that holds the
+plain string \code{"DATE"}, which nothing can detect.
 }
 
 \section{Type names}{

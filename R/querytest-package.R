@@ -22,8 +22,11 @@
 #' * [analyze()] reports which tables were mocked, which pass through to
 #'   the real database, and which mocks matched nothing, without rendering.
 #'
-#' [to_sql()] and [translation_gaps()] work on the plan [analyze()] returns.
-#' Errors are classed conditions, described in [querytest_error].
+#' A mock is a data frame, or a [mock_table()] where a column needs a type its
+#' values cannot give. [expect_query_result()] compares a query's rows with
+#' the rows you expect, in a testthat test. [to_sql()] and
+#' [translation_gaps()] work on the plan [analyze()] returns. Errors are
+#' classed conditions, described in [querytest_error].
 #'
 #' @section Vocabulary:
 #' querytest's documentation uses the terms defined in the Python package's

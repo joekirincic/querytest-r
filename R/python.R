@@ -80,7 +80,7 @@ querytest_requirement <- function() paste0("querytest>=", querytest_py_version)
 #' * ignore it and let reticulate build an environment: run
 #'   `Sys.setenv(RETICULATE_PYTHON = "managed")` at the start of the R session,
 #'   or put `RETICULATE_PYTHON=managed` in your `.Renviron`; or
-#' * install querytest in it: `reticulate::py_install("querytest")`.
+#' * install querytest in it: `reticulate::py_install("querytest>=0.4.0")`.
 #'
 #' @section Offline and locked-down machines:
 #' The first call needs the network, on Windows, macOS and Linux alike: uv,
@@ -95,9 +95,9 @@ querytest_requirement <- function() paste0("querytest>=", querytest_py_version)
 #'   `Sys.setenv(UV_INDEX_URL = "https://pypi.example.com/simple")`, so the
 #'   packages come from there; uv itself and Python still have to come from
 #'   somewhere, or be installed already.
-#' * Install querytest (`pip install querytest`) into a Python 3.12 or later
-#'   you already have, from wherever you get Python packages, and point
-#'   `RETICULATE_PYTHON` at that Python.
+#' * Install querytest (`pip install "querytest>=0.4.0"`) into a Python 3.12
+#'   or later you already have, from wherever you get Python packages, and
+#'   point `RETICULATE_PYTHON` at that Python.
 #'
 #' DuckDB also downloads extensions on first use, from
 #' `extensions.duckdb.org`: `icu` for time zones and `current_date`, `json`
@@ -108,7 +108,8 @@ querytest_requirement <- function() paste0("querytest>=", querytest_py_version)
 #' Each version of the R package needs a minimum version of the Python package
 #' and is tested with it and later versions up to the next minor release: for
 #' 0.4.0, versions 0.4.0 up to (not including) 0.5.0. The first call that needs
-#' Python checks the version in use. An older one is a
+#' Python checks the version in use, which `querytest_available()` does not.
+#' An older one, or one that lacks a function the R package needs, is a
 #' `querytest_python_version_error`; a newer one, a
 #' `querytest_python_version_warning`.
 #'

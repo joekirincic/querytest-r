@@ -31,8 +31,11 @@ querytest:
 the real database, and which mocks matched nothing, without rendering.
 }
 
-\code{\link[=to_sql]{to_sql()}} and \code{\link[=translation_gaps]{translation_gaps()}} work on the plan \code{\link[=analyze]{analyze()}} returns.
-Errors are classed conditions, described in \link{querytest_error}.
+A mock is a data frame, or a \code{\link[=mock_table]{mock_table()}} where a column needs a type its
+values cannot give. \code{\link[=expect_query_result]{expect_query_result()}} compares a query's rows with
+the rows you expect, in a testthat test. \code{\link[=to_sql]{to_sql()}} and
+\code{\link[=translation_gaps]{translation_gaps()}} work on the plan \code{\link[=analyze]{analyze()}} returns. Errors are
+classed conditions, described in \link{querytest_error}.
 }
 
 \section{Vocabulary}{

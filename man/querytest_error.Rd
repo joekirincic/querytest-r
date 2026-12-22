@@ -23,17 +23,22 @@ data frame of \code{table} and \code{column}.
 \item \code{querytest_ambiguous_type_error}: a value cannot be written in SQL for
 the dialect rendered: a \code{NaN} rendered for SQLite (a SQLite \code{connection} in
 \code{\link[=run_mocked]{run_mocked()}}, or \code{to_sql(plan, "sqlite")}).
-\item \code{querytest_mock_shape_error}: a mock's column names are empty or
-duplicated, a mock with no rows has two columns that are one column in
-the source dialect (\code{x} and \code{X} on DuckDB), a \code{\link[=mock_table]{mock_table()}} \code{types}
-entry has no name, or, when the mock is rendered, its \code{types} names none
-of the data frame's columns: they are usually another table's types,
-and the message gives the column a name was probably meant for, if one
-is spelled nearly like it, or the data frame has rows but no columns.
-That case has the mock key in its \code{table} field and the \code{types} names in
-\code{columns}. A \code{types} name for a column the data frame does not have is
-not otherwise an error: it is ignored, and \code{\link[=analyze]{analyze()}} lists it in
-\code{ignored_types}.
+\item \code{querytest_mock_shape_error}: a mock's columns, or the names in its
+\code{\link[=mock_table]{mock_table()}} \code{types}, cannot be used:
+\itemize{
+\item a column or a \code{types} entry has no name, or two columns have the
+same name;
+\item the mock has no rows, and two of its columns are one column in the
+source dialect (\code{x} and \code{X} on DuckDB);
+\item \code{types} names none of the mock's columns, usually because they are
+another table's types. This is raised when the mock is rendered, and
+suggests the column that a nearly matching name was meant for. If
+only some names match no column, there is no error: \code{\link[=analyze]{analyze()}}
+lists those in \code{ignored_types}.
+}
+
+In the last two cases the \code{table} field holds the mock key, and
+\code{columns} the two columns or the \code{types} names.
 \item \code{querytest_unmocked_table_error}: with \code{strict = TRUE}, a mock key
 matched no table (an \emph{unused mock}). The message suggests the table it
 was probably meant for, such as \code{analytics.orders} for \code{orders}.
@@ -58,12 +63,12 @@ identifier), or two keys name the same table after normalization
 (\code{Orders} and \code{orders} in Postgres). It also carries
 \code{querytest_invalid_mocks_error}.
 \item \code{querytest_schema_type_error}: a \code{\link[=mock_table]{mock_table()}} \code{types} entry is not a
-SQL type: not a single string or \code{\link[=querytest_type]{querytest_type()}} (from
-\code{mock_table()}, as is a \code{types} that is not a named \code{list()}), or, for an
-entry that applies to a column, a string that is not a type in the
-source dialect or an unknown \code{querytest_type()} name (when the mock is
-used, with suggestions). It also carries
-\code{querytest_invalid_schemas_error}.
+SQL type. \code{mock_table()} raises it for a \code{types} that is not a \code{list()},
+and for an entry that is not a single string or a \code{\link[=querytest_type]{querytest_type()}}.
+Any function that uses the mock raises it, with suggestions, for a
+string that is not a type in the source dialect or an unknown
+\code{querytest_type()} name, if the entry applies to a column. It also
+carries \code{querytest_invalid_schemas_error}.
 \item \code{querytest_mock_too_large_error}: a mock has more rows than the target
 engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
@@ -79,16 +84,18 @@ frame.
 \item \code{querytest_unsupported_column_error}: a mock column has a class querytest
 cannot send to SQL, such as a list-column or \code{difftime} (or an
 \code{integer64} column when bit64 is not installed).
-\item \code{querytest_invalid_schemas_error}: a \code{\link[=mock_table]{mock_table()}} \code{types} is
-malformed: it names a column twice, or two of its names are the same
-column in the source dialect and only one of them could apply (\code{x} and
-\code{X} on DuckDB). Every \code{querytest_schema_type_error} is one too.
+\item \code{querytest_invalid_schemas_error}: a \code{\link[=mock_table]{mock_table()}} \code{types} names a
+column twice, or has two names of which only one could apply because
+they are one column in the source dialect (\code{x} and \code{X} on DuckDB); or a
+\code{\link[=querytest_type]{querytest_type()}} was put in \code{c()}. Every \code{querytest_schema_type_error}
+is one too.
 \item \code{querytest_invalid_argument_error}: another argument is invalid: of the
 wrong type, an unknown dialect name, a \code{connection} that is not a live
-DBI connection, or an argument or option that was renamed or removed
-(such as \code{con}, now \code{connection}, or \code{schemas}, now \code{\link[=mock_table]{mock_table()}}),
-which names its replacement. Dialect and \code{connection} errors, and those
-for a removed argument, name the argument in an \code{argument} field.
+DBI connection, an argument the function does not have, or an argument
+or option that was renamed or removed (such as \code{con}, now \code{connection},
+or \code{schemas}, now \code{\link[=mock_table]{mock_table()}}), whose message names the replacement.
+Dialect and \code{connection} errors, and those for a removed argument, name
+the argument in an \code{argument} field.
 \item \code{querytest_passthrough_error}: \code{run_mocked()} with \code{connection = NULL} on a
 query that reads an unmocked table.
 \item \code{querytest_execution_error}: the database rejected the rewritten query
@@ -115,12 +122,12 @@ Conditions that came from Python carry the original exception name in a
 
 \itemize{
 \item \code{querytest_python_version_error}: the installed querytest Python
-package is older than this version of the R package supports, or lacks
-something it needs whatever its version, as a build from source may. Its
-\code{found} field holds the installed version and \code{supported} the range. An
-older one is only met in a Python you manage yourself: upgrade querytest
-there. (A newer version than tested only warns, unless it lacks what is
-needed: see \link{querytest_warning}.)
+package is older than this version of the R package supports, or lacks a
+function it needs, as a build from source may whatever its version
+number. The message says what to install; the \code{found} field holds the
+installed version and \code{supported} the range. You meet an older one only
+in a Python you manage yourself. (A version newer than tested is
+otherwise a warning: see \link{querytest_warning}.)
 \item \code{querytest_dependency_error}: an R package a function needs is not
 installed, such as testthat for \code{\link[=expect_query_result]{expect_query_result()}}.
 }

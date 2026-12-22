@@ -30,9 +30,12 @@
 #' mock_table(orders, types = list(id = "INT", placed = querytest_type("DATE")))
 #' ```
 #'
-#' Not in `c()`: `c()` turns it into a plain string, which is read in the
-#' dialect again. A `c()` that starts with one is an error that says so, and
-#' [mock_table()] refuses a `types` made with `c()` whatever comes first.
+#' Not in `c()`, which turns it into a plain string, read in the dialect
+#' again. A `c()` that starts with a `querytest_type()` is an error that says
+#' so, and [mock_table()] refuses a character vector. To add to a list of
+#' types, join two lists, `c(types, list(placed = querytest_type("DATE")))`:
+#' `c(types, placed = querytest_type("DATE"))` gives a list that holds the
+#' plain string `"DATE"`, which nothing can detect.
 #'
 #' @section Type names:
 #' The names are those of the installed querytest Python package (and so of

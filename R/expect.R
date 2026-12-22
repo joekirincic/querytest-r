@@ -46,8 +46,8 @@
 #' translated (with `select_cte` too, if you passed it), and
 #' `render_mocked(..., pretty = TRUE)` for one that ran as written.
 #'
-#' If the mocks cannot be shortened this way, the SQL is shown in full, mock
-#' rows first, and the last line says where to see the rest only when lines
+#' If the query reads no mock, or querytest cannot shorten the mocks this
+#' way, the SQL is shown as it ran, and there is a last line only when lines
 #' were cut.
 #'
 #' @section Snapshots:
@@ -59,8 +59,9 @@
 #' @inheritParams run_mocked
 #' @param expected A data frame (or tibble) of the rows you expect.
 #' @param ... Other arguments to [run_mocked()], by name:
-#'   `strict_translation`, `select_cte`, `connection`, `params`, `pretty`. The dialect
-#'   the query runs in follows from `connection`, as in [run_mocked()].
+#'   `strict_translation`, `select_cte`, `connection`, `params`, `pretty`.
+#'   The dialect the query runs in follows from `connection`, as in
+#'   [run_mocked()].
 #' @param strict As in [run_mocked()]: `TRUE` by default (or the
 #'   `querytest.strict` option), so a mock key that matches nothing is an
 #'   error rather than a test of the wrong table.

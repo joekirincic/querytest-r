@@ -8,18 +8,18 @@
 #'
 #' Most mocks need no types: a column's SQL type comes from its values, or
 #' from its R class (see "Mocks and types" in [render_mocked()]). Wrap a data
-#' frame in `mock_table()` only for a column whose type cannot be inferred
-#' (an entirely-`NA` logical column), for an exact type (`DECIMAL(12, 2)`,
-#' `TIMESTAMPTZ`, `VARCHAR(10)`), or for a mock with no rows and no
-#' columns, whose columns come from `types`. Use the result as a value of `mocks`, beside
-#' plain data frames:
+#' frame in `mock_table()` only for a column whose type cannot be inferred (an
+#' entirely-`NA` logical column), for an exact type (`DECIMAL(12, 2)`,
+#' `TIMESTAMPTZ`, `VARCHAR(10)`), or for an empty mock whose columns are to
+#' come from `types`. Use the result as a value of `mocks`, beside plain data
+#' frames:
 #'
 #' ```r
 #' run_mocked(
 #'   sql,
 #'   mocks = list(
 #'     "crm.customers" = customers,
-#'     "sales.orders"  = mock_table(orders, types = list(amount = "DECIMAL(12,2)"))
+#'     "sales.orders"  = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
 #'   ),
 #'   source_dialect = "postgres"
 #' )
@@ -48,49 +48,56 @@
 #' name. Two names of which only one could apply (`x` and `X` on DuckDB) are
 #' a `querytest_invalid_schemas_error`.
 #'
-#' Two things are errors only when the mock is rendered (by
-#' [render_mocked()], [run_mocked()], [to_sql()] or [expect_query_result()])
-#' for a query that reads it; [analyze()] does not raise them:
+#' @section When a type is wrong or missing:
+#' Two mistakes are errors only when a query that reads the mock is rendered
+#' (by [render_mocked()], [run_mocked()], [to_sql()] or
+#' [expect_query_result()]):
 #'
 #' * `types` names none of the data frame's columns: a
-#'   `querytest_mock_shape_error`, since it is most likely another table's
+#'   `querytest_mock_shape_error`, since they are most likely another table's
 #'   types. [analyze()] lists the names in `ignored_types` instead.
-#' * An entirely-`NA` logical column with no type: a
+#' * An entirely-`NA` logical column has no type: a
 #'   `querytest_missing_schema_error`, which names a `types` entry spelled
 #'   nearly like the column, if there is one.
 #'
-#' A type string that is not a SQL type in the source dialect, for a name
-#' that applies, is a `querytest_schema_type_error` wherever the mock is
-#' used, [analyze()] and [translation_gaps()] included, as in Python
-#' querytest. An entry that applies to no column is never read, so it may
-#' hold a type querytest cannot read, such as a Postgres enum.
+#' A type string that is not a SQL type in the source dialect is a
+#' `querytest_schema_type_error` wherever the mock is used, [analyze()] and
+#' [translation_gaps()] included. Only the entries that apply to a column are
+#' read, so an ignored one may hold a type querytest cannot read, such as a
+#' Postgres enum.
 #'
-#' @section A mock with no rows or no columns:
-#' A data frame with neither rows nor columns, `data.frame()`, takes its
-#' columns from `types`, all of them, in order:
+#' @section Empty mocks:
+#' For a table with no rows, a data frame that has its columns is enough, such
+#' as `orders[0, ]` or `data.frame(id = integer(), status = character())`. It
+#' keeps its own columns, typed from their R classes where `types` does not
+#' type them.
+#'
+#' `data.frame()`, with neither rows nor columns, takes its columns from
+#' `types`, all of them, in order:
 #' `mock_table(data.frame(), types = list(id = "INT", status = "TEXT"))`.
-#' A data frame with columns and no rows keeps its own columns, typed from
-#' their R classes where `types` does not type them. Two of them that are
-#' one column in the source dialect, such as `x` and `X` on DuckDB, are a
-#' `querytest_mock_shape_error`; with even one row both are rendered, and
-#' DuckDB returns the second as `X_1`.
 #'
-#' A data frame with rows and no columns, such as
-#' `data.frame(row.names = 1:3)`, has no column for `types` to type, as rows
-#' of empty dicts have none in Python querytest: rendering it is a
-#' `querytest_mock_shape_error`, and [analyze()] lists its `types` names in
-#' `ignored_types`.
+#' Two shapes are a `querytest_mock_shape_error`:
 #'
-#' @section A registry of types:
-#' querytest keeps no registry of its own. A list of types for many tables is
-#' an ordinary list of `types` lists, looked up per mock:
+#' * No rows, and two columns that are one column in the source dialect, such
+#'   as `x` and `X` on DuckDB. (With even one row both are rendered, and
+#'   DuckDB returns the second as `X_1`.)
+#' * Rows but no columns, such as `data.frame(row.names = 1:3)`, with
+#'   `types`: there is no column to type. As above, this one is raised when
+#'   the mock is rendered.
+#'
+#' @section Types for many tables:
+#' To keep the column types of many tables in one place, make a list of
+#' `types` lists and look each mock up in it:
 #'
 #' ```r
 #' warehouse <- list(
-#'   "sales.orders" = list(id = "BIGINT", amount = "DECIMAL(12,2)", status = "TEXT")
+#'   "sales.orders" = list(id = "BIGINT", amount = "DECIMAL(12, 2)", status = "TEXT")
 #' )
 #' mock_table(orders, types = warehouse[["sales.orders"]])
 #' ```
+#'
+#' Check the spelling of the table name: R gives `NULL` for a name the list
+#' does not have, and `types = NULL` means no types.
 #'
 #' @param df The mock's rows: a data frame (tibbles and data.tables work
 #'   too), as for a value of `mocks`. It may have no rows, or, with no rows
@@ -99,11 +106,10 @@
 #'   a type string read in the query's `source_dialect`, such as
 #'   `"DECIMAL(18, 2)"`, `"TIMESTAMPTZ"`, `"INT[]"` or
 #'   `"STRUCT(a INT)"` (rendered as written, any case), or a
-#'   [querytest_type()], which names a type the same way in every dialect.
-#'   Always a `list()`, never `c()`: `c()` turns a `querytest_type()` into a
-#'   plain string without a word when it is not first, so a character vector
-#'   is an error that shows the `list()` to write. A bare `"DECIMAL"` takes
-#'   the engine's default precision, which on DuckDB is `DECIMAL(18,3)` and
+#'   [querytest_type()], which names a type the same way in every dialect. A
+#'   character vector, as `c()` makes, is an error that shows the `list()` to
+#'   write; see [querytest_type()] for why. A bare `"DECIMAL"` takes the
+#'   engine's default precision, which on DuckDB is `DECIMAL(18,3)` and
 #'   rounds `0.0001` to `0`: give the precision and scale for money.
 #' @return A `querytest_mock_table`, to use as a value of `mocks`: a list
 #'   holding the data frame as `rows` and the types as `types`.

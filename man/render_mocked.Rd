@@ -102,20 +102,18 @@ Columns typed from their class:\tabular{ll}{
 }
 
 
-So a zero-row mock needs no types, and types for some of its columns are
-fine. A double is a \code{DOUBLE} with or without values, as a Python \code{float}
-is in querytest-py:
-a bare decimal literal such as \code{0.1} would be a \code{DECIMAL} in DuckDB, so
+So an empty mock needs no types: \code{orders[0, ]} will do. A double is a
+\code{DOUBLE} with or without values, as a Python \code{float} is in querytest-py: a
+bare decimal literal such as \code{0.1} would be a \code{DECIMAL} in DuckDB, so
 arithmetic on it would be decimal arithmetic.
 
-The one column that still needs a type given is an \strong{entirely \code{NA}
-logical column} (a bare \code{NA}), because its class is usually not what you
-meant. Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_},
-\code{as.Date(NA)}, ...) or give its type with \code{\link[=mock_table]{mock_table()}}.
+The one column that must be given a type is an \strong{entirely \code{NA} logical
+column} (a bare \code{NA}), because its class is usually not what you meant.
+Type the \code{NA} instead (\code{NA_integer_}, \code{NA_character_}, \code{as.Date(NA)}, ...)
+or give the column's type with \code{\link[=mock_table]{mock_table()}}.
 
-Most mocks are plain data frames. Wrap one in \code{\link[=mock_table]{mock_table()}} only where a
-column needs a type its values and class cannot give: an entirely-\code{NA}
-column, a \code{TIMESTAMPTZ}, an exact \code{DECIMAL(12, 2)}:
+\code{\link[=mock_table]{mock_table()}} is also for a type that no R class has, such as an exact
+\code{DECIMAL(12, 2)} or a \code{TIMESTAMPTZ}. Wrap only the mocks that need it:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{mocks = list(
   customers = customers,
@@ -161,16 +159,20 @@ querytest-py types the same instant, an aware Python \code{datetime}, as a
 \code{POSIXct} labelled UTC, the instant you put in, while its Python driver
 returns one without a time zone; each package picks the type that
 round-trips (see \code{docs/adr/0004-datetime-mock-types-differ-from-python.md}
-in the source repository). A type given with \code{\link[=mock_table]{mock_table()}} (\code{types} in
-Python) pins the type in either.
+in the source repository). A type given with \code{mock_table()} wins in either.
+
+\code{TIMESTAMP} is read in the source dialect. In BigQuery, Databricks, Spark,
+MySQL and StarRocks it names an instant, so there a \code{POSIXct} column is a
+\code{TIMESTAMPTZ} on DuckDB. For a plain \code{TIMESTAMP}, give the column
+\code{querytest_type("TIMESTAMP")} with \code{\link[=mock_table]{mock_table()}}.
 
 A date-time with \strong{no time zone} is the trap.
 \code{as.POSIXct("2024-01-31 21:00:00")}, with no \code{tz}, is read in the machine's
 time zone, so the same fixture is a different instant on a machine in
-another zone, and a test can pass on a laptop and fail in CI. querytest cannot fix that, since the
-instant is decided before it sees the value, so it signals a
-\code{querytest_timezone_warning} naming every such column as \code{table.column},
-once per call. Give the column a zone where you build it (\code{tz = "UTC"}).
+another zone, and a test can pass on a laptop and fail in CI. querytest
+cannot fix that, since the instant is decided before it sees the value, so
+it signals a \code{querytest_timezone_warning} naming every such column as
+\code{table.column}, once per call. Give the column a zone where you build it (\code{tz = "UTC"}).
 If the values are already the instants you mean, as from \code{Sys.time()},
 label them with \code{attr(x, "tzone") <- "UTC"}. To silence the warning
 instead, wrap the call in
@@ -178,10 +180,10 @@ instead, wrap the call in
 \code{POSIXlt} made without \code{tz} while the \code{TZ} environment variable is set
 records that zone's name, so querytest cannot tell it was given none.
 
-For a \code{TIMESTAMPTZ} column, give its type with \code{\link[=mock_table]{mock_table()}}. DuckDB's time-zone-aware
-functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its ICU extension,
-which DuckDB downloads on first use; on a machine without network access
-they fail with an "Extension Autoloading Error". Once ICU is loaded,
+For a \code{TIMESTAMPTZ} column, give its type with \code{\link[=mock_table]{mock_table()}}. DuckDB's
+time-zone-aware functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its
+ICU extension, which DuckDB downloads on first use; on a machine without
+network access they fail with an "Extension Autoloading Error". Once ICU is loaded,
 those functions bucket in the session time zone.
 
 \strong{The default connection of \code{\link[=run_mocked]{run_mocked()}} runs in UTC}, whatever the

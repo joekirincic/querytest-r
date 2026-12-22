@@ -44,20 +44,18 @@
 #' | character or factor, zero rows or all `NA` | `VARCHAR` |
 #' | logical, zero rows | `BOOLEAN` |
 #'
-#' So a zero-row mock needs no types, and types for some of its columns are
-#' fine. A double is a `DOUBLE` with or without values, as a Python `float`
-#' is in querytest-py:
-#' a bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
+#' So an empty mock needs no types: `orders[0, ]` will do. A double is a
+#' `DOUBLE` with or without values, as a Python `float` is in querytest-py: a
+#' bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
 #' arithmetic on it would be decimal arithmetic.
 #'
-#' The one column that still needs a type given is an **entirely `NA`
-#' logical column** (a bare `NA`), because its class is usually not what you
-#' meant. Type the `NA` instead (`NA_integer_`, `NA_character_`,
-#' `as.Date(NA)`, ...) or give its type with [mock_table()].
+#' The one column that must be given a type is an **entirely `NA` logical
+#' column** (a bare `NA`), because its class is usually not what you meant.
+#' Type the `NA` instead (`NA_integer_`, `NA_character_`, `as.Date(NA)`, ...)
+#' or give the column's type with [mock_table()].
 #'
-#' Most mocks are plain data frames. Wrap one in [mock_table()] only where a
-#' column needs a type its values and class cannot give: an entirely-`NA`
-#' column, a `TIMESTAMPTZ`, an exact `DECIMAL(12, 2)`:
+#' [mock_table()] is also for a type that no R class has, such as an exact
+#' `DECIMAL(12, 2)` or a `TIMESTAMPTZ`. Wrap only the mocks that need it:
 #'
 #' ```r
 #' mocks = list(
@@ -100,16 +98,20 @@
 #' `POSIXct` labelled UTC, the instant you put in, while its Python driver
 #' returns one without a time zone; each package picks the type that
 #' round-trips (see `docs/adr/0004-datetime-mock-types-differ-from-python.md`
-#' in the source repository). A type given with [mock_table()] (`types` in
-#' Python) pins the type in either.
+#' in the source repository). A type given with `mock_table()` wins in either.
+#'
+#' `TIMESTAMP` is read in the source dialect. In BigQuery, Databricks, Spark,
+#' MySQL and StarRocks it names an instant, so there a `POSIXct` column is a
+#' `TIMESTAMPTZ` on DuckDB. For a plain `TIMESTAMP`, give the column
+#' `querytest_type("TIMESTAMP")` with [mock_table()].
 #'
 #' A date-time with **no time zone** is the trap.
 #' `as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the machine's
 #' time zone, so the same fixture is a different instant on a machine in
-#' another zone, and a test can pass on a laptop and fail in CI. querytest cannot fix that, since the
-#' instant is decided before it sees the value, so it signals a
-#' `querytest_timezone_warning` naming every such column as `table.column`,
-#' once per call. Give the column a zone where you build it (`tz = "UTC"`).
+#' another zone, and a test can pass on a laptop and fail in CI. querytest
+#' cannot fix that, since the instant is decided before it sees the value, so
+#' it signals a `querytest_timezone_warning` naming every such column as
+#' `table.column`, once per call. Give the column a zone where you build it (`tz = "UTC"`).
 #' If the values are already the instants you mean, as from `Sys.time()`,
 #' label them with `attr(x, "tzone") <- "UTC"`. To silence the warning
 #' instead, wrap the call in
@@ -117,10 +119,10 @@
 #' `POSIXlt` made without `tz` while the `TZ` environment variable is set
 #' records that zone's name, so querytest cannot tell it was given none.
 #'
-#' For a `TIMESTAMPTZ` column, give its type with [mock_table()]. DuckDB's time-zone-aware
-#' functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its ICU extension,
-#' which DuckDB downloads on first use; on a machine without network access
-#' they fail with an "Extension Autoloading Error". Once ICU is loaded,
+#' For a `TIMESTAMPTZ` column, give its type with [mock_table()]. DuckDB's
+#' time-zone-aware functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its
+#' ICU extension, which DuckDB downloads on first use; on a machine without
+#' network access they fail with an "Extension Autoloading Error". Once ICU is loaded,
 #' those functions bucket in the session time zone.
 #'
 #' **The default connection of [run_mocked()] runs in UTC**, whatever the

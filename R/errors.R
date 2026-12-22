@@ -101,17 +101,20 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_ambiguous_type_error`: a value cannot be written in SQL for
 #'   the dialect rendered: a `NaN` rendered for SQLite (a SQLite `connection` in
 #'   [run_mocked()], or `to_sql(plan, "sqlite")`).
-#' * `querytest_mock_shape_error`: a mock's column names are empty or
-#'   duplicated, a mock with no rows has two columns that are one column in
-#'   the source dialect (`x` and `X` on DuckDB), a [mock_table()] `types`
-#'   entry has no name, or, when the mock is rendered, its `types` names none
-#'   of the data frame's columns: they are usually another table's types,
-#'   and the message gives the column a name was probably meant for, if one
-#'   is spelled nearly like it, or the data frame has rows but no columns.
-#'   That case has the mock key in its `table` field and the `types` names in
-#'   `columns`. A `types` name for a column the data frame does not have is
-#'   not otherwise an error: it is ignored, and [analyze()] lists it in
-#'   `ignored_types`.
+#' * `querytest_mock_shape_error`: a mock's columns, or the names in its
+#'   [mock_table()] `types`, cannot be used:
+#'     * a column or a `types` entry has no name, or two columns have the
+#'       same name;
+#'     * the mock has no rows, and two of its columns are one column in the
+#'       source dialect (`x` and `X` on DuckDB);
+#'     * `types` names none of the mock's columns, usually because they are
+#'       another table's types. This is raised when the mock is rendered, and
+#'       suggests the column that a nearly matching name was meant for. If
+#'       only some names match no column, there is no error: [analyze()]
+#'       lists those in `ignored_types`.
+#'
+#'   In the last two cases the `table` field holds the mock key, and
+#'   `columns` the two columns or the `types` names.
 #' * `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
 #'   matched no table (an *unused mock*). The message suggests the table it
 #'   was probably meant for, such as `analytics.orders` for `orders`.
@@ -136,12 +139,12 @@ abort_from_python <- function(result, call = NULL) {
 #'   (`Orders` and `orders` in Postgres). It also carries
 #'   `querytest_invalid_mocks_error`.
 #' * `querytest_schema_type_error`: a [mock_table()] `types` entry is not a
-#'   SQL type: not a single string or [querytest_type()] (from
-#'   `mock_table()`, as is a `types` that is not a named `list()`), or, for an
-#'   entry that applies to a column, a string that is not a type in the
-#'   source dialect or an unknown `querytest_type()` name (when the mock is
-#'   used, with suggestions). It also carries
-#'   `querytest_invalid_schemas_error`.
+#'   SQL type. `mock_table()` raises it for a `types` that is not a `list()`,
+#'   and for an entry that is not a single string or a [querytest_type()].
+#'   Any function that uses the mock raises it, with suggestions, for a
+#'   string that is not a type in the source dialect or an unknown
+#'   `querytest_type()` name, if the entry applies to a column. It also
+#'   carries `querytest_invalid_schemas_error`.
 #' * `querytest_mock_too_large_error`: a mock has more rows than the target
 #'   engine can take. SQLite takes at most 500 rows in one mock, because a
 #'   mock is written as one `UNION ALL` term per row and SQLite allows 500.
@@ -156,16 +159,18 @@ abort_from_python <- function(result, call = NULL) {
 #' * `querytest_unsupported_column_error`: a mock column has a class querytest
 #'   cannot send to SQL, such as a list-column or `difftime` (or an
 #'   `integer64` column when bit64 is not installed).
-#' * `querytest_invalid_schemas_error`: a [mock_table()] `types` is
-#'   malformed: it names a column twice, or two of its names are the same
-#'   column in the source dialect and only one of them could apply (`x` and
-#'   `X` on DuckDB). Every `querytest_schema_type_error` is one too.
+#' * `querytest_invalid_schemas_error`: a [mock_table()] `types` names a
+#'   column twice, or has two names of which only one could apply because
+#'   they are one column in the source dialect (`x` and `X` on DuckDB); or a
+#'   [querytest_type()] was put in `c()`. Every `querytest_schema_type_error`
+#'   is one too.
 #' * `querytest_invalid_argument_error`: another argument is invalid: of the
 #'   wrong type, an unknown dialect name, a `connection` that is not a live
-#'   DBI connection, or an argument or option that was renamed or removed
-#'   (such as `con`, now `connection`, or `schemas`, now [mock_table()]),
-#'   which names its replacement. Dialect and `connection` errors, and those
-#'   for a removed argument, name the argument in an `argument` field.
+#'   DBI connection, an argument the function does not have, or an argument
+#'   or option that was renamed or removed (such as `con`, now `connection`,
+#'   or `schemas`, now [mock_table()]), whose message names the replacement.
+#'   Dialect and `connection` errors, and those for a removed argument, name
+#'   the argument in an `argument` field.
 #' * `querytest_passthrough_error`: `run_mocked()` with `connection = NULL` on a
 #'   query that reads an unmocked table.
 #' * `querytest_execution_error`: the database rejected the rewritten query
@@ -189,12 +194,12 @@ abort_from_python <- function(result, call = NULL) {
 #'
 #' @section Version and setup errors:
 #' * `querytest_python_version_error`: the installed querytest Python
-#'   package is older than this version of the R package supports, or lacks
-#'   something it needs whatever its version, as a build from source may. Its
-#'   `found` field holds the installed version and `supported` the range. An
-#'   older one is only met in a Python you manage yourself: upgrade querytest
-#'   there. (A newer version than tested only warns, unless it lacks what is
-#'   needed: see [querytest_warning].)
+#'   package is older than this version of the R package supports, or lacks a
+#'   function it needs, as a build from source may whatever its version
+#'   number. The message says what to install; the `found` field holds the
+#'   installed version and `supported` the range. You meet an older one only
+#'   in a Python you manage yourself. (A version newer than tested is
+#'   otherwise a warning: see [querytest_warning].)
 #' * `querytest_dependency_error`: an R package a function needs is not
 #'   installed, such as testthat for [expect_query_result()].
 #'

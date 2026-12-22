@@ -38,8 +38,9 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \link{querytest_options}).}
 
 \item{...}{Other arguments to \code{\link[=run_mocked]{run_mocked()}}, by name:
-\code{strict_translation}, \code{select_cte}, \code{connection}, \code{params}, \code{pretty}. The dialect
-the query runs in follows from \code{connection}, as in \code{\link[=run_mocked]{run_mocked()}}.}
+\code{strict_translation}, \code{select_cte}, \code{connection}, \code{params}, \code{pretty}.
+The dialect the query runs in follows from \code{connection}, as in
+\code{\link[=run_mocked]{run_mocked()}}.}
 
 \item{strict}{As in \code{\link[=run_mocked]{run_mocked()}}: \code{TRUE} by default (or the
 \code{querytest.strict} option), so a mock key that matches nothing is an
@@ -102,8 +103,8 @@ in \code{...} from the test. It is
 translated (with \code{select_cte} too, if you passed it), and
 \code{render_mocked(..., pretty = TRUE)} for one that ran as written.
 
-If the mocks cannot be shortened this way, the SQL is shown in full, mock
-rows first, and the last line says where to see the rest only when lines
+If the query reads no mock, or querytest cannot shorten the mocks this
+way, the SQL is shown as it ran, and there is a last line only when lines
 were cut.
 }
 

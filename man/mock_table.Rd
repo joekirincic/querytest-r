@@ -15,11 +15,10 @@ and \code{types} giving the columns, no columns either.}
 a type string read in the query's \code{source_dialect}, such as
 \code{"DECIMAL(18, 2)"}, \code{"TIMESTAMPTZ"}, \code{"INT[]"} or
 \code{"STRUCT(a INT)"} (rendered as written, any case), or a
-\code{\link[=querytest_type]{querytest_type()}}, which names a type the same way in every dialect.
-Always a \code{list()}, never \code{c()}: \code{c()} turns a \code{querytest_type()} into a
-plain string without a word when it is not first, so a character vector
-is an error that shows the \code{list()} to write. A bare \code{"DECIMAL"} takes
-the engine's default precision, which on DuckDB is \code{DECIMAL(18,3)} and
+\code{\link[=querytest_type]{querytest_type()}}, which names a type the same way in every dialect. A
+character vector, as \code{c()} makes, is an error that shows the \code{list()} to
+write; see \code{\link[=querytest_type]{querytest_type()}} for why. A bare \code{"DECIMAL"} takes the
+engine's default precision, which on DuckDB is \code{DECIMAL(18,3)} and
 rounds \code{0.0001} to \code{0}: give the precision and scale for money.}
 }
 \value{
@@ -29,18 +28,18 @@ holding the data frame as \code{rows} and the types as \code{types}.
 \description{
 Most mocks need no types: a column's SQL type comes from its values, or
 from its R class (see "Mocks and types" in \code{\link[=render_mocked]{render_mocked()}}). Wrap a data
-frame in \code{mock_table()} only for a column whose type cannot be inferred
-(an entirely-\code{NA} logical column), for an exact type (\code{DECIMAL(12, 2)},
-\code{TIMESTAMPTZ}, \code{VARCHAR(10)}), or for a mock with no rows and no
-columns, whose columns come from \code{types}. Use the result as a value of \code{mocks}, beside
-plain data frames:
+frame in \code{mock_table()} only for a column whose type cannot be inferred (an
+entirely-\code{NA} logical column), for an exact type (\code{DECIMAL(12, 2)},
+\code{TIMESTAMPTZ}, \code{VARCHAR(10)}), or for an empty mock whose columns are to
+come from \code{types}. Use the result as a value of \code{mocks}, beside plain data
+frames:
 }
 \details{
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{run_mocked(
   sql,
   mocks = list(
     "crm.customers" = customers,
-    "sales.orders"  = mock_table(orders, types = list(amount = "DECIMAL(12,2)"))
+    "sales.orders"  = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
   ),
   source_dialect = "postgres"
 )
@@ -70,54 +69,64 @@ on Postgres \code{createdAt} types the column \code{'"createdAt"'}.
 Each name types at most one column, and each column takes at most one
 name. Two names of which only one could apply (\code{x} and \code{X} on DuckDB) are
 a \code{querytest_invalid_schemas_error}.
+}
 
-Two things are errors only when the mock is rendered (by
-\code{\link[=render_mocked]{render_mocked()}}, \code{\link[=run_mocked]{run_mocked()}}, \code{\link[=to_sql]{to_sql()}} or \code{\link[=expect_query_result]{expect_query_result()}})
-for a query that reads it; \code{\link[=analyze]{analyze()}} does not raise them:
+\section{When a type is wrong or missing}{
+
+Two mistakes are errors only when a query that reads the mock is rendered
+(by \code{\link[=render_mocked]{render_mocked()}}, \code{\link[=run_mocked]{run_mocked()}}, \code{\link[=to_sql]{to_sql()}} or
+\code{\link[=expect_query_result]{expect_query_result()}}):
 \itemize{
 \item \code{types} names none of the data frame's columns: a
-\code{querytest_mock_shape_error}, since it is most likely another table's
+\code{querytest_mock_shape_error}, since they are most likely another table's
 types. \code{\link[=analyze]{analyze()}} lists the names in \code{ignored_types} instead.
-\item An entirely-\code{NA} logical column with no type: a
+\item An entirely-\code{NA} logical column has no type: a
 \code{querytest_missing_schema_error}, which names a \code{types} entry spelled
 nearly like the column, if there is one.
 }
 
-A type string that is not a SQL type in the source dialect, for a name
-that applies, is a \code{querytest_schema_type_error} wherever the mock is
-used, \code{\link[=analyze]{analyze()}} and \code{\link[=translation_gaps]{translation_gaps()}} included, as in Python
-querytest. An entry that applies to no column is never read, so it may
-hold a type querytest cannot read, such as a Postgres enum.
+A type string that is not a SQL type in the source dialect is a
+\code{querytest_schema_type_error} wherever the mock is used, \code{\link[=analyze]{analyze()}} and
+\code{\link[=translation_gaps]{translation_gaps()}} included. Only the entries that apply to a column are
+read, so an ignored one may hold a type querytest cannot read, such as a
+Postgres enum.
 }
 
-\section{A mock with no rows or no columns}{
+\section{Empty mocks}{
 
-A data frame with neither rows nor columns, \code{data.frame()}, takes its
-columns from \code{types}, all of them, in order:
+For a table with no rows, a data frame that has its columns is enough, such
+as \code{orders[0, ]} or \code{data.frame(id = integer(), status = character())}. It
+keeps its own columns, typed from their R classes where \code{types} does not
+type them.
+
+\code{data.frame()}, with neither rows nor columns, takes its columns from
+\code{types}, all of them, in order:
 \code{mock_table(data.frame(), types = list(id = "INT", status = "TEXT"))}.
-A data frame with columns and no rows keeps its own columns, typed from
-their R classes where \code{types} does not type them. Two of them that are
-one column in the source dialect, such as \code{x} and \code{X} on DuckDB, are a
-\code{querytest_mock_shape_error}; with even one row both are rendered, and
-DuckDB returns the second as \code{X_1}.
 
-A data frame with rows and no columns, such as
-\code{data.frame(row.names = 1:3)}, has no column for \code{types} to type, as rows
-of empty dicts have none in Python querytest: rendering it is a
-\code{querytest_mock_shape_error}, and \code{\link[=analyze]{analyze()}} lists its \code{types} names in
-\code{ignored_types}.
+Two shapes are a \code{querytest_mock_shape_error}:
+\itemize{
+\item No rows, and two columns that are one column in the source dialect, such
+as \code{x} and \code{X} on DuckDB. (With even one row both are rendered, and
+DuckDB returns the second as \code{X_1}.)
+\item Rows but no columns, such as \code{data.frame(row.names = 1:3)}, with
+\code{types}: there is no column to type. As above, this one is raised when
+the mock is rendered.
+}
 }
 
-\section{A registry of types}{
+\section{Types for many tables}{
 
-querytest keeps no registry of its own. A list of types for many tables is
-an ordinary list of \code{types} lists, looked up per mock:
+To keep the column types of many tables in one place, make a list of
+\code{types} lists and look each mock up in it:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{warehouse <- list(
-  "sales.orders" = list(id = "BIGINT", amount = "DECIMAL(12,2)", status = "TEXT")
+  "sales.orders" = list(id = "BIGINT", amount = "DECIMAL(12, 2)", status = "TEXT")
 )
 mock_table(orders, types = warehouse[["sales.orders"]])
 }\if{html}{\out{</div>}}
+
+Check the spelling of the table name: R gives \code{NULL} for a name the list
+does not have, and \code{types = NULL} means no types.
 }
 
 \examples{
