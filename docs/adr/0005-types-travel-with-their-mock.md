@@ -19,8 +19,8 @@ left out.
 
 Python querytest 0.4.0 replaced `schemas` with types attached to each mock,
 `mock_table(rows, types=...)` (querytest-py#109, its ADR 0010). The public
-APIs are meant to be identical (ADR 0002), and the R bridge, which passed
-`schemas=` to Python, fails against 0.4.0. querytest-r#107 makes the same
+APIs are meant to be identical (ADR 0002), and the R bridge passed
+`schemas=` to Python, which 0.4.0 refuses. querytest-r#107 makes the same
 change here.
 
 ## Decision
@@ -40,7 +40,10 @@ change here.
   caller's own names and types. `c()` cannot hold a `querytest_type()`: it
   refuses one that comes first (ADR 0003), but turns one that does not into
   a plain string, read in the dialect, without a word. Requiring a list
-  removes that silent case. Each entry is a single non-blank string or a
+  removes that silent case. One like it is left:
+  `c(types, placed = querytest_type("DATE"))`, where `types` is a list, gives
+  a list holding the plain string, which R cannot tell from one the user
+  wrote. `?querytest_type` says to join two lists instead. Each entry is a single non-blank string or a
   `querytest_type()`; an unnamed entry is a `querytest_mock_shape_error`, a
   repeated name a `querytest_invalid_schemas_error`, as Python raises for a
   bad column name and for two names that are one column.
@@ -111,6 +114,9 @@ change here.
   the column's type inferred, unless no other name matches either. This is
   the price of passing a registry entry whole; `ignored_types` keeps it
   visible.
+- A misspelled table name in a registry lookup, `registry[["ordrs"]]`, is
+  `NULL` in R, which means no types, so nothing reports it; Python's dict
+  raises a `KeyError`. `?mock_table` says to check the name.
 - With a whole registry entry, a mock with no rows and no columns has every
   column of the table, while a data frame with columns, with or without
   rows, has only its own.

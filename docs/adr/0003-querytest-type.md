@@ -37,6 +37,7 @@ does, so nothing named after sqlglot is left in either API.
 - A `c()` that does not start with a `querytest_type()` still strips it
   without a word; the help page says to use `list()`. (Amended for
   querytest-r#107: `mock_table()` refuses a character vector as `types`, so
-  such a `c()` no longer reaches a mock. See ADR 0005.)
+  such a `c()` no longer reaches a mock, unless it starts with a `list()`.
+  See ADR 0005.)
 - Inside the R pipeline the type travels as a marker string, and the bridge
   turns it into the enum member, under either of its Python names.
