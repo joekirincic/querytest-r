@@ -10,10 +10,13 @@ targets one. The more specific classes are:
 **From querytest's own checks** (the names of the Python exceptions):
 
 - `querytest_missing_schema_error`: a column's type cannot be inferred:
-  an entirely-`NA` logical column (a bare `NA`) with no schema entry, or
-  a mock with no columns at all. Every such column of the mocked tables
-  is reported at once, and the `missing` field holds them as a data
-  frame of `table` and `column`.
+  an entirely-`NA` logical column (a bare `NA`) that no
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  `types` entry types, or a mock with no columns and no `types`. Every
+  such column of the mocked tables is reported at once, with a
+  `mock_table(df, types = list(...))` to start from and any `types` name
+  spelled nearly like the column, and the `missing` field holds them as
+  a data frame of `table` and `column`.
 
 - `querytest_ambiguous_type_error`: a value cannot be written in SQL for
   the dialect rendered: a `NaN` rendered for SQLite (a SQLite
@@ -21,10 +24,25 @@ targets one. The more specific classes are:
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md),
   or `to_sql(plan, "sqlite")`).
 
-- `querytest_mock_shape_error`: a mock's columns and its schema disagree
-  (a `schemas` column the mock does not have is named, with the mock
-  column it was probably meant for), or its column names are empty or
-  duplicated.
+- `querytest_mock_shape_error`: a mock's columns, or the names in its
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  `types`, cannot be used:
+
+  - a column or a `types` entry has no name, or two columns have the
+    same name;
+
+  - the mock has no rows, and two of its columns are one column in the
+    source dialect (`x` and `X` on DuckDB);
+
+  - `types` names none of the mock's columns, usually because they are
+    another table's types. This is raised when the mock is rendered, and
+    suggests the column that a nearly matching name was meant for. If
+    only some names match no column, there is no error:
+    [`analyze()`](https://joekirincic.github.io/querytest-r/reference/analyze.md)
+    lists those in `ignored_types`.
+
+  In the last two cases the `table` field holds the mock key, and
+  `columns` the two columns or the `types` names.
 
 - `querytest_unmocked_table_error`: with `strict = TRUE`, a mock key
   matched no table (an *unused mock*). The message suggests the table it
@@ -52,15 +70,25 @@ targets one. The more specific classes are:
   `DELETE`. For `CREATE TABLE ... AS SELECT` or `INSERT ... SELECT`,
   pass that `SELECT` on its own.
 
-- `querytest_mock_key_error`: a `mocks` or `schemas` key is not exactly
-  one table name (`[catalog.][schema.]table`, quoting any part that is
-  not a plain identifier), or two keys of one argument name the same
-  table after normalization (`Orders` and `orders` in Postgres). It also
-  carries `querytest_invalid_mocks_error` or
-  `querytest_invalid_schemas_error`, for the argument at fault.
+- `querytest_mock_key_error`: a `mocks` key is not exactly one table
+  name (`[catalog.][schema.]table`, quoting any part that is not a plain
+  identifier), or two keys name the same table after normalization
+  (`Orders` and `orders` in Postgres). It also carries
+  `querytest_invalid_mocks_error`.
 
-- `querytest_schema_type_error`: a `schemas` type is not a SQL type. It
-  also carries `querytest_invalid_schemas_error`.
+- `querytest_schema_type_error`: a
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  `types` entry is not a SQL type.
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  raises it for a `types` that is not a
+  [`list()`](https://rdrr.io/r/base/list.html), and for an entry that is
+  not a single string or a
+  [`querytest_type()`](https://joekirincic.github.io/querytest-r/reference/querytest_type.md).
+  Any function that uses the mock raises it, with suggestions, for a
+  string that is not a type in the source dialect or an unknown
+  [`querytest_type()`](https://joekirincic.github.io/querytest-r/reference/querytest_type.md)
+  name, if the entry applies to a column. It also carries
+  `querytest_invalid_schemas_error`.
 
 - `querytest_mock_too_large_error`: a mock has more rows than the target
   engine can take. SQLite takes at most 500 rows in one mock, because a
@@ -72,26 +100,34 @@ for the same mistakes, which arrive as the classes of the same names
 below.)
 
 - `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list
-  of data frames.
+  of data frames and
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)s,
+  or
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  was not given a data frame.
 
 - `querytest_unsupported_column_error`: a mock column has a class
   querytest cannot send to SQL, such as a list-column or `difftime` (or
   an `integer64` column when bit64 is not installed).
 
-- `querytest_invalid_schemas_error`: `schemas` is malformed or names an
-  unknown type.
-
-- `querytest_unused_schema_error`: with `strict = TRUE`, a `schemas` key
-  matched no mock (usually a typo), whether R or Python caught it. Its
-  `unused` field holds the keys. Without `strict`, schemas for tables
-  you did not mock are allowed, so a shared schema list can be passed
-  whole.
+- `querytest_invalid_schemas_error`: a
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  `types` names a column twice, or has two names of which only one could
+  apply because they are one column in the source dialect (`x` and `X`
+  on DuckDB); or a
+  [`querytest_type()`](https://joekirincic.github.io/querytest-r/reference/querytest_type.md)
+  was put in [`c()`](https://rdrr.io/r/base/c.html). Every
+  `querytest_schema_type_error` is one too.
 
 - `querytest_invalid_argument_error`: another argument is invalid: of
   the wrong type, an unknown dialect name, a `connection` that is not a
-  live DBI connection, or an argument or option that was renamed (such
-  as `con`, now `connection`), which names its replacement. Dialect and
-  `connection` errors name the argument in an `argument` field.
+  live DBI connection, an argument the function does not have, or an
+  argument or option that was renamed or removed (such as `con`, now
+  `connection`, or `schemas`, now
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)),
+  whose message names the replacement. Dialect and `connection` errors,
+  and those for a removed argument, name the argument in an `argument`
+  field.
 
 - `querytest_passthrough_error`:
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md)
@@ -125,10 +161,12 @@ Conditions that came from Python carry the original exception name in a
 ## Version and setup errors
 
 - `querytest_python_version_error`: the installed querytest Python
-  package is older than this version of the R package supports. Its
-  `found` field holds the installed version and `supported` the range.
-  It happens only in a Python you manage yourself: upgrade querytest
-  there. (A newer version than tested only warns: see
+  package is older than this version of the R package supports, or lacks
+  a function it needs, as a build from source may whatever its version
+  number. The message says what to install; the `found` field holds the
+  installed version and `supported` the range. You meet an older one
+  only in a Python you manage yourself. (A version newer than tested is
+  otherwise a warning: see
   [querytest_warning](https://joekirincic.github.io/querytest-r/reference/querytest_warning.md).)
 
 - `querytest_dependency_error`: an R package a function needs is not
@@ -149,6 +187,7 @@ Conditions that came from Python carry the original exception name in a
 Other querytest API:
 [`analyze()`](https://joekirincic.github.io/querytest-r/reference/analyze.md),
 [`dialects`](https://joekirincic.github.io/querytest-r/reference/dialects.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md),
 [`querytest_options`](https://joekirincic.github.io/querytest-r/reference/querytest_options.md),
 [`querytest_warning`](https://joekirincic.github.io/querytest-r/reference/querytest_warning.md),
 [`render_mocked()`](https://joekirincic.github.io/querytest-r/reference/render_mocked.md),

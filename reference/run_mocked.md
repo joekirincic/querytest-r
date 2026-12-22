@@ -16,7 +16,6 @@ run_mocked(
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
   ...,
-  schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
   strict_translation = getOption("querytest.strict_translation", FALSE),
   select_cte = NULL,
@@ -36,7 +35,9 @@ run_mocked(
 - mocks:
 
   A named list of data frames, one per table to mock, each holding that
-  table's mock rows (tibbles and data.tables work too). Each name is
+  table's mock rows (tibbles and data.tables work too), or a
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  where columns need types their values cannot give. Each name is
   matched to the query's tables after the dialect's identifier
   normalization, so in Postgres the name `"orders"` matches an unquoted
   `Orders` or `orders` in `sql`. A schema-qualified table needs its
@@ -58,33 +59,17 @@ run_mocked(
   Must be empty. The arguments after `source_dialect` must be named, as
   they are keyword-only in Python querytest, so a call that passes them
   by position fails with a `querytest_invalid_argument_error` instead of
-  shifting a value into the wrong argument.
-
-- schemas:
-
-  Column types that override the ones querytest infers (see Mocks and
-  types): a named list keyed by table name like `mocks` (and matched to
-  them the same way), each element a named character vector of SQL types
-  written in `source_dialect`, e.g.
-  `list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))`.
-  Parameterized and nested types (`"VARCHAR(10)"`, `"TIMESTAMP(3)"`,
-  `"INT[]"`, `"STRUCT(a INT)"`) are rendered as written. Type names are
-  case-insensitive. To name a type the same way in every dialect, use
-  [`querytest_type()`](https://joekirincic.github.io/querytest-r/reference/querytest_type.md)
-  in a named list:
-  `list(orders = list(id = "INT", placed = querytest_type("DATE")))`. A
-  bare `"DECIMAL"` takes the engine's default precision, which on DuckDB
-  is `DECIMAL(18,3)` and rounds `0.0001` to `0`: give the precision and
-  scale for money.
+  shifting a value into the wrong argument. So does the removed
+  `schemas` argument, whose message says how to write it with
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
 
 - strict:
 
   If `TRUE`, signal a `querytest_unmocked_table_error` when a mock key
-  matched no table in the query, and a `querytest_unused_schema_error`
-  when a `schemas` key matched no mock (both usually typos). **`TRUE` by
-  default**, as in Python querytest; the `querytest.strict` option
-  changes the default. Pass `FALSE` when one shared fixture list is
-  meant to cover several queries.
+  matched no table in the query (usually a typo). **`TRUE` by default**,
+  as in Python querytest; the `querytest.strict` option changes the
+  default. Pass `FALSE` when one shared fixture list is meant to cover
+  several queries.
 
 - strict_translation:
 
@@ -214,6 +199,7 @@ configure the default connection project-wide with the
 Other querytest API:
 [`analyze()`](https://joekirincic.github.io/querytest-r/reference/analyze.md),
 [`dialects`](https://joekirincic.github.io/querytest-r/reference/dialects.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md),
 [`querytest_error`](https://joekirincic.github.io/querytest-r/reference/querytest_error.md),
 [`querytest_options`](https://joekirincic.github.io/querytest-r/reference/querytest_options.md),
 [`querytest_warning`](https://joekirincic.github.io/querytest-r/reference/querytest_warning.md),

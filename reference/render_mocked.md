@@ -15,7 +15,6 @@ render_mocked(
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
   ...,
-  schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
   select_cte = NULL,
   pretty = FALSE
@@ -32,7 +31,9 @@ render_mocked(
 - mocks:
 
   A named list of data frames, one per table to mock, each holding that
-  table's mock rows (tibbles and data.tables work too). Each name is
+  table's mock rows (tibbles and data.tables work too), or a
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  where columns need types their values cannot give. Each name is
   matched to the query's tables after the dialect's identifier
   normalization, so in Postgres the name `"orders"` matches an unquoted
   `Orders` or `orders` in `sql`. A schema-qualified table needs its
@@ -54,33 +55,17 @@ render_mocked(
   Must be empty. The arguments after `source_dialect` must be named, as
   they are keyword-only in Python querytest, so a call that passes them
   by position fails with a `querytest_invalid_argument_error` instead of
-  shifting a value into the wrong argument.
-
-- schemas:
-
-  Column types that override the ones querytest infers (see Mocks and
-  types): a named list keyed by table name like `mocks` (and matched to
-  them the same way), each element a named character vector of SQL types
-  written in `source_dialect`, e.g.
-  `list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))`.
-  Parameterized and nested types (`"VARCHAR(10)"`, `"TIMESTAMP(3)"`,
-  `"INT[]"`, `"STRUCT(a INT)"`) are rendered as written. Type names are
-  case-insensitive. To name a type the same way in every dialect, use
-  [`querytest_type()`](https://joekirincic.github.io/querytest-r/reference/querytest_type.md)
-  in a named list:
-  `list(orders = list(id = "INT", placed = querytest_type("DATE")))`. A
-  bare `"DECIMAL"` takes the engine's default precision, which on DuckDB
-  is `DECIMAL(18,3)` and rounds `0.0001` to `0`: give the precision and
-  scale for money.
+  shifting a value into the wrong argument. So does the removed
+  `schemas` argument, whose message says how to write it with
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
 
 - strict:
 
   If `TRUE`, signal a `querytest_unmocked_table_error` when a mock key
-  matched no table in the query, and a `querytest_unused_schema_error`
-  when a `schemas` key matched no mock (both usually typos). **`TRUE` by
-  default**, as in Python querytest; the `querytest.strict` option
-  changes the default. Pass `FALSE` when one shared fixture list is
-  meant to cover several queries.
+  matched no table in the query (usually a typo). **`TRUE` by default**,
+  as in Python querytest; the `querytest.strict` option changes the
+  default. Pass `FALSE` when one shared fixture list is meant to cover
+  several queries.
 
 - select_cte:
 
@@ -117,13 +102,16 @@ One rule: **a column's SQL type comes from its values.** Where there are
 no values to read it from (a zero-row mock, or a column that is entirely
 `NA`), or where a bare literal would not carry it (doubles, dates,
 date-times, 64-bit integers), the type comes from the column's R class
-instead. An entry in `schemas` always wins over both.
+instead. A type given with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+always wins over both.
 
 Columns with values become bare literals:
 
 - integer becomes an integer literal. In R, `1` is a double, which is a
   `DOUBLE` (below): write `1L` (or `1:3`) for an integer column, or pin
-  the type with `schemas`.
+  the type with
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
 
 - character and factor (its labels) become strings; logical becomes
   `TRUE`/`FALSE`; `NA` of every type becomes `NULL`.
@@ -141,21 +129,30 @@ Columns typed from their class:
 | character or factor, zero rows or all `NA` | `VARCHAR`   |
 | logical, zero rows                         | `BOOLEAN`   |
 
-So a zero-row mock needs no schema, and a partial one is fine. A double
-is a `DOUBLE` with or without values, as a Python `float` is in
-querytest-py: a bare decimal literal such as `0.1` would be a `DECIMAL`
-in DuckDB, so arithmetic on it would be decimal arithmetic.
+So an empty mock needs no types: `orders[0, ]` will do. A double is a
+`DOUBLE` with or without values, as a Python `float` is in querytest-py:
+a bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
+arithmetic on it would be decimal arithmetic.
 
-The one column that still needs a schema entry is an **entirely `NA`
-logical column** (a bare `NA`), because its class is usually not what
-you meant. Type the `NA` instead (`NA_integer_`, `NA_character_`,
-`as.Date(NA)`, ...) or add a schema entry.
+The one column that must be given a type is an **entirely `NA` logical
+column** (a bare `NA`), because its class is usually not what you meant.
+Type the `NA` instead (`NA_integer_`, `NA_character_`, `as.Date(NA)`,
+...) or give the column's type with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
 
-`NaN`, `Inf` and `-Inf` round-trip, with or without a schema entry,
-except that SQLite cannot store `NaN` (a
-`querytest_ambiguous_type_error` when rendering for SQLite). Any other
-column class (list-columns, `difftime`, `hms`, ...) is rejected: convert
-it first.
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+is also for a type that no R class has, such as an exact
+`DECIMAL(12, 2)` or a `TIMESTAMPTZ`. Wrap only the mocks that need it:
+
+    mocks = list(
+      customers = customers,
+      orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
+    )
+
+`NaN`, `Inf` and `-Inf` round-trip, with or without a type given, except
+that SQLite cannot store `NaN` (a `querytest_ambiguous_type_error` when
+rendering for SQLite). Any other column class (list-columns, `difftime`,
+`hms`, ...) is rejected: convert it first.
 
 ## 64-bit integers
 
@@ -164,7 +161,9 @@ An `integer64` column (from the bit64 package) is sent exactly and typed
 specially, however large its whole numbers: `3000000000` is a `DOUBLE`,
 so `CAST(id AS VARCHAR)` gives `"3000000000.0"`. Use
 [`bit64::as.integer64()`](https://bit64.r-lib.org/reference/as.integer64.character.html)
-or a `BIGINT` schema entry for ids.
+or a `BIGINT` type in
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+for ids.
 
 Results come back as the DBI driver returns them. The default DuckDB
 connection of
@@ -192,7 +191,15 @@ querytest-py types the same instant, an aware Python `datetime`, as a
 returns one without a time zone; each package picks the type that
 round-trips (see
 `docs/adr/0004-datetime-mock-types-differ-from-python.md` in the source
-repository). A `schemas` entry pins the type in either.
+repository). A type given with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+wins in either.
+
+`TIMESTAMP` is read in the source dialect. In BigQuery, Databricks,
+Spark, MySQL and StarRocks it names an instant, so there a `POSIXct`
+column is a `TIMESTAMPTZ` on DuckDB. For a plain `TIMESTAMP`, give the
+column `querytest_type("TIMESTAMP")` with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
 
 A date-time with **no time zone** is the trap.
 `as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the
@@ -209,11 +216,13 @@ call in `suppressWarnings(..., classes = "querytest_timezone_warning")`.
 A `POSIXlt` made without `tz` while the `TZ` environment variable is set
 records that zone's name, so querytest cannot tell it was given none.
 
-For a `TIMESTAMPTZ` column, add a schema entry. DuckDB's time-zone-aware
-functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its ICU
-extension, which DuckDB downloads on first use; on a machine without
-network access they fail with an "Extension Autoloading Error". Once ICU
-is loaded, those functions bucket in the session time zone.
+For a `TIMESTAMPTZ` column, give its type with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
+DuckDB's time-zone-aware functions on `TIMESTAMPTZ` (such as
+`DATE_TRUNC`) need its ICU extension, which DuckDB downloads on first
+use; on a machine without network access they fail with an "Extension
+Autoloading Error". Once ICU is loaded, those functions bucket in the
+session time zone.
 
 **The default connection of
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md)
@@ -254,6 +263,7 @@ for the classes.
 Other querytest API:
 [`analyze()`](https://joekirincic.github.io/querytest-r/reference/analyze.md),
 [`dialects`](https://joekirincic.github.io/querytest-r/reference/dialects.md),
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md),
 [`querytest_error`](https://joekirincic.github.io/querytest-r/reference/querytest_error.md),
 [`querytest_options`](https://joekirincic.github.io/querytest-r/reference/querytest_options.md),
 [`querytest_warning`](https://joekirincic.github.io/querytest-r/reference/querytest_warning.md),

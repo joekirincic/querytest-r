@@ -31,6 +31,11 @@ querytest:
   reports which tables were mocked, which pass through to the real
   database, and which mocks matched nothing, without rendering.
 
+A mock is a data frame, or a
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+where a column needs a type its values cannot give.
+[`expect_query_result()`](https://joekirincic.github.io/querytest-r/reference/expect_query_result.md)
+compares a query's rows with the rows you expect, in a testthat test.
 [`to_sql()`](https://joekirincic.github.io/querytest-r/reference/to_sql.md)
 and
 [`translation_gaps()`](https://joekirincic.github.io/querytest-r/reference/translation_gaps.md)

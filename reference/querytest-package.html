@@ -15,7 +15,7 @@ a string."><meta property="og:image" content="https://joekirincic.github.io/quer
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,8 +72,11 @@ querytest:</p><ul><li><p><code><a href="run_mocked.html">run_mocked()</a></code>
 <li><p><code><a href="render_mocked.html">render_mocked()</a></code> returns the rewritten SQL for you to run yourself.</p></li>
 <li><p><code><a href="analyze.html">analyze()</a></code> reports which tables were mocked, which pass through to
 the real database, and which mocks matched nothing, without rendering.</p></li>
-</ul><p><code><a href="to_sql.html">to_sql()</a></code> and <code><a href="translation_gaps.html">translation_gaps()</a></code> work on the plan <code><a href="analyze.html">analyze()</a></code> returns.
-Errors are classed conditions, described in <a href="querytest_error.html">querytest_error</a>.</p>
+</ul><p>A mock is a data frame, or a <code><a href="mock_table.html">mock_table()</a></code> where a column needs a type its
+values cannot give. <code><a href="expect_query_result.html">expect_query_result()</a></code> compares a query's rows with
+the rows you expect, in a testthat test. <code><a href="to_sql.html">to_sql()</a></code> and
+<code><a href="translation_gaps.html">translation_gaps()</a></code> work on the plan <code><a href="analyze.html">analyze()</a></code> returns. Errors are
+classed conditions, described in <a href="querytest_error.html">querytest_error</a>.</p>
     </div>
     <div class="section level2">
     <h2 id="vocabulary">Vocabulary<a class="anchor" aria-label="anchor" href="#vocabulary"></a></h2>

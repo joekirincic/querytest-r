@@ -33,7 +33,7 @@ Python yourself, see
 [`?querytest_available`](https://joekirincic.github.io/querytest-r/reference/querytest_available.md).
 [`querytest_sitrep()`](https://joekirincic.github.io/querytest-r/reference/querytest_sitrep.md)
 says which Python querytest uses, why, and the versions of querytest and
-sqlglot in it.
+sqlglot in it. The R package needs Python querytest 0.4.0 or later.
 
 ## Quick start
 
@@ -61,7 +61,18 @@ and types behave as they would in production.
 
 Column types come from your data: integers, doubles, strings, logicals,
 dates and date-times all work without declaring anything, and so do
-empty mocks.
+empty mocks such as `orders[0, ]`. Where a column needs a type its
+values cannot give, such as an exact `DECIMAL(12, 2)`, a `TIMESTAMPTZ`
+or a column of bare `NA`, wrap that one mock in
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md):
+
+``` r
+
+mocks = list(
+  customers = customers,
+  orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
+)
+```
 
 ## In a test
 
@@ -185,6 +196,8 @@ runs, use `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
   tables, dialects and current limits.
 - [`vignette("testing-sql")`](https://joekirincic.github.io/querytest-r/articles/testing-sql.md):
   unit-testing SQL with testthat.
+- [`?mock_table`](https://joekirincic.github.io/querytest-r/reference/mock_table.md):
+  giving a mock’s columns their SQL types.
 - [`?querytest_options`](https://joekirincic.github.io/querytest-r/reference/querytest_options.md):
   project-wide defaults.
 - [`?querytest_error`](https://joekirincic.github.io/querytest-r/reference/querytest_error.md):
@@ -200,14 +213,22 @@ Rewrite a query so its mocked tables become CTEs, and optionally run it.
 
 - [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md)
   : Rewrite a query against mocks, run it, and return the rows
-
 - [`render_mocked()`](https://joekirincic.github.io/querytest-r/reference/render_mocked.md)
   : Rewrite a query so its mocked tables become CTEs
+
+## Type a mock’s columns
+
+Give a column a SQL type that its values and R class cannot.
+
+- [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  : Attach column types to a mock's rows
 
 - [`querytest_type()`](https://joekirincic.github.io/querytest-r/reference/querytest_type.md)
   :
 
-  Name a SQL type for `schemas`, independent of the dialect
+  Name a SQL type for
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md),
+  independent of the dialect
 
 ## Test
 

@@ -48,7 +48,7 @@ If querytest is not in the one found, you can either:
   `Sys.setenv(RETICULATE_PYTHON = "managed")` at the start of the R
   session, or put `RETICULATE_PYTHON=managed` in your `.Renviron`; or
 
-- install querytest in it: `reticulate::py_install("querytest")`.
+- install querytest in it: `reticulate::py_install("querytest>=0.4.0")`.
 
 ## Offline and locked-down machines
 
@@ -65,9 +65,9 @@ Python. Two ways round it:
   so the packages come from there; uv itself and Python still have to
   come from somewhere, or be installed already.
 
-- Install querytest (`pip install querytest`) into a Python 3.12 or
-  later you already have, from wherever you get Python packages, and
-  point `RETICULATE_PYTHON` at that Python.
+- Install querytest (`pip install "querytest>=0.4.0"`) into a Python
+  3.12 or later you already have, from wherever you get Python packages,
+  and point `RETICULATE_PYTHON` at that Python.
 
 DuckDB also downloads extensions on first use, from
 `extensions.duckdb.org`: `icu` for time zones and `current_date`, `json`
@@ -79,10 +79,11 @@ unless the extension is already installed (see
 
 Each version of the R package needs a minimum version of the Python
 package and is tested with it and later versions up to the next minor
-release: for 0.3.0, versions 0.3.0 up to (not including) 0.4.0. The
-first call that needs Python checks the version in use. An older one is
-a `querytest_python_version_error`; a newer one, a
-`querytest_python_version_warning`.
+release: for 0.4.0, versions 0.4.0 up to (not including) 0.5.0. The
+first call that needs Python checks the version in use, which
+`querytest_available()` does not. An older one, or one that lacks a
+function the R package needs, is a `querytest_python_version_error`; a
+newer one, a `querytest_python_version_warning`.
 
 sqlglot, which does querytest's parsing and translation, can change
 results as well as formatting from one version to the next, and

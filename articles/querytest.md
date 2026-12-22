@@ -43,7 +43,7 @@ options:
     * To let reticulate set up Python instead, restart R and first run
       `Sys.setenv(RETICULATE_PYTHON = "managed")`.
     * To keep this Python, which must be 3.12 or later, run
-      `reticulate::py_install("querytest>=0.3.0")`.
+      `reticulate::py_install("querytest>=0.4.0")`.
 
 See
 [`?querytest_available`](https://joekirincic.github.io/querytest-r/reference/querytest_available.md)
@@ -154,10 +154,9 @@ DBI::dbGetQuery(con, rewritten)
 #> 2 refunded     7
 ```
 
-The first
-[`duckdb::duckdb()`](https://r.duckdb.org/reference/duckdb.html) of a
-session may print a notice, as here, about where DuckDB keeps the
-extensions it downloads;
+A plain [`duckdb::duckdb()`](https://r.duckdb.org/reference/duckdb.html)
+may print a notice, as here, about where DuckDB keeps the extensions it
+downloads;
 [`?duckdb::duckdb_storage`](https://r.duckdb.org/reference/duckdb_storage.html)
 explains the choices.
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md)’s
@@ -224,12 +223,14 @@ run_mocked("SELECT * FROM coupons", list(coupons = coupons), "duckdb")
 #> ! 1 mock column is entirely NA, so its type cannot be inferred:
 #>   * coupons.code
 #> Either type the NA (for example `NA_character_`, `NA_integer_`, `as.Date(NA)`),
-#> or add schema entries:
-#>   schemas = list(coupons = c(code = "<TYPE>"))
+#> or give it a type with `mock_table()`, added to any the mock already has:
+#>   mocks = list(coupons = mock_table(df, types = list(code = "<TYPE>")))
 ```
 
-Type the `NA` (`NA_character_`, `NA_integer_`, `as.Date(NA)`), or add a
-`schemas` entry as the message suggests:
+Type the `NA` (`NA_character_`, `NA_integer_`, `as.Date(NA)`), or give
+the column a type with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+as the message suggests (below):
 
 ``` r
 
@@ -240,19 +241,25 @@ run_mocked("SELECT * FROM coupons", list(coupons = coupons), "duckdb")
 #> 2        2 <NA>
 ```
 
-### Pinning a type with `schemas`
+### Pinning a type with `mock_table()`
 
-`schemas` overrides the type querytest would choose. It is keyed like
-`mocks`, and each element maps column names to SQL types, written as you
-would in SQL, parameters included:
+Most mocks are plain data frames. Where a column needs a type its values
+cannot give, such as an exact `DECIMAL`, a `TIMESTAMPTZ` or an
+entirely-`NA` column, wrap that mock’s data frame in
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md).
+Its `types` is a [`list()`](https://rdrr.io/r/base/list.html) mapping
+column names to SQL types, written as you would in SQL, parameters
+included; the other mocks stay as they are:
 
 ``` r
 
 run_mocked(
   "SELECT typeof(amount) AS amount, typeof(order_id) AS order_id FROM orders",
-  list(orders = data.frame(order_id = 3e9, amount = 10.25)),
-  "duckdb",
-  schemas = list(orders = c(amount = "DECIMAL(18, 2)", order_id = "BIGINT"))
+  list(orders = mock_table(
+    data.frame(order_id = 3e9, amount = 10.25),
+    types = list(amount = "DECIMAL(18, 2)", order_id = "BIGINT")
+  )),
+  "duckdb"
 )
 #>          amount order_id
 #> 1 DECIMAL(18,2)   BIGINT
@@ -261,6 +268,49 @@ run_mocked(
 Give a `DECIMAL` its precision and scale. A bare `DECIMAL` takes the
 engine’s default: on DuckDB that is `DECIMAL(18,3)`, which rounds
 `0.0001` to `0`.
+
+The data frame decides which columns the mock has, and `types` entries
+for other columns are ignored. So if you keep the column types of your
+warehouse in one list, pass a table’s whole entry and let the mock fill
+in only the columns the test needs:
+
+``` r
+
+warehouse <- list(
+  orders = list(order_id = "BIGINT", amount = "DECIMAL(18, 2)", placed = "TIMESTAMPTZ")
+)
+plan <- analyze(
+  "SELECT SUM(amount) AS total FROM orders",
+  list(orders = mock_table(data.frame(amount = 10.25), types = warehouse[["orders"]])),
+  "duckdb"
+)
+plan$ignored_types
+#> $orders
+#> [1] "order_id" "placed"
+```
+
+If `types` names none of the data frame’s columns, running the query is
+an error, because they are most likely another table’s types.
+
+An empty mock needs no `types` when the data frame has its columns, like
+`orders[0, ]` above. An empty
+[`data.frame()`](https://rdrr.io/r/base/data.frame.html) has none, so it
+takes every column from `types`:
+
+``` r
+
+run_mocked(
+  "SELECT * FROM orders",
+  list(orders = mock_table(data.frame(), types = warehouse[["orders"]])),
+  "duckdb"
+)
+#> [1] order_id amount   placed  
+#> <0 rows> (or 0-length row.names)
+```
+
+[`?mock_table`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+has the full rules, including how a dialect’s upper and lower case
+affect which name matches which column.
 
 ### Timestamps
 
@@ -287,10 +337,11 @@ your computer’s zone, so it is a different instant on a colleague’s
 machine or in CI, and querytest warns about such a column with a
 `querytest_timezone_warning`.
 
-For a `TIMESTAMPTZ` column, add a `schemas` entry; DuckDB’s time-zone
-functions also need its ICU extension, which may not be installable
-offline. The default connection runs them in UTC on every machine, as
-Python querytest’s does.
+For a `TIMESTAMPTZ` column, give its type with
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md);
+DuckDB’s time-zone functions also need its ICU extension, which may not
+be installable offline. The default connection runs them in UTC on every
+machine, as Python querytest’s does.
 
 ## Table names
 
@@ -398,8 +449,8 @@ run_mocked(sql, list(ordrs = orders), "duckdb", connection = con)
 #> With `strict = FALSE` (or `options(querytest.strict = FALSE)`), unused mocks are allowed, so a shared fixture list can be passed whole.
 ```
 
-The same goes for a `schemas` entry that matches no mock. Both are what
-`strict = TRUE`, the default, means: nothing you pass may go unused.
+That is what `strict = TRUE`, the default, means: no mock you pass may
+go unused.
 
 Sometimes keys go unused on purpose, such as one shared list of fixtures
 passed to several queries. Pass `strict = FALSE` for those calls, or set
@@ -450,10 +501,12 @@ plan
 #>   CTEs:         (none)
 ```
 
-Unused mocks and unused schemas come first, with a suggestion where
-there is a likely one, because they are the usual answer to “why didn’t
-my mock apply”. The plan is an ordinary R list holding no Python
-objects, so you can test against its parts, save it, and reload it:
+Unused mocks come first, with a suggestion where there is a likely one,
+because they are the usual answer to “why didn’t my mock apply”. Any
+[`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+`types` names that matched no column are listed next. The plan is an
+ordinary R list holding no Python objects, so you can test against its
+parts, save it, and reload it:
 
 ``` r
 
@@ -498,7 +551,7 @@ Translation is done by sqlglot, with targeted fixes where its output
 would change a query’s meaning. Integer division is the classic case: in
 Postgres `7 / 2` is `3`, in DuckDB it is `3.5`. querytest rewrites the
 division when it can prove both sides are integers, from your mock rows
-or schemas:
+or their types:
 
 ``` r
 

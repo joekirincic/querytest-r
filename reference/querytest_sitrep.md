@@ -31,13 +31,13 @@ call would.
 
 ``` r
 querytest_sitrep()
-#> querytest 0.1.1
+#> querytest 0.2.0
 #> Python side:         available
-#> Python:              /home/runner/.cache/R/reticulate/uv/cache/archive-v0/Ncop7KWSKIcxLnNx/bin/python (3.13)
+#> Python:              /home/runner/.cache/R/reticulate/uv/cache/archive-v0/w0xH1Zved3Z2FhR8/bin/python (3.13)
 #>   chosen by:         reticulate's managed environment, from querytest's requirements
 #>   RETICULATE_PYTHON: (unset)
-#>   querytest needs:   querytest>=0.3.0
-#> querytest (Python):  0.3.0; this R package supports >= 0.3.0, < 0.4.0
+#>   querytest needs:   querytest>=0.4.0
+#> querytest (Python):  0.4.0; this R package supports >= 0.4.0, < 0.5.0
 #> sqlglot:             30.41.0
 #> duckdb (R package):  2.0.1, DuckDB v2.0.1
 ```

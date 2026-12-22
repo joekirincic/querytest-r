@@ -13,7 +13,7 @@ one. The more specific classes are:"><meta property="og:image" content="https://
 
     <a class="navbar-brand me-2" href="../index.html">querytest</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -54,17 +54,27 @@ one. The more specific classes are:</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><strong>From querytest's own checks</strong> (the names of the Python exceptions):</p><ul><li><p><code>querytest_missing_schema_error</code>: a column's type cannot be inferred:
-an entirely-<code>NA</code> logical column (a bare <code>NA</code>) with no schema entry, or a
-mock with no columns at all. Every such column of the mocked tables is
-reported at once, and the <code>missing</code> field holds them as a data frame of
-<code>table</code> and <code>column</code>.</p></li>
+an entirely-<code>NA</code> logical column (a bare <code>NA</code>) that no <code><a href="mock_table.html">mock_table()</a></code>
+<code>types</code> entry types, or a mock with no columns and no <code>types</code>. Every
+such column of the mocked tables is reported at once, with a
+<code>mock_table(df, types = list(...))</code> to start from and any <code>types</code> name
+spelled nearly like the column, and the <code>missing</code> field holds them as a
+data frame of <code>table</code> and <code>column</code>.</p></li>
 <li><p><code>querytest_ambiguous_type_error</code>: a value cannot be written in SQL for
 the dialect rendered: a <code>NaN</code> rendered for SQLite (a SQLite <code>connection</code> in
 <code><a href="run_mocked.html">run_mocked()</a></code>, or <code>to_sql(plan, "sqlite")</code>).</p></li>
-<li><p><code>querytest_mock_shape_error</code>: a mock's columns and its schema disagree
-(a <code>schemas</code> column the mock does not have is named, with the mock
-column it was probably meant for), or its column names are empty or
-duplicated.</p></li>
+<li><p><code>querytest_mock_shape_error</code>: a mock's columns, or the names in its
+<code><a href="mock_table.html">mock_table()</a></code> <code>types</code>, cannot be used:</p><ul><li><p>a column or a <code>types</code> entry has no name, or two columns have the
+same name;</p></li>
+<li><p>the mock has no rows, and two of its columns are one column in the
+source dialect (<code>x</code> and <code>X</code> on DuckDB);</p></li>
+<li><p><code>types</code> names none of the mock's columns, usually because they are
+another table's types. This is raised when the mock is rendered, and
+suggests the column that a nearly matching name was meant for. If
+only some names match no column, there is no error: <code><a href="analyze.html">analyze()</a></code>
+lists those in <code>ignored_types</code>.</p></li>
+</ul><p>In the last two cases the <code>table</code> field holds the mock key, and
+<code>columns</code> the two columns or the <code>types</code> names.</p></li>
 <li><p><code>querytest_unmocked_table_error</code>: with <code>strict = TRUE</code>, a mock key
 matched no table (an <em>unused mock</em>). The message suggests the table it
 was probably meant for, such as <code>analytics.orders</code> for <code>orders</code>.</p></li>
@@ -83,45 +93,51 @@ statement (with or without <code>WITH</code>, a set operation such as <code>UNIO
 <code>VALUES</code>) but, say, a <code>CREATE TABLE ... AS</code>, <code>INSERT</code>, <code>UPDATE</code> or
 <code>DELETE</code>. For <code>CREATE TABLE ... AS SELECT</code> or <code>INSERT ... SELECT</code>, pass
 that <code>SELECT</code> on its own.</p></li>
-<li><p><code>querytest_mock_key_error</code>: a <code>mocks</code> or <code>schemas</code> key is not exactly one
-table name (<code>[catalog.][schema.]table</code>, quoting any part that is not a
-plain identifier), or two keys of one argument name the same table after
-normalization (<code>Orders</code> and <code>orders</code> in Postgres). It also carries
-<code>querytest_invalid_mocks_error</code> or <code>querytest_invalid_schemas_error</code>,
-for the argument at fault.</p></li>
-<li><p><code>querytest_schema_type_error</code>: a <code>schemas</code> type is not a SQL type. It
-also carries <code>querytest_invalid_schemas_error</code>.</p></li>
+<li><p><code>querytest_mock_key_error</code>: a <code>mocks</code> key is not exactly one table name
+(<code>[catalog.][schema.]table</code>, quoting any part that is not a plain
+identifier), or two keys name the same table after normalization
+(<code>Orders</code> and <code>orders</code> in Postgres). It also carries
+<code>querytest_invalid_mocks_error</code>.</p></li>
+<li><p><code>querytest_schema_type_error</code>: a <code><a href="mock_table.html">mock_table()</a></code> <code>types</code> entry is not a
+SQL type. <code><a href="mock_table.html">mock_table()</a></code> raises it for a <code>types</code> that is not a <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>,
+and for an entry that is not a single string or a <code><a href="querytest_type.html">querytest_type()</a></code>.
+Any function that uses the mock raises it, with suggestions, for a
+string that is not a type in the source dialect or an unknown
+<code><a href="querytest_type.html">querytest_type()</a></code> name, if the entry applies to a column. It also
+carries <code>querytest_invalid_schemas_error</code>.</p></li>
 <li><p><code>querytest_mock_too_large_error</code>: a mock has more rows than the target
 engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one <code>UNION ALL</code> term per row and SQLite allows 500.</p></li>
 </ul><p><strong>From the R side:</strong> (Python querytest raises <code>InvalidArgumentError</code>,
 <code>InvalidMocksError</code>, <code>InvalidSchemasError</code> and <code>UnsupportedColumnError</code> for
 the same mistakes, which arrive as the classes of the same names below.)</p><ul><li><p><code>querytest_invalid_mocks_error</code>: <code>mocks</code> is not a uniquely named list of
-data frames.</p></li>
+data frames and <code><a href="mock_table.html">mock_table()</a></code>s, or <code><a href="mock_table.html">mock_table()</a></code> was not given a data
+frame.</p></li>
 <li><p><code>querytest_unsupported_column_error</code>: a mock column has a class querytest
 cannot send to SQL, such as a list-column or <code>difftime</code> (or an
 <code>integer64</code> column when bit64 is not installed).</p></li>
-<li><p><code>querytest_invalid_schemas_error</code>: <code>schemas</code> is malformed or names an
-unknown type.</p></li>
-<li><p><code>querytest_unused_schema_error</code>: with <code>strict = TRUE</code>, a <code>schemas</code> key
-matched no mock (usually a typo), whether R or Python caught it. Its <code>unused</code> field holds the keys.
-Without <code>strict</code>, schemas for tables you did not mock are allowed, so a
-shared schema list can be passed whole.</p></li>
+<li><p><code>querytest_invalid_schemas_error</code>: a <code><a href="mock_table.html">mock_table()</a></code> <code>types</code> names a
+column twice, or has two names of which only one could apply because
+they are one column in the source dialect (<code>x</code> and <code>X</code> on DuckDB); or a
+<code><a href="querytest_type.html">querytest_type()</a></code> was put in <code><a href="https://rdrr.io/r/base/c.html" class="external-link">c()</a></code>. Every <code>querytest_schema_type_error</code>
+is one too.</p></li>
 <li><p><code>querytest_invalid_argument_error</code>: another argument is invalid: of the
 wrong type, an unknown dialect name, a <code>connection</code> that is not a live
-DBI connection, or an argument or option that was renamed (such as
-<code>con</code>, now <code>connection</code>), which names its replacement. Dialect and
-<code>connection</code> errors name the argument in an <code>argument</code> field.</p></li>
+DBI connection, an argument the function does not have, or an argument
+or option that was renamed or removed (such as <code>con</code>, now <code>connection</code>,
+or <code>schemas</code>, now <code><a href="mock_table.html">mock_table()</a></code>), whose message names the replacement.
+Dialect and <code>connection</code> errors, and those for a removed argument, name
+the argument in an <code>argument</code> field.</p></li>
 <li><p><code>querytest_passthrough_error</code>: <code><a href="run_mocked.html">run_mocked()</a></code> with <code>connection = NULL</code> on a
 query that reads an unmocked table.</p></li>
 <li><p><code>querytest_execution_error</code>: the database rejected the rewritten query
-in <code><a href="run_mocked.html">run_mocked()</a></code>, on any <code>connection</code>. The message is the database's own, with
-the internal mock CTE names translated back to your table names, plus a
-hint where querytest can give one (a column no mock has, a function
-from another dialect, a missing passthrough table, a value that cannot
-be cast). Fields: <code>sql</code> (the rewritten SQL that failed), <code>parent</code> (the
-driver's original condition) and <code>hint</code> (a character vector, possibly
-empty).</p></li>
+in <code><a href="run_mocked.html">run_mocked()</a></code>, on any <code>connection</code>. The message is the database's
+own, with the internal mock CTE names translated back to your table
+names, plus a hint where querytest can give one (a column no mock has, a
+function from another dialect, a missing passthrough table, a value that
+cannot be cast). Fields: <code>sql</code> (the rewritten SQL that failed), <code>parent</code>
+(the driver's original condition) and <code>hint</code> (a character vector,
+possibly empty).</p></li>
 <li><p><code>querytest_not_installed_error</code>: the Python side is not available. The
 message says why and what to do; see also <code><a href="querytest_available.html">querytest_available()</a></code>. The
 <code>parent</code> field holds reticulate's original error. <code><a href="querytest_sitrep.html">querytest_sitrep()</a></code>
@@ -137,10 +153,12 @@ the Python traceback.</p></li>
 
 
 <ul><li><p><code>querytest_python_version_error</code>: the installed querytest Python
-package is older than this version of the R package supports. Its
-<code>found</code> field holds the installed version and <code>supported</code> the range.
-It happens only in a Python you manage yourself: upgrade querytest there.
-(A newer version than tested only warns: see <a href="querytest_warning.html">querytest_warning</a>.)</p></li>
+package is older than this version of the R package supports, or lacks a
+function it needs, as a build from source may whatever its version
+number. The message says what to install; the <code>found</code> field holds the
+installed version and <code>supported</code> the range. You meet an older one only
+in a Python you manage yourself. (A version newer than tested is
+otherwise a warning: see <a href="querytest_warning.html">querytest_warning</a>.)</p></li>
 <li><p><code>querytest_dependency_error</code>: an R package a function needs is not
 installed, such as testthat for <code><a href="expect_query_result.html">expect_query_result()</a></code>.</p></li>
 </ul></div>
@@ -161,6 +179,7 @@ installed, such as testthat for <code><a href="expect_query_result.html">expect_
     <div class="dont-index"><p>Other querytest API:
 <code><a href="analyze.html">analyze()</a></code>,
 <code><a href="dialects.html">dialects</a></code>,
+<code><a href="mock_table.html">mock_table()</a></code>,
 <code><a href="querytest_options.html">querytest_options</a></code>,
 <code><a href="querytest_warning.html">querytest_warning</a></code>,
 <code><a href="render_mocked.html">render_mocked()</a></code>,

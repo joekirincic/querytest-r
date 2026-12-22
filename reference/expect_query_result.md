@@ -30,7 +30,9 @@ expect_query_result(
 - mocks:
 
   A named list of data frames, one per table to mock, each holding that
-  table's mock rows (tibbles and data.tables work too). Each name is
+  table's mock rows (tibbles and data.tables work too), or a
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/reference/mock_table.md)
+  where columns need types their values cannot give. Each name is
   matched to the query's tables after the dialect's identifier
   normalization, so in Postgres the name `"orders"` matches an unquoted
   `Orders` or `orders` in `sql`. A schema-qualified table needs its
@@ -55,18 +57,18 @@ expect_query_result(
 
   Other arguments to
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md),
-  by name: `schemas`, `strict_translation`, `select_cte`, `connection`,
-  `params`, `pretty`. The dialect the query runs in follows from
-  `connection`, as in
+  by name: `strict_translation`, `select_cte`, `connection`, `params`,
+  `pretty`. The dialect the query runs in follows from `connection`, as
+  in
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md).
 
 - strict:
 
   As in
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/reference/run_mocked.md):
-  `TRUE` by default (or the `querytest.strict` option), so a mock or
-  `schemas` key that matches nothing is an error rather than a test of
-  the wrong table.
+  `TRUE` by default (or the `querytest.strict` option), so a mock key
+  that matches nothing is an error rather than a test of the wrong
+  table.
 
 - ignore_row_order:
 
@@ -112,7 +114,29 @@ The comparison is about rows, not containers:
   says so.
 
 On failure it prints the differences, then the rewritten SQL that ran,
-pretty-printed and cut to its first 30 lines.
+pretty-printed, with each mock as one line, and cut to its first 30
+lines.
+
+## The SQL in a failure
+
+The SQL is your query as querytest rewrote and ran it, in the dialect it
+ran in (DuckDB's for `connection = NULL`), which may read differently
+from the dialect you wrote it in. With `select_cte`, it ends with
+`SELECT * FROM` that CTE.
+
+Each mock is one line, `<name> AS (<N mock rows>)`: the CTE that stands
+in for the table (`__qt_mock__shop__orders` for `shop.orders`) and the
+number of rows you gave it. The rows themselves are left out, so the 30
+lines go to your query, and the SQL does not run as shown. The last line
+names the call that gives the whole statement, mock rows included: fill
+in `...` from the test. It is
+`to_sql(analyze(...), "duckdb", pretty = TRUE)` for a query that was
+translated (with `select_cte` too, if you passed it), and
+`render_mocked(..., pretty = TRUE)` for one that ran as written.
+
+If the query reads no mock, or querytest cannot shorten the mocks this
+way, the SQL is shown as it ran, and there is a last line only when
+lines were cut.
 
 ## Snapshots
 
