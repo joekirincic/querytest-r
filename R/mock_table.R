@@ -65,12 +65,15 @@
 #' querytest. An entry that applies to no column is never read, so it may
 #' hold a type querytest cannot read, such as a Postgres enum.
 #'
-#' @section A mock with no columns:
-#' A data frame with no columns, such as `data.frame()`, takes its columns
-#' from `types`, all of them, in order, with no rows:
+#' @section A mock with no rows or no columns:
+#' A data frame with neither rows nor columns, `data.frame()`, takes its
+#' columns from `types`, all of them, in order:
 #' `mock_table(data.frame(), types = list(id = "INT", status = "TEXT"))`.
 #' A data frame with columns and no rows keeps its own columns, typed from
-#' their R classes where `types` does not type them.
+#' their R classes where `types` does not type them. Two of them that are
+#' one column in the source dialect, such as `x` and `X` on DuckDB, are a
+#' `querytest_mock_shape_error`; with even one row both are rendered, and
+#' DuckDB returns the second as `X_1`.
 #'
 #' A data frame with rows and no columns, such as
 #' `data.frame(row.names = 1:3)`, has no column for `types` to type, as rows
@@ -210,12 +213,16 @@ check_types <- function(types, call = NULL) {
 # one can tell apart from a string written as one, so the hint says to wrap
 # those again rather than showing them as they now are.
 list_form_hint <- function(types) {
-  if (!is.character(types) || length(types) == 0L || is.null(names(types))) {
+  cols <- names(types)
+  # With an entry left unnamed there is no list() to copy: show the form.
+  if (!is.character(types) || length(types) == 0L || is.null(cols) ||
+      anyNA(cols) || any(cols == "")) {
     return(paste0(
-      " Write it as `types = list(id = \"INT\", placed = querytest_type(\"DATE\"))`."
+      " Write it as `types = list(id = \"INT\", placed = querytest_type(\"DATE\"))`, ",
+      "each entry named with its column."
     ))
   }
-  entries <- paste0(r_name(names(types)), " = ", describe_type(unname(types)), collapse = ", ")
+  entries <- paste0(r_name(cols), " = ", describe_type(unname(types)), collapse = ", ")
   paste0(
     " Write `types = list(", entries, ")`, and wrap again in ",
     "`querytest_type()` any entry you meant as one: `c()` has already turned ",

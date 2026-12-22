@@ -64,6 +64,15 @@ test_that("`types` must be a list(), and a c() shows the list() to write", {
     expect_error(mock_table(df, types = bad), "must be a named `list()`", fixed = TRUE,
                  class = "querytest_schema_type_error")
   }
+  # An unnamed entry has no list() to copy: the message shows the form, and
+  # what it suggests is R code.
+  for (bad in list(c(id = "INT", "TEXT"), c("INT", "TEXT"))) {
+    msg <- conditionMessage(tryCatch(mock_table(df, types = bad), error = identity))
+    suggested <- regmatches(msg, regexpr("list\\(id.*?\\)\\)", msg, perl = TRUE))
+    expect_equal(suggested, "list(id = \"INT\", placed = querytest_type(\"DATE\"))")
+    expect_equal(names(eval(parse(text = suggested))), c("id", "placed"))
+    expect_match(msg, "each entry named with its column", fixed = TRUE)
+  }
 })
 
 test_that("each `types` entry is named once and is one type", {

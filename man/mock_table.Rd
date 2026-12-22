@@ -90,13 +90,16 @@ querytest. An entry that applies to no column is never read, so it may
 hold a type querytest cannot read, such as a Postgres enum.
 }
 
-\section{A mock with no columns}{
+\section{A mock with no rows or no columns}{
 
-A data frame with no columns, such as \code{data.frame()}, takes its columns
-from \code{types}, all of them, in order, with no rows:
+A data frame with neither rows nor columns, \code{data.frame()}, takes its
+columns from \code{types}, all of them, in order:
 \code{mock_table(data.frame(), types = list(id = "INT", status = "TEXT"))}.
 A data frame with columns and no rows keeps its own columns, typed from
-their R classes where \code{types} does not type them.
+their R classes where \code{types} does not type them. Two of them that are
+one column in the source dialect, such as \code{x} and \code{X} on DuckDB, are a
+\code{querytest_mock_shape_error}; with even one row both are rendered, and
+DuckDB returns the second as \code{X_1}.
 
 A data frame with rows and no columns, such as
 \code{data.frame(row.names = 1:3)}, has no column for \code{types} to type, as rows
