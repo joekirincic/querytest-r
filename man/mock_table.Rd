@@ -31,10 +31,11 @@ from its R class (see "Mocks and types" in \code{\link[=render_mocked]{render_mo
 frame in \code{mock_table()} only for a column whose type cannot be inferred (an
 entirely-\code{NA} logical column), for an exact type (\code{DECIMAL(12, 2)},
 \code{TIMESTAMPTZ}, \code{VARCHAR(10)}), or for an empty mock whose columns are to
-come from \code{types}. Use the result as a value of \code{mocks}, beside plain data
-frames:
+come from \code{types}.
 }
 \details{
+Use the result as a value of \code{mocks}, beside plain data frames:
+
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{run_mocked(
   sql,
   mocks = list(

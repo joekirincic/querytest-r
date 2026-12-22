@@ -11,8 +11,9 @@
 #' frame in `mock_table()` only for a column whose type cannot be inferred (an
 #' entirely-`NA` logical column), for an exact type (`DECIMAL(12, 2)`,
 #' `TIMESTAMPTZ`, `VARCHAR(10)`), or for an empty mock whose columns are to
-#' come from `types`. Use the result as a value of `mocks`, beside plain data
-#' frames:
+#' come from `types`.
+#'
+#' Use the result as a value of `mocks`, beside plain data frames:
 #'
 #' ```r
 #' run_mocked(
