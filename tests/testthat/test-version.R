@@ -5,7 +5,7 @@ test_that("the supported range runs from the pin to the next minor", {
   expect_equal(querytest_py_supported("0.1.0"), c(min = "0.1.0", below = "0.2.0"))
   expect_equal(querytest_py_supported("v0.2.3"), c(min = "0.2.3", below = "0.3.0"))
   expect_equal(querytest_py_supported("1.4.0"), c(min = "1.4.0", below = "1.5.0"))
-  expect_equal(querytest_py_supported(), c(min = "0.3.0", below = "0.4.0"))
+  expect_equal(querytest_py_supported(), c(min = "0.4.0", below = "0.5.0"))
 })
 
 test_that("a version inside the range passes silently", {
@@ -18,7 +18,7 @@ test_that("a version inside the range passes silently", {
 test_that("an older version is a classed error naming the fix", {
   err <- expect_error(
     check_querytest_version("0.0.9", c(min = "0.1.0", below = "0.2.0")),
-    "reticulate::py_install(\"querytest>=0.3.0\")",
+    "reticulate::py_install(\"querytest>=0.4.0\")",
     fixed = TRUE,
     class = "querytest_python_version_error"
   )
@@ -68,7 +68,7 @@ test_that("the type names the docs use resolve against the live sqlglot", {
 
 test_that("loading the package declares what it needs from Python", {
   declared <- reticulate::py_require()
-  expect_true("querytest>=0.3.0" %in% declared$packages)
+  expect_true("querytest>=0.4.0" %in% declared$packages)
   from_querytest <- Filter(function(x) x$requested_from == "querytest", declared$history)
   expect_equal(from_querytest[[1L]]$python_version, ">=3.12")
 })
@@ -125,7 +125,7 @@ test_that("a Python without querytest is an error that says which and what to do
   expect_no_match(msg, "py_last_error", fixed = TRUE)
   expect_match(msg, "/proj/.venv/bin/python (chosen by VIRTUAL_ENV)", fixed = TRUE)
   expect_match(msg, "Sys.setenv(RETICULATE_PYTHON = \"managed\")", fixed = TRUE)
-  expect_match(msg, "reticulate::py_install(\"querytest>=0.3.0\")", fixed = TRUE)
+  expect_match(msg, "reticulate::py_install(\"querytest>=0.4.0\")", fixed = TRUE)
 
   # An environment named r-reticulate is used without being "forced".
   msg <- python_unavailable_message(missing, list(python = "/r-reticulate/bin/python"))
@@ -200,7 +200,7 @@ test_that("a module that could not be imported at load is tried again", {
 
 test_that("the bridge finds querytest's type enum under either name", {
   # querytest-py renamed SqlglotType to QueryTestType after 0.2.0. R asks for
-  # querytest>=0.3.0, which has the new name; the bridge still looks for both.
+  # querytest>=0.4.0, which has the new name; the bridge still looks for both.
   skip_if_no_querytest()
   find <- bridge()$`_type_enum`
   module <- function(...) {
@@ -222,4 +222,66 @@ test_that("the bridge finds querytest's type enum under either name", {
   expect_error(find(module()), "neither QueryTestType nor SqlglotType")
   # And the installed querytest's, whichever it is called.
   expect_true(all(c("DATE", "TIMESTAMPTZ", "DECIMAL") %in% sqlglot_type_names()))
+})
+
+test_that("a querytest without what the bridge needs is an unsupported version", {
+  skip_if_no_querytest()
+  typed <- list(t = mock_table(data.frame(a = 1L), types = list(A = "BIGINT")))
+  unsupported <- function(problem, mocks = typed) {
+    err <- expect_error(
+      render_mocked("SELECT * FROM t", mocks, "duckdb"),
+      class = "querytest_python_version_error"
+    )
+    found <- installed_querytest_version()
+    expect_equal(err$found, found)
+    expect_equal(err$supported, querytest_py_supported())
+    expect_identical(err$call[[1]], quote(render_mocked))
+    msg <- conditionMessage(err)
+    expect_match(
+      msg,
+      paste0(
+        "The installed querytest Python package, version ", found, ", cannot be used ",
+        "with this version of the R package: ", problem, ". The R package needs ",
+        "querytest >= 0.4.0, < 0.5.0."
+      ),
+      fixed = TRUE
+    )
+    expect_no_match(msg, "Python raised")
+  }
+  local({
+    local_python_attr("querytest.mocks", "link_types")
+    unsupported("it has no `querytest.mocks.link_types()`")
+    # What does not need it still works.
+    expect_type(render_mocked("SELECT * FROM t", list(t = data.frame(a = 1L)), "duckdb"), "character")
+  })
+  local({
+    local_python_attr("querytest.mocks", "link_types", "lambda columns, names: None")
+    unsupported("its `querytest.mocks.link_types()` takes other arguments")
+  })
+  local({
+    local_python_attr("querytest.mocks", "link_types", "lambda *args: ({}, ())")
+    unsupported("its `querytest.mocks.link_types()` returns something else")
+  })
+  local({
+    local_python_attr("querytest.matching", "normalize_column")
+    empty <- list(t = data.frame(a = integer(), b = integer()))
+    unsupported("it has no `querytest.matching.normalize_column()`", empty)
+  })
+  # As it was: the attributes are back.
+  expect_match(render_mocked("SELECT * FROM t", typed, "duckdb"), "CAST(1 AS BIGINT) AS a", fixed = TRUE)
+})
+
+test_that("the way out of an unsupported version depends on which it is", {
+  supported <- c(min = "0.4.0", below = "0.5.0")
+  msg <- function(found) {
+    err <- expect_error(
+      unsupported_querytest("it has no `f()`", found, supported),
+      class = "querytest_python_version_error"
+    )
+    conditionMessage(err)
+  }
+  expect_match(msg("0.4.0.dev0"), "reticulate::py_install(\"querytest>=0.4.0\")", fixed = TRUE)
+  expect_match(msg("0.4.0.dev0"), "built from source before the release", fixed = TRUE)
+  expect_match(msg("0.5.0"), "reticulate::py_require(\"querytest<0.5.0\")", fixed = TRUE)
+  expect_no_match(msg("0.5.0"), "py_install")
 })

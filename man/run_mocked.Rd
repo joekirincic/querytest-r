@@ -9,7 +9,6 @@ run_mocked(
   mocks,
   source_dialect = getOption("querytest.source_dialect"),
   ...,
-  schemas = NULL,
   strict = getOption("querytest.strict", TRUE),
   strict_translation = getOption("querytest.strict_translation", FALSE),
   select_cte = NULL,
@@ -23,7 +22,8 @@ run_mocked(
 than one is joined with newlines, so \code{readLines("query.sql")} works.}
 
 \item{mocks}{A named list of data frames, one per table to mock, each
-holding that table's mock rows (tibbles and data.tables work too). Each
+holding that table's mock rows (tibbles and data.tables work too), or a
+\code{\link[=mock_table]{mock_table()}} where columns need types their values cannot give. Each
 name is matched to the query's tables after the dialect's identifier
 normalization, so in Postgres the name \code{"orders"} matches an unquoted
 \code{Orders} or \code{orders} in \code{sql}. A schema-qualified table needs its
@@ -40,25 +40,13 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \item{...}{Must be empty. The arguments after \code{source_dialect} must be
 named, as they are keyword-only in Python querytest, so a call that
 passes them by position fails with a \code{querytest_invalid_argument_error}
-instead of shifting a value into the wrong argument.}
-
-\item{schemas}{Column types that override the ones querytest infers (see
-Mocks and types): a named list keyed by table name like \code{mocks} (and
-matched to them the same way), each element a named character vector of
-SQL types written in \code{source_dialect}, e.g.
-\code{list(orders = c(placed = "TIMESTAMPTZ", total = "DECIMAL(18, 2)"))}.
-Parameterized and nested types (\code{"VARCHAR(10)"}, \code{"TIMESTAMP(3)"},
-\code{"INT[]"}, \code{"STRUCT(a INT)"}) are rendered as written. Type names are
-case-insensitive. To name a type the same way in every dialect, use
-\code{\link[=querytest_type]{querytest_type()}} in a named list:
-\code{list(orders = list(id = "INT", placed = querytest_type("DATE")))}. A bare \code{"DECIMAL"} takes the engine's default
-precision, which on DuckDB is \code{DECIMAL(18,3)} and rounds \code{0.0001} to
-\code{0}: give the precision and scale for money.}
+instead of shifting a value into the wrong argument. So does the removed
+\code{schemas} argument, whose message says how to write it with
+\code{\link[=mock_table]{mock_table()}}.}
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
-mock key matched no table in the query, and a
-\code{querytest_unused_schema_error} when a \code{schemas} key matched no mock
-(both usually typos). \strong{\code{TRUE} by default}, as in Python querytest;
+mock key matched no table in the query (usually a typo). \strong{\code{TRUE} by
+default}, as in Python querytest;
 the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
@@ -190,6 +178,7 @@ run_mocked(
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{dialects}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_error}},
 \code{\link{querytest_options}},
 \code{\link{querytest_warning}},

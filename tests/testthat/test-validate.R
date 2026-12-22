@@ -143,6 +143,36 @@ test_that("`connection` and `params` follow `select_cte` and precede `pretty`, a
   args <- names(formals(run_mocked))
   expect_equal(
     args[seq(match("...", args) + 1L, length(args))],
-    c("schemas", "strict", "strict_translation", "select_cte", "connection", "params", "pretty")
+    c("strict", "strict_translation", "select_cte", "connection", "params", "pretty")
   )
+})
+
+test_that("`schemas` is a removed argument, by name and as analyze()'s fourth", {
+  m <- list(orders = data.frame(amount = "1.5"))
+  calls <- list(
+    quote(run_mocked("SELECT * FROM orders", m, "duckdb", schemas = list(orders = c(amount = "DECIMAL(12, 2)")))),
+    quote(render_mocked("SELECT * FROM orders", m, "duckdb", schemas = NULL)),
+    quote(analyze("SELECT * FROM orders", m, "duckdb", schemas = NULL)),
+    quote(analyze("SELECT * FROM orders", m, "duckdb", list(orders = c(amount = "INT")))),
+    quote(expect_query_result("SELECT * FROM orders", m, m$orders, "duckdb", schemas = NULL))
+  )
+  for (cl in calls) {
+    err <- expect_error(eval(cl), class = "querytest_invalid_argument_error")
+    expect_equal(err$argument, "schemas")
+    expect_identical(err$call[[1]], cl[[1]])
+    msg <- conditionMessage(err)
+    # The function called, also when it is expect_query_result(), which
+    # passes its `...` on to run_mocked().
+    expect_true(startsWith(msg, paste0("`", as.character(cl[[1]]), "()` no longer takes `schemas`: ")))
+    expect_match(msg, "mock_table(df, types = list(amount = \"DECIMAL(12, 2)\"))", fixed = TRUE)
+    expect_match(msg, "registry[[\"orders\"]]", fixed = TRUE)
+  }
+  # Never evaluated.
+  expect_error(analyze("SELECT 1", list(), "duckdb", schemas = stop("evaluated")), "no longer takes `schemas`")
+  expect_error(analyze("SELECT 1", list(), "duckdb", stop("evaluated")), "no longer takes `schemas`")
+  # analyze() takes nothing else after `source_dialect`.
+  err <- expect_error(analyze("SELECT 1", list(), "duckdb", strict = TRUE),
+                      class = "querytest_invalid_argument_error")
+  expect_equal(conditionMessage(err), "`analyze()` has no argument `strict`.")
+  expect_equal(err$argument, "strict")
 })

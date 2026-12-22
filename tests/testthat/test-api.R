@@ -61,17 +61,16 @@ test_that("NA round-trips as NULL and integers stay integers", {
   expect_type(out$x, "integer")
 })
 
-test_that("dates and timestamps work with a schema", {
+test_that("dates and timestamps work with types given", {
   skip_if_no_querytest()
-  mocks <- list(ev = data.frame(
+  ev <- data.frame(
     d = as.Date(c("2024-01-31", "2024-02-29")),
     ts = as.POSIXct(c("2024-01-01 12:00:00", "2024-01-01 13:30:00"), tz = "UTC")
-  ))
+  )
   out <- run_mocked(
     "SELECT MAX(d) AS last_d, MAX(ts) - MIN(ts) AS span FROM ev",
-    mocks,
-    "duckdb",
-    schemas = list(ev = c(d = "DATE", ts = "TIMESTAMP"))
+    list(ev = mock_table(ev, types = list(d = "DATE", ts = "TIMESTAMP"))),
+    "duckdb"
   )
   expect_equal(out$last_d, as.Date("2024-02-29"))
   expect_equal(as.numeric(out$span, units = "mins"), 90)
@@ -81,32 +80,38 @@ test_that("a TIMESTAMP mock sees the UTC clock", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT CAST(ts AS VARCHAR) AS s FROM ev",
-    list(ev = data.frame(ts = as.POSIXct("2024-01-01 12:00:00", tz = "America/New_York"))),
-    "duckdb",
-    schemas = list(ev = c(ts = "TIMESTAMP"))
+    list(ev = mock_table(
+      data.frame(ts = as.POSIXct("2024-01-01 12:00:00", tz = "America/New_York")),
+      types = list(ts = "TIMESTAMP")
+    )),
+    "duckdb"
   )
   expect_equal(out$s, "2024-01-01 17:00:00")
 })
 
-test_that("schema type names accept SQL aliases", {
+test_that("type names accept SQL aliases", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT typeof(x) AS tx, typeof(y) AS ty FROM t",
-    list(t = data.frame(x = 1, y = "a")),
-    "duckdb",
-    schemas = list(t = list(x = "integer", y = "character varying"))
+    list(t = mock_table(
+      data.frame(x = 1, y = "a"),
+      types = list(x = "integer", y = "character varying")
+    )),
+    "duckdb"
   )
   expect_equal(out$tx, "INTEGER")
   expect_equal(out$ty, "VARCHAR")
 })
 
-test_that("zero-row mocks work with a schema, in data frame column order", {
+test_that("zero-row mocks work with types given, in data frame column order", {
   skip_if_no_querytest()
   out <- run_mocked(
     "SELECT * FROM t",
-    list(t = data.frame(id = integer(), name = character())),
-    "duckdb",
-    schemas = list(t = c(name = "TEXT", id = "INT"))
+    list(t = mock_table(
+      data.frame(id = integer(), name = character()),
+      types = list(name = "TEXT", id = "INT")
+    )),
+    "duckdb"
   )
   expect_equal(nrow(out), 0)
   expect_equal(names(out), c("id", "name"))
@@ -174,8 +179,10 @@ test_that("every Python-side error arrives as its classed R condition", {
                class = "querytest_missing_schema_error")
   expect_error(render_mocked("SELECT * FROM t", list(t = data.frame()), "duckdb"),
                class = "querytest_missing_schema_error")
-  expect_error(render_mocked("SELECT * FROM t", one, "duckdb", schemas = list(t = c(y = "INT"))),
+  expect_error(render_mocked("SELECT * FROM t", list(t = mock_table(one$t, types = list(y = "INT"))), "duckdb"),
                class = "querytest_mock_shape_error")
+  expect_error(render_mocked("SELECT * FROM t", list(t = mock_table(one$t, types = list(x = "INT", X = "INT"))), "duckdb"),
+               class = "querytest_invalid_schemas_error")
   expect_error(render_mocked("SELECT * FROM t", c(one, list(u = one$t)), "duckdb", strict = TRUE),
                class = "querytest_unmocked_table_error")
   expect_error(render_mocked("SELECT * FROM t", one, "duckdb", select_cte = "nope"),
@@ -183,7 +190,7 @@ test_that("every Python-side error arrives as its classed R condition", {
   expect_error(run_mocked("SELECT a / b FROM t", one, "postgres", strict_translation = TRUE),
                class = "querytest_unfaithful_translation_error")
   expect_error(render_mocked("SELECT (", list(), "duckdb"), class = "querytest_parse_error")
-  expect_error(render_mocked("SELECT * FROM t", one, "duckdb", schemas = list(t = c(x = "INTEGR"))),
+  expect_error(render_mocked("SELECT * FROM t", list(t = mock_table(one$t, types = list(x = "INTEGR"))), "duckdb"),
                class = "querytest_invalid_schemas_error")
 })
 

@@ -15,8 +15,8 @@ argument you pass always wins over its option.
 \code{\link[=expect_query_result]{expect_query_result()}}. Unset by default, so you must pass
 \code{source_dialect} or set this; querytest never guesses a dialect.
 \item \code{querytest.strict}: the default \code{strict}. \strong{\code{TRUE} by default}: a mock
-key that matches no table, or a \code{schemas} key that matches no mock, is an
-error. If you share one fixture list across queries, so that keys go
+key that matches no table is an error. If you share one fixture list
+across queries, so that keys go
 unused by design, set \code{options(querytest.strict = FALSE)} or pass
 \code{strict = FALSE} on those calls.
 \item \code{querytest.strict_translation}: the default \code{strict_translation} of
@@ -72,6 +72,7 @@ options(
 Other querytest API:
 \code{\link[=analyze]{analyze()}},
 \code{\link{dialects}},
+\code{\link[=mock_table]{mock_table()}},
 \code{\link{querytest_error}},
 \code{\link{querytest_warning}},
 \code{\link[=render_mocked]{render_mocked()}},

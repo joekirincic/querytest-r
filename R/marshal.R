@@ -1,9 +1,9 @@
-# Mock marshalling (decided in querytest-r#6) and schema normalization
-# (querytest-r#7). Everything here is pure R: it turns the user's `mocks` and
-# `schemas` into plain lists that reticulate converts predictably, and raises
-# classed conditions for anything that would otherwise collapse or mistype
-# silently on the way across. No Python is touched, so all of it is testable
-# without a Python environment.
+# Mock marshalling (decided in querytest-r#6) and column types
+# (querytest-r#7, #107). Everything here is pure R: it turns the user's
+# `mocks` and their `types` into plain lists that reticulate converts
+# predictably, and raises classed conditions for anything that would
+# otherwise collapse or mistype silently on the way across. No Python is
+# touched, so all of it is testable without a Python environment.
 #
 # Payload shape, per mock:
 #   list(list(name = "id", kind = "plain", values = list(1L, NULL, 3L)), ...)
@@ -11,54 +11,52 @@
 # or "int64" (sent as decimal strings); the non-plain kinds are decoded by
 # inst/python/querytest_bridge.py. NA is sent as NULL -> None.
 
-# `mock_keys` and `schema_keys` are the normalized keys from the pre-render
-# analysis (named by the keys as written), so a schema keyed `Orders` applies
-# to a mock keyed `orders` exactly when querytest-py would apply it. Without
-# them, keys are compared as written.
+# `rows` and `types` are split_mocks()'s: each mock's data frame, and its
+# `types` (NULL for none). `matched` is match_mock_types()'s: for each mock
+# with types, which column each `types` name types (`applied`, column ->
+# name) and the names that type none (`ignored`). Without it, names are
+# matched to columns as written.
 #
-# Type inference (querytest-r#23): a column with no schema entry gets one
-# from its R class when its values cannot type it (see infer_type()). The
-# inferred entries are merged into the user's matching schema entry, or into
-# a new entry keyed like the mock, so querytest-py sees one schema per table.
-# The user's own entries always win.
-encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
-                          call = NULL) {
-  if (is.null(mock_keys)) {
-    mock_keys <- stats::setNames(names(mocks), names(mocks))
-  }
-  if (is.null(schema_keys)) {
-    schema_keys <- stats::setNames(names(schemas), names(schemas))
-  }
-  if (is.null(schemas)) {
-    schemas <- list()
-  }
-
-  payload <- vector("list", length(mocks))
-  names(payload) <- names(mocks)
+# Type inference (querytest-r#23): a column that `types` does not type gets
+# a type from its R class when its values cannot type it (see infer_type()).
+# The types sent for a mock are then keyed by its own column names: the
+# user's, for the columns they type, and the inferred ones, so querytest-py
+# sees one set of types per mock, and its own matching links each to the
+# column of the same name. The user's types always win. A mock with no
+# columns and no rows sends its `types` as written: they are its columns. A
+# mock with rows and no columns has no column for `types` to type.
+encode_inputs <- function(rows, types = list(), matched = NULL, call = NULL) {
+  payload <- vector("list", length(rows))
+  names(payload) <- names(rows)
+  sent <- list()
   needs_schema <- list()
-  schema_extra <- list()
+  unmatched <- list()
   no_columns <- character()
-  for (table in names(mocks)) {
-    df <- mocks[[table]]
-    keys <- names(schema_keys)[schema_keys == mock_keys[[table]]]
-    declared <- unique(unlist(lapply(schemas[keys], names), use.names = FALSE))
+  from_types <- character()
+  for (table in names(rows)) {
+    df <- rows[[table]]
+    given <- types[[table]]
     payload[[table]] <- encode_mock(df, table, call)
     if (ncol(df) == 0L) {
-      no_columns <- c(no_columns, table)
-    }
-    if (nrow(df) == 0L) {
-      for (key in keys) {
-        check_zero_row_shape(df, schemas[[key]], table, call)
+      if (length(given) && nrow(df) == 0L) {
+        sent[[table]] <- given
+        from_types <- c(from_types, table)
+      } else if (length(given)) {
+        # Rows but no columns: the rows decide the columns, and there are
+        # none, so no `types` name types one, as in querytest-py.
+        unmatched[[table]] <- data.frame(table = table, column = names(given))
+      } else {
+        no_columns <- c(no_columns, table)
       }
-    } else {
-      # A schema column the mock lacks: usually a typo in `schemas`.
-      extra <- setdiff(declared, names(df))
-      if (length(extra)) {
-        schema_extra[[table]] <- data.frame(table = table, column = extra)
-      }
+      next
     }
 
-    undeclared <- setdiff(names(df), declared)
+    applied <- applied_types(given, matched[[table]], names(df))
+    if (length(given) && length(applied) == 0L) {
+      unmatched[[table]] <- data.frame(table = table, column = names(given))
+    }
+
+    undeclared <- setdiff(names(df), names(applied))
     inferred <- vapply(df[undeclared], infer_type, character(1))
     inferred <- inferred[!is.na(inferred)]
     bare_na <- undeclared[vapply(df[undeclared], is_bare_na, logical(1))]
@@ -66,44 +64,53 @@ encode_inputs <- function(mocks, schemas, mock_keys = NULL, schema_keys = NULL,
       needs_schema[[table]] <- data.frame(table = table, column = bare_na)
     }
 
-    if (length(inferred)) {
-      if (length(keys) == 0L) {
-        keys <- table
-        schemas[[table]] <- inferred
-      } else {
-        for (key in keys) {
-          schemas[[key]] <- c(schemas[[key]], inferred)
-        }
-      }
-    }
-    # Python takes a zero-row mock's columns from its schema, so its order
-    # must follow the data frame.
-    if (nrow(df) == 0L) {
-      for (key in keys) {
-        s <- schemas[[key]]
-        schemas[[key]] <- s[intersect(names(df), names(s))]
-      }
+    t <- c(applied, inferred)
+    # Python takes a zero-row mock's columns from its types, so they must
+    # be the data frame's, in its order.
+    t <- t[intersect(names(df), names(t))]
+    if (length(t)) {
+      sent[[table]] <- t
     }
   }
 
-  # `schemas` is returned normalized (uppercase types, inferred entries added,
-  # zero-row mocks reordered) but not yet converted: type names are validated
-  # against Python first. `needs_schema` lists the columns whose type nothing
-  # can supply: entirely-NA logical columns with no schema entry.
-  # `schema_extra` lists the schema columns a mock with rows does not have,
-  # and `no_columns` the mocks with no columns at all; both are errors for a
-  # mock the query uses (check_mock_columns()).
+  # `types` holds what is sent for each mock that has any, keyed by its
+  # column names, but not yet converted: type names are validated against
+  # Python first. `needs_schema` lists the columns whose type nothing can
+  # supply: entirely-NA logical columns that `types` does not type.
+  # `unmatched` lists, as `table` and `column`, the `types` names of each
+  # mock whose `types` typed none of its columns, and `no_columns` the mocks
+  # with no columns and no `types`; both are errors for a mock the query uses
+  # (check_mock_columns()). `from_types` names the mocks with no columns of
+  # their own, which take them all from `types`.
   empty <- data.frame(table = character(), column = character())
   list(
     mocks = payload,
-    schemas = if (length(schemas)) schemas else NULL,
+    types = sent,
     needs_schema = do.call(rbind, c(list(empty), unname(needs_schema))),
-    schema_extra = do.call(rbind, c(list(empty), unname(schema_extra))),
-    no_columns = no_columns
+    unmatched = do.call(rbind, c(list(empty), unname(unmatched))),
+    no_columns = no_columns,
+    from_types = from_types
   )
 }
 
-# The SQL type R supplies for a column with no schema entry, or NA when its
+# The user's types for the data frame's columns, keyed by column, from
+# match_mock_types()'s `applied` (column -> `types` name).
+applied_types <- function(given, matched, columns) {
+  if (length(given) == 0L) {
+    return(character())
+  }
+  links <- matched$applied
+  if (is.null(links)) {
+    common <- intersect(names(given), columns)
+    links <- stats::setNames(common, common)
+  }
+  if (length(links) == 0L) {
+    return(character())
+  }
+  stats::setNames(unname(given[unname(links)]), names(links))
+}
+
+# The SQL type R supplies for a column that `types` does not type, or NA when its
 # values type it. One rule: a column's type comes from its values; where there
 # are no values to read it from (zero rows, or entirely NA) or a value has
 # no literal form (dates, date-times, integer64, NaN and +-Inf), it comes
@@ -159,13 +166,18 @@ is_bare_na <- function(x) {
 }
 
 validate_mocks <- function(mocks, call = NULL) {
-  if (!is.list(mocks) || is.data.frame(mocks)) {
+  if (!is.list(mocks) || is.data.frame(mocks) || is_mock_table(mocks)) {
     qt_abort(
       "querytest_invalid_mocks_error",
       paste0(
         "`mocks` must be a named list of data frames, not ",
         describe_obj(mocks), ".",
-        if (is.data.frame(mocks)) " Wrap it: `list(<table name> = df)`."
+        if (is.data.frame(mocks) || is_mock_table(mocks)) {
+          paste0(
+            " Wrap it: `list(<table name> = ",
+            if (is.data.frame(mocks)) "df" else "mock_table(...)", ")`."
+          )
+        }
       ),
       call = call
     )
@@ -192,12 +204,15 @@ validate_mocks <- function(mocks, call = NULL) {
   }
   for (table in keys) {
     df <- mocks[[table]]
+    if (is_mock_table(df)) {
+      df <- df$rows
+    }
     if (!is.data.frame(df)) {
       qt_abort(
         "querytest_invalid_mocks_error",
         paste0(
-          "Mock ", quoted(table), " must be a data frame, not ",
-          describe_obj(df), "."
+          "Mock ", quoted(table), " must be a data frame or a ",
+          "`mock_table()`, not ", describe_obj(df), "."
         ),
         call = call
       )
@@ -255,7 +270,8 @@ encode_column <- function(x, col, table, call = NULL) {
         quoted(class(x)), ", which querytest cannot send to SQL. ",
         "Supported: logical, integer, double, character, factor, Date, ",
         "POSIXct and POSIXlt. Convert it first (e.g. `as.numeric()` or ",
-        "`as.character()`) and add a schema entry if the type matters."
+        "`as.character()`) and give its type with `mock_table()` if the ",
+        "type matters."
       ),
       call = call,
       column = col,
@@ -352,101 +368,36 @@ has_no_time_zone <- function(x) {
   length(tz) == 0L || is.na(tz[[1L]]) || !nzchar(tz[[1L]])
 }
 
-# For a zero-row mock, Python takes the columns from the schema alone, so the
-# data frame's own column names never reach it. A schema column the data
-# frame lacks would silently add a column, so it is an error. Columns the
-# schema leaves out are inferred from their class.
-check_zero_row_shape <- function(df, table_schema, table, call = NULL) {
-  extra <- setdiff(names(table_schema), names(df))
-  if (length(extra) > 0L) {
-    qt_abort(
-      "querytest_mock_shape_error",
-      paste0(
-        "Mock ", quoted(table), " has zero rows, and its schema names ",
-        "column(s) the data frame does not have: ", quoted(extra), "."
-      ),
-      call = call
-    )
-  }
-  invisible(table_schema)
-}
-
-# `schemas` is a named list keyed by table name; each element is a named
-# character vector (or named list of strings) mapping column -> sqlglot type
-# name, kept as written (the parser is case-insensitive). Returns NULL or a
-# named list of named character vectors.
-normalize_schemas <- function(schemas, call = NULL) {
-  if (is.null(schemas)) {
-    return(NULL)
-  }
-  bad_container <- function(msg) {
-    qt_abort("querytest_invalid_schemas_error", msg, call = call)
-  }
-  if (!is.list(schemas) || is.data.frame(schemas)) {
-    bad_container(paste0(
-      "`schemas` must be a named list of named character vectors, e.g. ",
-      "`list(orders = c(id = \"INT\", placed = \"DATE\"))`, not ",
-      describe_obj(schemas), "."
-    ))
-  }
-  if (length(schemas) == 0L) {
-    return(NULL)
-  }
-  keys <- names(schemas)
-  if (is.null(keys) || anyNA(keys) || any(keys == "") || anyDuplicated(keys)) {
-    bad_container("Every element of `schemas` must have a unique table name.")
-  }
-  out <- lapply(keys, function(table) {
-    s <- schemas[[table]]
-    if (inherits(s, "querytest_type")) {
-      bad_container(paste0(
-        "Schema ", quoted(table), " must name its columns: put the ",
-        "`querytest_type()` in a named list, e.g. ",
-        "`list(placed = querytest_type(\"DATE\"))`."
-      ))
-    }
-    if (is.list(s) && all(vapply(s, function(v) is.character(v) && length(v) == 1L, logical(1)))) {
-      # A querytest_type() travels as a marker string (R/types.R).
-      s <- vapply(s, function(v) {
-        if (inherits(v, "querytest_type")) as_type_marker(v) else v
-      }, character(1))
-    }
-    cols <- names(s)
-    if (!is.character(s) || length(s) == 0L || is.null(cols) || anyNA(s) ||
-        anyNA(cols) || any(cols == "") || anyDuplicated(cols)) {
-      bad_container(paste0(
-        "Schema ", quoted(table), " must be a named character vector of ",
-        "type names with unique column names, e.g. ",
-        "`c(id = \"INT\", placed = \"DATE\")`, or a named list of type ",
-        "names and `querytest_type()`s."
-      ))
-    }
-    stats::setNames(unname(s), cols)
-  })
-  names(out) <- keys
-  out
-}
-
-# Check every type string, as written, against sqlglot's type parser in the
-# source dialect (querytest-r#27). `resolved` maps each string to TRUE when
-# the parser accepts it, so parameterized and nested types (DECIMAL(18, 2),
+# Check every type string that applies, as written, against sqlglot's type
+# parser in the source dialect (querytest-r#27). `types` is encode_inputs()'s:
+# for each mock, the types sent, keyed by column. `links` gives, for each
+# mock, the `types` name as the user wrote it for each column it types
+# (match_mock_types()'s `applied`), for messages; `from_types` names the
+# mocks whose columns all come from `types`. `resolved` maps each string to TRUE when the
+# parser accepts it, so parameterized and nested types (DECIMAL(18, 2),
 # INT[], STRUCT<a INT>) pass and are sent unchanged, as are aliases such as
 # INTEGER. An unknown name gets a near-miss suggestion from `valid` (sqlglot's
-# type names), and the classes Python's SchemaTypeError maps to.
-resolve_schema_types <- function(schemas, resolved, valid, dialect = "source", call = NULL) {
-  for (table in names(schemas)) {
-    types <- schemas[[table]]
-    marker <- is_type_marker(types)
+# type names), and the classes Python's SchemaTypeError maps to. Inferred
+# types are always valid; a `types` entry that applies to no column is never
+# sent, so never checked, as in querytest-py.
+resolve_mock_types <- function(types, resolved, valid, dialect = "source",
+                               links = list(), from_types = character(),
+                               call = NULL) {
+  for (table in names(types)) {
+    t <- types[[table]]
+    marker <- is_type_marker(t)
     ok <- ifelse(
       marker,
-      type_marker_name(types) %in% valid,
-      unname(resolved[types])
+      type_marker_name(t) %in% valid,
+      unname(resolved[t])
     )
     bad <- is.na(ok) | !ok
     if (any(bad)) {
       i <- which(bad)[[1L]]
-      col <- names(types)[[i]]
-      type <- types[[i]]
+      col <- names(t)[[i]]
+      link <- links[[table]]
+      name <- if (col %in% names(link)) link[[col]] else col
+      type <- t[[i]]
       base <- if (marker[[i]]) {
         type_marker_name(type)
       } else {
@@ -456,28 +407,38 @@ resolve_schema_types <- function(schemas, resolved, valid, dialect = "source", c
       qt_abort(
         c("querytest_schema_type_error", "querytest_invalid_schemas_error"),
         paste0(
-          "`schemas` key ", quoted(table), " column ", quoted(col), ": ",
-          describe_type(type), " is not a SQL type. ",
+          "Mock ", quoted(table), ", `types` column ", quoted(name), ": ",
+          describe_type(type), " is not a SQL type",
           if (marker[[i]]) {
-            "Give `querytest_type()` the name of one"
+            ". Give `querytest_type()` the name of one."
           } else {
             paste0(
-              "Give a `querytest_type()` or a type string in the ", dialect,
-              " dialect, such as \"DECIMAL(18, 2)\""
+              " querytest can read in the ", dialect, " dialect. Give a ",
+              "`querytest_type()` or a type string such as \"DECIMAL(18, 2)\"",
+              if (table %in% from_types) {
+                paste0(
+                  ". The mock has no columns of its own, so every `types` ",
+                  "entry is one of its columns."
+                )
+              } else {
+                paste0(
+                  ", or leave ", quoted(col), " out of the data frame if the ",
+                  "query does not read it."
+                )
+              }
             )
           },
-          ".",
           if (length(near)) {
             paste0(" Did you mean ", quoted(near), "?")
           }
         ),
         call = call,
         table = table,
-        column = col
+        column = name
       )
     }
   }
-  schemas
+  types
 }
 
 suggest <- function(x, candidates, n = 3L, max_dist = 3L) {
@@ -486,14 +447,14 @@ suggest <- function(x, candidates, n = 3L, max_dist = 3L) {
   utils::head(candidates[keep][order(d[keep])], n)
 }
 
-schemas_payload <- function(schemas) {
-  if (is.null(schemas)) {
+types_payload <- function(types) {
+  if (length(types) == 0L) {
     return(NULL)
   }
   # A querytest_type() goes to the bridge as list(querytest_type = name),
   # which it turns into the enum member.
-  lapply(schemas, function(s) {
-    lapply(s, function(type) {
+  lapply(types, function(t) {
+    lapply(t, function(type) {
       if (is_type_marker(type)) list(querytest_type = type_marker_name(type)) else type
     })
   })

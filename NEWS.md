@@ -1,3 +1,98 @@
+# querytest (development version)
+
+## Breaking changes
+
+* **`schemas` is removed** from `run_mocked()`, `render_mocked()`,
+  `analyze()` and `expect_query_result()`. A table's column types now go
+  with its mock, through the new `mock_table()` (below), as in Python
+  querytest 0.4.0. There is no deprecation period: passing `schemas`, even
+  `schemas = NULL` or as `analyze()`'s fourth argument, is a
+  `querytest_invalid_argument_error` that says what to write (#107). To
+  migrate:
+
+  * Wrap the mock of each table that had a `schemas` entry, and turn the
+    entry's `c()` into a `list()`. Leave the other mocks as they are.
+
+    ```r
+    # Before
+    run_mocked(
+      sql, list(orders = orders, customers = customers), "postgres",
+      schemas = list(orders = c(amount = "DECIMAL(12, 2)"))
+    )
+    # Now
+    run_mocked(
+      sql,
+      list(
+        orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)")),
+        customers = customers
+      ),
+      "postgres"
+    )
+    ```
+
+  * If you keep one list of types for many tables, make each table's entry a
+    `list()` too, and look it up for each mock:
+    `mock_table(orders, types = warehouse[["orders"]])`. Drop
+    `strict = FALSE` if it was there only so that the whole list could be
+    passed: `strict` is now about mocks alone.
+  * Make a plan saved by an earlier version again with `analyze()`: the
+    `schemas` stored in it are no longer read.
+* `querytest_unused_schema_error` and `analyze()`'s `unused_schemas` are
+  removed, with the "unused schemas" lines of a printed plan: types can no
+  longer name a table that is not mocked (#107).
+* A type for a column the mock does not have is ignored, where it was a
+  `querytest_mock_shape_error`. That error is raised instead when none of a
+  mock's `types` names is one of its columns, which usually means another
+  table's types (#107).
+* `querytest_mock_key_error` is now only ever about a `mocks` key, so it is
+  always a `querytest_invalid_mocks_error` too, never a
+  `querytest_invalid_schemas_error` (#107).
+* A data frame with no rows and two columns that are one column in the
+  source dialect, such as `x` and `X` on DuckDB, is a
+  `querytest_mock_shape_error`. It used to run, with the second column
+  renamed. With rows, both columns are still rendered (#107).
+* querytest now needs Python querytest 0.4.0 or later, the first release
+  with `mock_table()`, and is tested with 0.4.x. An environment reticulate
+  manages needs nothing from you; in a Python you manage, run
+  `reticulate::py_install("querytest>=0.4.0")`. If the installed Python
+  querytest is older, or lacks a function this package needs, the
+  `querytest_python_version_error` says what to install (#107).
+
+## New features
+
+* `mock_table(df, types = list(...))` gives a mock's columns the SQL types
+  that their values and R class cannot: an entirely-`NA` column, a
+  `TIMESTAMPTZ`, an exact `DECIMAL(12, 2)`. Use it as a value of `mocks`
+  beside plain data frames, for only the mocks that need types (#107).
+  * `types` is a named `list()` of type strings and `querytest_type()`s. A
+    character vector is an error that shows the `list()` to write, because
+    `c()` can turn a `querytest_type()` into a plain string without a word.
+  * The data frame decides which columns the mock has, so a table's whole
+    set of types can be passed for a mock with a few of its columns. The
+    entries for other columns are ignored, and may hold a type querytest
+    cannot read, such as a Postgres enum. `analyze()` lists them in
+    `ignored_types`, and a printed plan shows them.
+  * `data.frame()`, with no rows and no columns, takes all its columns from
+    `types`.
+  * Names match as the source dialect folds column names: on Snowflake
+    `AMOUNT` types `amount`, and on MySQL any case does. `?mock_table` has
+    the full rule.
+  * The error for an entirely-`NA` column prints the `mock_table()` call to
+    write, and names a `types` entry spelled nearly like the column.
+* A failing `expect_query_result()` shows your query instead of the mock
+  rows. In the rewritten SQL that ends the message, each mock is now one
+  line, such as `__qt_mock__orders AS (<6 mock rows>)`. The rows of a few
+  mocked tables used to fill the 30 lines shown, and the query was cut off.
+  The last line names the call that gives the full SQL. The format is that
+  of Python querytest's `assert_query_result()`; `?expect_query_result` says
+  how to read it (#79).
+
+## Minor improvements
+
+* The error for a removed or misspelt argument of `expect_query_result()`
+  names `expect_query_result()`, not the `run_mocked()` it calls, and
+  suggests `expect_query_result()`'s own arguments too (#107).
+
 # querytest 0.1.1
 
 * querytest now needs Python querytest 0.3.0 or later, and is tested with

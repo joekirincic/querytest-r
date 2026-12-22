@@ -10,10 +10,10 @@ seed_mocks <- list(t = data.frame(x = 1L))
 seed_gap <- "RANDOM with seed is not supported in DuckDB"
 
 # A gap that depends on a mocked column's type: there is one only when
-# `schemas` makes `tm` a TIME.
+# `types` makes `tm` a TIME.
 nano_sql <- "SELECT EXTRACT(NANOSECOND FROM tm) AS n FROM t"
 nano_mocks <- list(t = data.frame(tm = "10:00:00"))
-nano_schemas <- list(t = c(tm = "TIME"))
+nano_typed <- list(t = mock_table(nano_mocks$t, types = list(tm = "TIME")))
 nano_gap <- "Parameter NANOSECOND is not supported with TIME type in DuckDB"
 
 collect_warnings <- function(expr) {
@@ -56,7 +56,7 @@ test_that("every gap of a call arrives in one warning", {
   skip_if_no_querytest()
   sql <- "SELECT RANDOM(42) AS r, EXTRACT(NANOSECOND FROM tm) AS n FROM t"
   got <- collect_warnings(
-    run_mocked(sql, nano_mocks, "snowflake", schemas = nano_schemas)
+    run_mocked(sql, nano_typed, "snowflake")
   )
   expect_length(got$warnings, 1)
   w <- got$warnings[[1]]
@@ -68,11 +68,11 @@ test_that("every gap of a call arrives in one warning", {
 test_that("a gap can come from a mocked column's type", {
   skip_if_no_querytest()
   w <- expect_warning(
-    run_mocked(nano_sql, nano_mocks, "snowflake", schemas = nano_schemas),
+    run_mocked(nano_sql, nano_typed, "snowflake"),
     class = "querytest_translation_gap_warning"
   )
   expect_equal(w$gaps, nano_gap)
-  # Without the schema entry the column is a string, and there is no gap.
+  # Without the type the column is a string, and there is no gap.
   expect_equal(
     translation_gaps(analyze(nano_sql, nano_mocks, "snowflake"), "duckdb"),
     character()

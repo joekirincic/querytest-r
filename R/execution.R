@@ -244,7 +244,7 @@ execution_hint_table <- list(
       paste0(
         "A value could not be converted to another type. If it is a mock ",
         "value, check that it can be cast to its column's type (from ",
-        "`schemas`, or inferred from its R class: see `?render_mocked`)."
+        "`mock_table()`, or inferred from its R class: see `?render_mocked`)."
       )
     }
   )

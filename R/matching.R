@@ -1,22 +1,20 @@
-# The pre-render analysis (querytest-r#31, #32, #35). Before rendering, R asks
-# the bridge how the query's tables match the mock keys and how the `schemas`
-# keys normalize, so it can check its inputs and explain mismatches. Python
-# does the matching, so R never reimplements dialect-aware case folding.
-# Everything below the bridge call is pure R, and testable with a stand-in
-# for its result.
+# The pre-render analysis (querytest-r#31, #32, #35, #107). Before rendering,
+# R asks the bridge how the query's tables match the mock keys, and which
+# column of each mock its `types` names type, so it can check its inputs and
+# explain mismatches. Python does the matching, so R never reimplements
+# dialect-aware case folding. Everything below the bridge calls is pure R,
+# and testable with a stand-in for their results.
 
 # Names in the result are normalized, as in querytest's RewritePlan.
-# `mock_keys` and `schema_keys` are named by the keys as the user wrote them.
-match_tables <- function(sql, mocks, schemas, dialect, call = NULL) {
+# `mock_keys` is named by the keys as the user wrote them.
+match_tables <- function(sql, mocks, dialect, call = NULL) {
   v <- bridge_call(
-    "match_tables", sql, as.list(names(mocks)), as.list(names(schemas)),
-    dialect,
+    "match_tables", sql, as.list(names(mocks)), dialect,
     call = call
   )
   keys <- v$passthrough_keys
   list(
     mock_keys = stats::setNames(chr(v$mock_keys), names(mocks)),
-    schema_keys = stats::setNames(chr(v$schema_keys), names(schemas)),
     mocked = chr(v$mocked),
     passthrough = chr(v$passthrough),
     unused_mocks = chr(v$unused_mocks),
@@ -24,42 +22,85 @@ match_tables <- function(sql, mocks, schemas, dialect, call = NULL) {
   )
 }
 
-# Normalized schema keys that no mock key normalizes to, sorted.
-unused_schema_keys <- function(m) {
-  keys <- unname(m$schema_keys)
-  sort(unique(keys[!keys %in% m$mock_keys]))
-}
-
-# For each unused schema key, the nearest mock key as the user wrote it.
-schema_key_suggestions <- function(m) {
-  unused <- unused_schema_keys(m)
-  out <- lapply(unused, function(u) {
-    near <- near_names(u, unname(m$mock_keys))
-    unique(names(m$mock_keys)[match(near, m$mock_keys)])
+# For each mock with `types` (split_mocks()'s `types`), which of its data
+# frame's columns each `types` name types, by querytest's own rule (the
+# source dialect's identifier folding; see ?mock_table): `applied`, a
+# character vector of names keyed by column, in column order, and `ignored`,
+# the names that type no column. Mocks with no types get NULL.
+#
+# The rows decide the columns, and a data frame with no rows still has its
+# own. One with neither rows nor columns takes every name as a column, which
+# querytest is asked for with NULL (None in Python) for the columns; one with
+# rows but no columns takes none, which is an empty list.
+match_mock_types <- function(split, dialect, call = NULL) {
+  out <- lapply(names(split$types), function(table) {
+    given <- split$types[[table]]
+    if (is.null(given)) {
+      return(NULL)
+    }
+    df <- split$rows[[table]]
+    columns <- if (nrow(df) > 0L || ncol(df) > 0L) as.list(names(df))
+    v <- bridge_call(
+      "match_types", table, columns, as.list(names(given)), dialect,
+      call = call
+    )
+    applied <- v$applied
+    list(
+      applied = if (length(applied)) {
+        stats::setNames(chr(applied), names(applied))
+      } else {
+        character()
+      },
+      ignored = chr(v$ignored)
+    )
   })
-  stats::setNames(out, unused)
+  names(out) <- names(split$types)
+  out
 }
 
-# Under `strict`, "nothing you passed may go unused" covers schemas as well
-# as mocks.
-check_unused_schemas <- function(m, call = NULL) {
-  unused <- unused_schema_keys(m)
-  if (length(unused) == 0L) {
-    return(invisible(m))
+# A mock with no rows reaches querytest-py as its column names alone (its
+# columns' types, keyed by name), and querytest-py refuses two names that are
+# the same column in the source dialect, since an empty mock's columns are
+# made from them. For a data frame's own columns, such as `x` and `X` on
+# DuckDB, its message would be about `types` names the user never wrote, so
+# R says it about the columns. With rows, the row keys are the columns and
+# querytest-py emits both, so only a zero-row mock is checked.
+check_zero_row_columns <- function(rows, dialect, call = NULL) {
+  for (table in names(rows)) {
+    df <- rows[[table]]
+    if (nrow(df) > 0L || ncol(df) < 2L) {
+      next
+    }
+    folded <- chr(bridge_call("fold_columns", as.list(names(df)), dialect, call = call))
+    dup <- folded[duplicated(folded)]
+    if (length(dup) == 0L) {
+      next
+    }
+    cols <- names(df)[folded == dup[[1L]]]
+    qt_abort(
+      "querytest_mock_shape_error",
+      paste0(
+        "Mock ", quoted(table), " has no rows, and its columns ", quoted(cols),
+        " are the same column in ", dialect, ", `", dup[[1L]], "`. A mock ",
+        "with no rows is made from its column names alone, so it cannot have ",
+        "both: keep only one of them."
+      ),
+      call = call,
+      table = table,
+      columns = cols
+    )
   }
-  near <- schema_key_suggestions(m)
-  qt_abort(
-    "querytest_unused_schema_error",
-    paste0(
-      "strict mode: `schemas` keys that matched no mock: ",
-      paste(describe_suggestions(unused, near), collapse = ", "), ". ",
-      "With `strict = FALSE` (or `options(querytest.strict = FALSE)`), ",
-      "schemas for tables you did not mock are allowed, so one shared ",
-      "schema list can be passed whole."
-    ),
-    call = call,
-    unused = unused
-  )
+  invisible(rows)
+}
+
+# The `types` names that typed no column, for analyze(): a named list keyed
+# by each mock's normalized name, as in Python's RewritePlan.ignored_types.
+# Mocks with none are left out.
+ignored_types <- function(matched, m) {
+  out <- lapply(matched, function(x) x$ignored)
+  out <- out[lengths(out) > 0L]
+  names(out) <- unname(m$mock_keys[names(out)])
+  out
 }
 
 describe_suggestions <- function(names, near) {
@@ -89,10 +130,14 @@ near_names <- function(x, candidates) {
 }
 
 # All the columns whose type nothing can supply (entirely-NA logical columns
-# with no schema entry, from encode_inputs()), reported at once, but only for
-# mocked tables: querytest-py never builds an unused mock's CTE, so its
-# columns never need a type (querytest-r#31).
-check_missing_schemas <- function(needs_schema, m, schemas, call = NULL) {
+# that `types` does not type, from encode_inputs()), reported at once, but
+# only for mocked tables: querytest-py never builds an unused mock's CTE, so
+# its columns never need a type (querytest-r#31). `matched` is
+# match_mock_types()'s: a `types` name that typed no column and is spelled
+# nearly like a missing column is suggested here, where it explains an
+# error, and nowhere else, since a table may have both `start_at` and
+# `started_at` (querytest-r#107).
+check_missing_schemas <- function(needs_schema, m, matched = list(), call = NULL) {
   mocked <- m$mock_keys[needs_schema$table] %in% m$mocked
   missing <- needs_schema[mocked, , drop = FALSE]
   rownames(missing) <- NULL
@@ -100,26 +145,42 @@ check_missing_schemas <- function(needs_schema, m, schemas, call = NULL) {
     return(invisible(NULL))
   }
   n <- nrow(missing)
+  hints <- vapply(seq_len(n), function(i) {
+    near <- near_names(missing$column[[i]], matched[[missing$table[[i]]]]$ignored)
+    if (length(near) == 0L) {
+      return("")
+    }
+    paste0(
+      " (`types` has ", paste0("`", near, "`", collapse = " and "),
+      if (length(near) == 1L) {
+        ", which matches no column of the data frame; is it this column, misspelled?)"
+      } else {
+        ", which match no column of the data frame; is one of them this column, misspelled?)"
+      }
+    )
+  }, character(1))
   qt_abort(
     "querytest_missing_schema_error",
     paste0(
       n, if (n == 1L) " mock column is" else " mock columns are",
       " entirely NA, so ", if (n == 1L) "its type" else "their type",
       " cannot be inferred:\n",
-      paste0("  * ", missing$table, ".", missing$column, collapse = "\n"), "\n",
+      paste0("  * ", missing$table, ".", missing$column, hints, collapse = "\n"), "\n",
       "Either type the NA (for example `NA_character_`, `NA_integer_`, ",
-      "`as.Date(NA)`),\nor add schema entries:\n",
-      schemas_snippet(missing, m, schemas)
+      "`as.Date(NA)`),\nor give ", if (n == 1L) "it a type" else "them types",
+      " with `mock_table()`, added to any the mock already has:\n",
+      types_snippet(missing)
     ),
     call = call,
     missing = missing
   )
 }
 
-# A mock the query uses must have columns, and every column its schema
-# names. querytest-py says so too, with its own wording, once it builds the
-# mock's CTE; R says it in R terms, with a suggestion for a misspelt column
-# (querytest-r#49). Mocks the query does not use are never built.
+# A mock the query uses must have columns, and a `types` that types none of
+# them is most likely another table's types. querytest-py says so too, with
+# its own wording, once it builds the mock's CTE; R says it in R terms, with
+# a suggestion for a misspelt column (querytest-r#49, #107). Mocks the query
+# does not use are never built.
 check_mock_columns <- function(encoded, mocks, m, call = NULL) {
   used <- function(tables) m$mock_keys[tables] %in% m$mocked
   empty <- encoded$no_columns[used(encoded$no_columns)]
@@ -130,28 +191,45 @@ check_mock_columns <- function(encoded, mocks, m, call = NULL) {
         "Mock ", quoted(empty[[1L]]), " has no columns, so querytest cannot ",
         "tell what columns the table has. Give the data frame its columns, ",
         "even with no rows, e.g. `data.frame(id = integer(), status = ",
-        "character())`."
+        "character())`, or give them with `mock_table()`: ",
+        "`mock_table(data.frame(), types = list(id = \"INT\", status = \"TEXT\"))`."
       ),
       call = call,
       missing = data.frame(table = empty[[1L]], column = NA_character_)
     )
   }
-  extra <- encoded$schema_extra[used(encoded$schema_extra$table), , drop = FALSE]
-  if (nrow(extra) == 0L) {
+  unmatched <- encoded$unmatched[used(encoded$unmatched$table), , drop = FALSE]
+  if (nrow(unmatched) == 0L) {
     return(invisible(NULL))
   }
-  table <- extra$table[[1L]]
-  cols <- extra$column[extra$table == table]
+  table <- unmatched$table[[1L]]
+  cols <- unmatched$column[unmatched$table == table]
   have <- names(mocks[[table]])
+  if (length(have) == 0L) {
+    n <- nrow(mocks[[table]])
+    qt_abort(
+      "querytest_mock_shape_error",
+      paste0(
+        "Mock ", quoted(table), " has ", n, " row", if (n != 1L) "s",
+        " but no columns, so its `types` (", quoted(cols), ") type none: ",
+        "a mock takes its columns from `types` only when it has no rows. ",
+        "Give the data frame its columns, or, for a mock with no rows, use ",
+        "`mock_table(data.frame(), types = ...)`."
+      ),
+      call = call,
+      table = table,
+      columns = cols
+    )
+  }
   near <- stats::setNames(lapply(cols, near_names, candidates = have), cols)
   qt_abort(
     "querytest_mock_shape_error",
     paste0(
-      "`schemas` gives a type for ",
-      if (length(cols) == 1L) "a column" else "columns",
-      " that mock ", quoted(table), " does not have: ",
+      "`types` of mock ", quoted(table), " names none of its columns: ",
       paste(describe_suggestions(cols, near), collapse = ", "), ". ",
-      "Its columns are ", quoted(have), "."
+      "Its columns are ", quoted(have), ". Check that these are this ",
+      "table's types, and that each name is one the source dialect resolves ",
+      "to the column, case included."
     ),
     call = call,
     table = table,
@@ -159,37 +237,20 @@ check_mock_columns <- function(encoded, mocks, m, call = NULL) {
   )
 }
 
-# A `schemas = list(...)` that replaces the whole argument: the user's
-# entries, with the missing columns added under the key that already holds
-# that table's schema, or under the mock key.
-schemas_snippet <- function(missing, m, schemas) {
-  if (is.null(schemas)) {
-    schemas <- list()
-  }
-  schema_keys <- m$schema_keys
-  for (table in unique(missing$table)) {
+# The `mocks = list(...)` entries that give the missing columns a type, one
+# `mock_table()` per mock.
+types_snippet <- function(missing) {
+  entries <- vapply(unique(missing$table), function(table) {
     cols <- missing$column[missing$table == table]
-    keys <- names(schema_keys)[schema_keys == m$mock_keys[[table]]]
-    key <- if (length(keys)) keys[[length(keys)]] else table
-    schemas[[key]] <- c(schemas[[key]], stats::setNames(rep("<TYPE>", length(cols)), cols))
-  }
-  entries <- vapply(names(schemas), function(key) {
-    s <- schemas[[key]]
-    # A querytest_type() arrives as a marker (R/types.R): write it as the
-    # call, in a list(), where c() would turn it into a string.
-    values <- vapply(s, function(v) {
-      if (inherits(v, "querytest_type")) format(v) else describe_type(v)
-    }, character(1))
-    listed <- is.list(s) || any(is_type_marker(as.character(unlist(s))))
     paste0(
-      r_name(key), if (listed) " = list(" else " = c(",
-      paste0(r_name(names(s)), " = ", values, collapse = ", "), ")"
+      r_name(table), " = mock_table(df, types = list(",
+      paste0(r_name(cols), " = \"<TYPE>\"", collapse = ", "), "))"
     )
-  }, character(1))
+  }, character(1), USE.NAMES = FALSE)
   if (length(entries) == 1L) {
-    paste0("  schemas = list(", entries, ")")
+    paste0("  mocks = list(", entries, ")")
   } else {
-    paste0("  schemas = list(\n", paste0("    ", entries, collapse = ",\n"), "\n  )")
+    paste0("  mocks = list(\n", paste0("    ", entries, collapse = ",\n"), "\n  )")
   }
 }
 

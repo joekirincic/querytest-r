@@ -40,7 +40,7 @@ If querytest is not in the one found, you can either:
 \item ignore it and let reticulate build an environment: run
 \code{Sys.setenv(RETICULATE_PYTHON = "managed")} at the start of the R session,
 or put \code{RETICULATE_PYTHON=managed} in your \code{.Renviron}; or
-\item install querytest in it: \code{reticulate::py_install("querytest")}.
+\item install querytest in it: \code{reticulate::py_install("querytest>=0.4.0")}.
 }
 }
 
@@ -58,9 +58,9 @@ Python. Two ways round it:
 \code{Sys.setenv(UV_INDEX_URL = "https://pypi.example.com/simple")}, so the
 packages come from there; uv itself and Python still have to come from
 somewhere, or be installed already.
-\item Install querytest (\verb{pip install querytest}) into a Python 3.12 or later
-you already have, from wherever you get Python packages, and point
-\code{RETICULATE_PYTHON} at that Python.
+\item Install querytest (\verb{pip install "querytest>=0.4.0"}) into a Python 3.12
+or later you already have, from wherever you get Python packages, and
+point \code{RETICULATE_PYTHON} at that Python.
 }
 
 DuckDB also downloads extensions on first use, from
@@ -73,8 +73,9 @@ the extension is already installed (see \code{?duckdb::duckdb_storage}).
 
 Each version of the R package needs a minimum version of the Python package
 and is tested with it and later versions up to the next minor release: for
-0.3.0, versions 0.3.0 up to (not including) 0.4.0. The first call that needs
-Python checks the version in use. An older one is a
+0.4.0, versions 0.4.0 up to (not including) 0.5.0. The first call that needs
+Python checks the version in use, which \code{querytest_available()} does not.
+An older one, or one that lacks a function the R package needs, is a
 \code{querytest_python_version_error}; a newer one, a
 \code{querytest_python_version_warning}.
 

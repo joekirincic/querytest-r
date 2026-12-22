@@ -11,6 +11,12 @@
 # AttributeError from inside the bridge. An older version can only come from a
 # Python the user manages: reticulate's own meets the requirement.
 
+# The version check cannot see everything: a querytest built from source
+# before a release can already carry its number, and a later release only
+# warns. If the installed one turns out to lack a function the bridge needs,
+# the bridge says so (`UnsupportedQuerytest`), and abort_from_python() signals
+# it as unsupported_querytest() rather than as an ImportError from Python.
+
 querytest_py_supported <- function(version = querytest_py_version) {
   pinned <- numeric_version(sub("^v", "", version))
   parts <- unlist(pinned)
@@ -29,10 +35,44 @@ release_version <- function(x) {
   numeric_version(sub("^([0-9]+(\\.[0-9]+)*).*$", "\\1", x))
 }
 
+supported_range <- function(supported) {
+  paste0(">= ", supported[["min"]], ", < ", supported[["below"]])
+}
+
+# `problem` completes "The installed querytest ... cannot be used: ".
+unsupported_querytest <- function(problem, found = installed_querytest_version(),
+                                  supported = querytest_py_supported(), call = NULL) {
+  newer <- release_version(found) >= numeric_version(supported[["below"]])
+  qt_abort(
+    "querytest_python_version_error",
+    paste0(
+      "The installed querytest Python package, version ", found, ", cannot be ",
+      "used with this version of the R package: ", problem, ". The R ",
+      "package needs querytest ", supported_range(supported), ". ",
+      if (newer) {
+        paste0(
+          "Restart R and first run `reticulate::py_require(\"querytest<",
+          supported[["below"]], "\")`, or, in a Python you manage, install ",
+          "such a version."
+        )
+      } else {
+        paste0(
+          "This one may have been built from source before the release. Run ",
+          "`reticulate::py_install(\"", querytest_requirement(),
+          "\")`, then restart R."
+        )
+      }
+    ),
+    call = call,
+    found = found,
+    supported = supported
+  )
+}
+
 check_querytest_version <- function(found, supported = querytest_py_supported(),
                                     call = NULL) {
   v <- release_version(found)
-  range <- paste0(">= ", supported[["min"]], ", < ", supported[["below"]])
+  range <- supported_range(supported)
   if (v < numeric_version(supported[["min"]])) {
     qt_abort(
       "querytest_python_version_error",

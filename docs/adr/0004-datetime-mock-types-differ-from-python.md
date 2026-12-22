@@ -29,4 +29,6 @@ comes back aware. querytest-py records the same decision from its side (its ADR 
 
 - The same instant is a `TIMESTAMP` in an R fixture and a `TIMESTAMPTZ` in a
   Python one. `?render_mocked` says so where a user picks a fixture's type.
-- A `schemas` entry pins the type in either package, as before.
+- A `schemas` entry pins the type in either package, as before. (Amended
+  for querytest-r#107: a type given with `mock_table()` does, in both
+  packages. See ADR 0005.)
