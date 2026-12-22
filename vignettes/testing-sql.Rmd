@@ -101,6 +101,9 @@ mock_orders <- function(...) {
 
 Use integers (`10L`) for integer columns. R's `10` is a double, and a double
 column is a different SQL type, which changes the meaning of integer division.
+Where a column needs a type R has no class for, wrap the fixture:
+`mock_table(mock_orders(), types = list(amount = "DECIMAL(12, 2)"))`. See
+"Pinning a type" in `vignette("querytest")`.
 
 ## Test the result rows
 

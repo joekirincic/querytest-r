@@ -34,7 +34,7 @@ The first time you use querytest, reticulate downloads the Python
 package, and Python 3.12 or later if you don’t have it. If you manage
 Python yourself, see `?querytest_available`. `querytest_sitrep()` says
 which Python querytest uses, why, and the versions of querytest and
-sqlglot in it.
+sqlglot in it. The R package needs Python querytest 0.4.0 or later.
 
 ## Quick start
 
@@ -59,10 +59,16 @@ dialect-specific functions and types behave as they would in production.
 
 Column types come from your data: integers, doubles, strings, logicals,
 dates and date-times all work without declaring anything, and so do
-empty mocks. Where a column needs a type its values cannot give, such as
-an exact `DECIMAL(12, 2)`, a `TIMESTAMPTZ` or a column of bare `NA`,
-wrap that one mock in `mock_table()`:
-`mocks = list(orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)")))`.
+empty mocks such as `orders[0, ]`. Where a column needs a type its
+values cannot give, such as an exact `DECIMAL(12, 2)`, a `TIMESTAMPTZ`
+or a column of bare `NA`, wrap that one mock in `mock_table()`:
+
+``` r
+mocks = list(
+  customers = customers,
+  orders = mock_table(orders, types = list(amount = "DECIMAL(12, 2)"))
+)
+```
 
 ## In a test
 
@@ -172,6 +178,7 @@ runs, use `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
 - `vignette("querytest")`: getting started, including types, table
   names, timestamps, passthrough tables, dialects and current limits.
 - `vignette("testing-sql")`: unit-testing SQL with testthat.
+- `?mock_table`: giving a mock’s columns their SQL types.
 - `?querytest_options`: project-wide defaults.
 - `?querytest_error`: every error class, for `tryCatch()` and
   `expect_error()`.

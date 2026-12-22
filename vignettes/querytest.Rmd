@@ -156,9 +156,9 @@ DBI::dbGetQuery(con, rewritten)
 #> 2 refunded     7
 ```
 
-The first `duckdb::duckdb()` of a session may print a notice, as here, about
-where DuckDB keeps the extensions it downloads; `?duckdb::duckdb_storage`
-explains the choices. `run_mocked()`'s own connection does not print it.
+A plain `duckdb::duckdb()` may print a notice, as here, about where DuckDB
+keeps the extensions it downloads; `?duckdb::duckdb_storage` explains the
+choices. `run_mocked()`'s own connection does not print it.
 
 ## Types: what your columns become
 
@@ -273,13 +273,34 @@ warehouse <- list(
 )
 plan <- analyze(
   "SELECT SUM(amount) AS total FROM orders",
-  list(orders = mock_table(data.frame(amount = 10.25), types = warehouse$orders)),
+  list(orders = mock_table(data.frame(amount = 10.25), types = warehouse[["orders"]])),
   "duckdb"
 )
 plan$ignored_types
 #> $orders
 #> [1] "order_id" "placed"
 ```
+
+If `types` names none of the data frame's columns, running the query is an
+error, because they are most likely another table's types.
+
+An empty mock needs no `types` when the data frame has its columns, like
+`orders[0, ]` above. An empty `data.frame()` has none, so it takes every column
+from `types`:
+
+
+``` r
+run_mocked(
+  "SELECT * FROM orders",
+  list(orders = mock_table(data.frame(), types = warehouse[["orders"]])),
+  "duckdb"
+)
+#> [1] order_id amount   placed  
+#> <0 rows> (or 0-length row.names)
+```
+
+`?mock_table` has the full rules, including how a dialect's upper and lower
+case affect which name matches which column.
 
 ### Timestamps
 
@@ -305,8 +326,9 @@ matters, build fixtures with `tz = "UTC"`. Always give a fixture a time zone:
 zone, so it is a different instant on a colleague's machine or in CI, and
 querytest warns about such a column with a `querytest_timezone_warning`.
 
-For a `TIMESTAMPTZ` column, give its type with `mock_table()`; DuckDB's time-zone
-functions also need its ICU extension, which may not be installable offline.
+For a `TIMESTAMPTZ` column, give its type with `mock_table()`; DuckDB's
+time-zone functions also need its ICU extension, which may not be installable
+offline.
 The default connection runs them in UTC on every machine, as Python
 querytest's does.
 
@@ -463,11 +485,11 @@ plan
 #>   CTEs:         (none)
 ```
 
-Unused mocks come first, with a suggestion where there is a likely one, and
-then any `mock_table()` `types` names that matched no column, because they
-are the usual answer to "why didn't my mock
-apply". The plan is an ordinary R list holding no Python objects, so you can
-test against its parts, save it, and reload it:
+Unused mocks come first, with a suggestion where there is a likely one,
+because they are the usual answer to "why didn't my mock apply". Any
+`mock_table()` `types` names that matched no column are listed next. The plan
+is an ordinary R list holding no Python objects, so you can test against its
+parts, save it, and reload it:
 
 
 ``` r
