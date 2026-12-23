@@ -38,7 +38,7 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \link{querytest_options}).}
 
 \item{...}{Must be empty. The arguments after \code{source_dialect} must be
-named, as they are keyword-only in Python querytest, so a call that
+named, so a call that
 passes them by position fails with a \code{querytest_invalid_argument_error}
 instead of shifting a value into the wrong argument. So does the removed
 \code{schemas} argument, whose message says how to write it with
@@ -46,7 +46,7 @@ instead of shifting a value into the wrong argument. So does the removed
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query (usually a typo). \strong{\code{TRUE} by
-default}, as in Python querytest;
+default};
 the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
@@ -64,9 +64,8 @@ of the query's final \code{SELECT}.}
 on, or \code{NULL} for a fresh in-memory DuckDB database, configured by the
 \code{querytest.connection} option if it is set (see \link{querytest_options}). It
 also decides the dialect the query is rendered in (see The dialect it
-renders in). Called \code{connection}, not DBI's usual \code{con}, because the
-argument has the same name as in Python querytest; \verb{con =} is an error
-that says so.}
+renders in). It is called \code{connection}, not DBI's usual \code{con}:
+\verb{con =} is an error that says so.}
 
 \item{params}{Values for the query's bind parameters, passed unchanged to
 \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}} as its \code{params}: \code{NULL} (the default) for none, an
@@ -87,11 +86,6 @@ Rewrites \code{sql} as \code{\link[=render_mocked]{render_mocked()}} does, rende
 database it will run on (see The dialect it renders in), then runs it with
 \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}}. The rewrite happens in Python; execution happens in
 R, and the result rows never cross into Python.
-}
-\details{
-Unlike Python querytest's \code{run_mocked()}, which runs the query through a
-Python DB-API connection, this function only shares its name and arguments:
-it executes over DBI.
 }
 \section{The dialect it renders in}{
 
@@ -119,7 +113,7 @@ naming every gap, or as an error with \code{strict_translation = TRUE}. To see t
 
 \section{Bind parameters}{
 
-A query with placeholders runs with \code{params}, as in Python querytest.
+A query with placeholders runs with \code{params}.
 querytest does not read, count or check the values: they go to
 \code{\link[DBI:dbGetQuery]{DBI::dbGetQuery()}} as they are, and a wrong number or name is the
 driver's error, as a \code{querytest_execution_error}. The placeholders are
@@ -129,9 +123,7 @@ connection gets them as written.
 
 duckdb's R driver binds by position only, so on DuckDB, the default
 connection included, use positional placeholders (\verb{?}, \verb{$1}, or \verb{\%s} from
-Postgres) and an unnamed list. This differs from Python querytest, whose
-DuckDB driver binds named parameters too, so a test with named
-placeholders that passes there fails here. RSQLite takes both, but a numbered
+Postgres) and an unnamed list. RSQLite takes both, but a numbered
 placeholder (\verb{@1}, from Postgres \verb{$1}) needs an unnamed list too.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{run_mocked(
@@ -144,7 +136,7 @@ placeholder (\verb{@1}, from Postgres \verb{$1}) needs an unnamed list too.
 \section{The default connection}{
 
 With \code{connection = NULL}, a fresh in-memory DuckDB database is opened for the call
-and closed afterwards, so every call is hermetic.
+and closed afterwards, so nothing carries over from one call to the next.
 
 An empty DuckDB database has no real tables, so every table the query reads
 must be mocked. If one is not, you get a \code{querytest_passthrough_error}

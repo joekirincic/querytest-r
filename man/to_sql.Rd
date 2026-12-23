@@ -15,8 +15,7 @@ to_sql(plan, target_dialect = NULL, select_cte = NULL, ..., pretty = FALSE)
 \item{select_cte}{The name of a top-level CTE whose rows to return instead
 of the query's final \code{SELECT}.}
 
-\item{...}{Must be empty. \code{pretty} must be named, as it is keyword-only in
-Python's \code{RewritePlan.to_sql()}.}
+\item{...}{Must be empty. \code{pretty} must be named.}
 
 \item{pretty}{If \code{TRUE}, format the rewritten SQL one clause per line,
 with each mock row on lines of its own, so a snapshot of it diffs
@@ -26,15 +25,14 @@ readably. The query is the same either way.}
 A single string.
 }
 \description{
-The R counterpart of Python's \code{RewritePlan.to_sql()}: renders the query
-that \code{\link[=analyze]{analyze()}} analysed, with its mocks injected as CTEs. This is the one
+Renders the query that \code{\link[=analyze]{analyze()}} analyzed, with its mocks injected as CTEs. This is the one
 place to ask for the rewritten query in a dialect other than its source,
 such as the DuckDB SQL that \code{\link[=run_mocked]{run_mocked()}} runs:
 \code{to_sql(analyze(sql, mocks, "postgres"), "duckdb")}.
 }
 \details{
 Translating is what you asked for here, so translation gaps are not
-signalled, as in Python's \code{RewritePlan.to_sql()}: ask \code{\link[=translation_gaps]{translation_gaps()}}
+signalled: ask \code{\link[=translation_gaps]{translation_gaps()}}
 for them. (Only \code{\link[=run_mocked]{run_mocked()}}, which translates without being asked,
 warns.)
 }

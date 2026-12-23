@@ -35,7 +35,7 @@ settings. \link{dialects} lists the names and settings. Defaults to the
 \link{querytest_options}).}
 
 \item{...}{Must be empty. The arguments after \code{source_dialect} must be
-named, as they are keyword-only in Python querytest, so a call that
+named, so a call that
 passes them by position fails with a \code{querytest_invalid_argument_error}
 instead of shifting a value into the wrong argument. So does the removed
 \code{schemas} argument, whose message says how to write it with
@@ -43,7 +43,7 @@ instead of shifting a value into the wrong argument. So does the removed
 
 \item{strict}{If \code{TRUE}, signal a \code{querytest_unmocked_table_error} when a
 mock key matched no table in the query (usually a typo). \strong{\code{TRUE} by
-default}, as in Python querytest;
+default};
 the \code{querytest.strict} option changes the default. Pass
 \code{FALSE} when one shared fixture list is meant to cover several queries.}
 
@@ -103,7 +103,7 @@ Columns typed from their class:\tabular{ll}{
 
 
 So an empty mock needs no types: \code{orders[0, ]} will do. A double is a
-\code{DOUBLE} with or without values, as a Python \code{float} is in querytest-py: a
+\code{DOUBLE} with or without values: a
 bare decimal literal such as \code{0.1} would be a \code{DECIMAL} in DuckDB, so
 arithmetic on it would be decimal arithmetic.
 
@@ -143,64 +143,39 @@ function for an exact connection.
 
 \section{Timestamps and time zones}{
 
-A \code{POSIXct} is an instant, and \strong{SQL sees it on the UTC clock}: it is
-written as UTC with a \code{+00:00} offset, to microsecond precision, whatever
-its \code{tzone} attribute and whatever the machine's time zone. So the
-rendered SQL is the same on every machine, and values come back from
-DuckDB as the same instant you put in.
+In short: give every date-time a time zone where you build it, as in
+\code{as.POSIXct("2024-01-31 23:30", tz = "UTC")}. SQL sees it on the UTC clock,
+on every machine, and it comes back as the same instant.
 
-A \code{TIMESTAMP} column (the inferred type) holds that UTC wall clock: a New
-York \verb{2024-01-31 23:30} is \verb{2024-02-01 04:30} in SQL, and falls in
-February for \code{DATE_TRUNC('month', ...)}. When the wall clock matters,
-build the timestamps in UTC: \code{as.POSIXct("2024-01-31 23:30", tz = "UTC")}.
+\strong{What SQL sees.} A \code{POSIXct} becomes a \code{TIMESTAMP} holding the UTC time, to
+microsecond precision. A New York \verb{2024-01-31 23:30} is \verb{2024-02-01 04:30}
+in SQL, so \code{DATE_TRUNC('month', ...)} puts it in February. In BigQuery,
+Databricks, Spark, MySQL and StarRocks, \code{TIMESTAMP} names an instant, so
+there the column is a \code{TIMESTAMPTZ} on DuckDB. For a plain \code{TIMESTAMP}, give
+it \code{querytest_type("TIMESTAMP")} with \code{\link[=mock_table]{mock_table()}}.
 
-querytest-py types the same instant, an aware Python \code{datetime}, as a
-\code{TIMESTAMPTZ} instead. DuckDB's R driver returns a \code{TIMESTAMP} as a
-\code{POSIXct} labelled UTC, the instant you put in, while its Python driver
-returns one without a time zone; each package picks the type that
-round-trips (see \code{docs/adr/0004-datetime-mock-types-differ-from-python.md}
-in the source repository). A type given with \code{mock_table()} wins in either.
+\strong{A date-time with no time zone.} \code{as.POSIXct("2024-01-31 21:00:00")} is
+read in the machine's zone, so a test can pass on a laptop and fail in CI.
+querytest gives one \code{querytest_timezone_warning} per call, naming every such
+column as \code{table.column}. If the values are already the instants you mean, as
+from \code{Sys.time()}, label them with \code{attr(x, "tzone") <- "UTC"}. To silence
+the warning instead, wrap the call in
+\code{suppressWarnings(..., classes = "querytest_timezone_warning")}. querytest
+can't tell for a \code{POSIXlt} made without \code{tz} while the \code{TZ} environment
+variable is set, because it records that zone's name.
 
-\code{TIMESTAMP} is read in the source dialect. In BigQuery, Databricks, Spark,
-MySQL and StarRocks it names an instant, so there a \code{POSIXct} column is a
-\code{TIMESTAMPTZ} on DuckDB. For a plain \code{TIMESTAMP}, give the column
-\code{querytest_type("TIMESTAMP")} with \code{\link[=mock_table]{mock_table()}}.
+\strong{\code{TIMESTAMPTZ} columns.} Give the type with \code{\link[=mock_table]{mock_table()}}. Functions such
+as \code{DATE_TRUNC} read these in the session's time zone. The default connection
+of \code{\link[=run_mocked]{run_mocked()}} works in UTC, whatever the machine's zone. For another
+zone, pass a DuckDB \code{connection} on which you have run \verb{SET TimeZone}. Your
+own \code{connection}, and one from a \code{querytest.connection} factory (see
+\link{querytest_options}), keep the zone you give them.
 
-A date-time with \strong{no time zone} is the trap.
-\code{as.POSIXct("2024-01-31 21:00:00")}, with no \code{tz}, is read in the machine's
-time zone, so the same fixture is a different instant on a machine in
-another zone, and a test can pass on a laptop and fail in CI. querytest
-cannot fix that, since the instant is decided before it sees the value, so
-it signals a \code{querytest_timezone_warning} naming every such column as
-\code{table.column}, once per call. Give the column a zone where you build it (\code{tz = "UTC"}).
-If the values are already the instants you mean, as from \code{Sys.time()},
-label them with \code{attr(x, "tzone") <- "UTC"}. To silence the warning
-instead, wrap the call in
-\code{suppressWarnings(..., classes = "querytest_timezone_warning")}. A
-\code{POSIXlt} made without \code{tz} while the \code{TZ} environment variable is set
-records that zone's name, so querytest cannot tell it was given none.
-
-For a \code{TIMESTAMPTZ} column, give its type with \code{\link[=mock_table]{mock_table()}}. DuckDB's
-time-zone-aware functions on \code{TIMESTAMPTZ} (such as \code{DATE_TRUNC}) need its
-ICU extension, which DuckDB downloads on first use; on a machine without
-network access they fail with an "Extension Autoloading Error". Once ICU is loaded,
-those functions bucket in the session time zone.
-
-\strong{The default connection of \code{\link[=run_mocked]{run_mocked()}} runs in UTC}, whatever the
-machine's time zone, as in Python querytest, so such a query gives the
-same rows on every machine. R's duckdb does not bundle ICU, so querytest
-never loads it just to set the zone: when ICU is installed it is loaded
-and the zone set to UTC before the query runs; when the query itself makes
-DuckDB download and load ICU, the query is run again in UTC (once: from
-then on ICU is installed). A query that needs no ICU never loads it.
-
-Your own \code{connection} keeps whatever zone you give it, and so does a
-connection from a \code{querytest.connection} factory (see
-\link{querytest_options}). To run in another zone, pass a DuckDB connection on
-which you have run \verb{SET TimeZone}; the query is translated for it just the
-same. That statement loads ICU, downloading it if it is not installed, so
-in a factory it runs for every call, and on a machine that cannot download
-ICU every query fails, even one that never touches a time zone.
+\strong{Without network access.} DuckDB needs an extension called ICU for time
+zones, and downloads it the first time a query uses one. Where it can't,
+such a query fails with an "Extension Autoloading Error". Queries that use
+no time zone don't need it. \verb{SET TimeZone} does, so in a factory it makes
+every call need it.
 }
 
 \section{Dialects}{

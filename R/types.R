@@ -9,9 +9,7 @@
 #'
 #' A [mock_table()] `types` entry is usually a type string, such as `"DATE"`
 #' or `"DECIMAL(18, 2)"`, read in the query's `source_dialect`. `querytest_type()`
-#' names a type instead: the same type whatever the dialect. It is the R form
-#' of a `QueryTestType` member in Python querytest (`QueryTestType.DATE` there
-#' is `querytest_type("DATE")` here).
+#' names a type instead: the same type whatever the dialect.
 #'
 #' The two differ where a dialect gives a type name its own meaning. In
 #' BigQuery a `TIMESTAMP` is an instant, so with `source_dialect = "bigquery"`

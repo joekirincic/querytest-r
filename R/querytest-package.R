@@ -14,8 +14,7 @@
 #' [querytest_available()].
 #'
 #' @section The functions:
-#' The three core functions have the same names and arguments as in Python
-#' querytest:
+#' The three core functions are:
 #'
 #' * [run_mocked()] rewrites a query and runs it, returning a data frame.
 #' * [render_mocked()] returns the rewritten SQL for you to run yourself.
@@ -29,14 +28,22 @@
 #' classed conditions, described in [querytest_error].
 #'
 #' @section Vocabulary:
-#' querytest's documentation uses the terms defined in the Python package's
-#' [glossary](https://github.com/joekirincic/querytest-py/blob/main/CONTEXT.md):
-#' a *mock* stands in for a table; a *passthrough table* is a real table left
-#' alone because no mock matched it; an *unused mock* is a mock key that
-#' matched no table, usually a typo; a *Rewrite Plan* is what [analyze()]
-#' returns.
+#' * A *mock* is a few rows that stand in for one table of the query.
+#' * The *source dialect* is the kind of SQL the query is written in.
+#' * A *passthrough table* is a table of the query with no mock, left to
+#'   resolve against the database the query runs on.
+#' * An *unused mock* is a mock whose name matches no table in the query,
+#'   usually a typo. *Strict*, the default, makes one an error.
+#' * A *translation gap* is a part of the query that may not keep its meaning
+#'   when it is translated to another dialect.
+#' * A *plan* is what [analyze()] returns: which tables were mocked, and what
+#'   was left over.
 #'
-#' @seealso `vignette("querytest")` to get started, and
-#'   `vignette("testing-sql")` for writing testthat tests with querytest.
+#' @seealso
+#'   [Getting started](https://joekirincic.github.io/querytest-r/articles/querytest.html),
+#'   and [Testing SQL with testthat](https://joekirincic.github.io/querytest-r/articles/testing-sql.html).
+#'   They are also `vignette("querytest")` and `vignette("testing-sql")` if the
+#'   package was installed with its vignettes, which an install from GitHub
+#'   leaves out.
 #' @keywords internal
 "_PACKAGE"

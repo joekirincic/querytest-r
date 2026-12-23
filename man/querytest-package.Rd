@@ -22,8 +22,7 @@ through Python. reticulate sets Python up the first time it is needed: see
 }
 \section{The functions}{
 
-The three core functions have the same names and arguments as in Python
-querytest:
+The three core functions are:
 \itemize{
 \item \code{\link[=run_mocked]{run_mocked()}} rewrites a query and runs it, returning a data frame.
 \item \code{\link[=render_mocked]{render_mocked()}} returns the rewritten SQL for you to run yourself.
@@ -40,17 +39,26 @@ classed conditions, described in \link{querytest_error}.
 
 \section{Vocabulary}{
 
-querytest's documentation uses the terms defined in the Python package's
-\href{https://github.com/joekirincic/querytest-py/blob/main/CONTEXT.md}{glossary}:
-a \emph{mock} stands in for a table; a \emph{passthrough table} is a real table left
-alone because no mock matched it; an \emph{unused mock} is a mock key that
-matched no table, usually a typo; a \emph{Rewrite Plan} is what \code{\link[=analyze]{analyze()}}
-returns.
+\itemize{
+\item A \emph{mock} is a few rows that stand in for one table of the query.
+\item The \emph{source dialect} is the kind of SQL the query is written in.
+\item A \emph{passthrough table} is a table of the query with no mock, left to
+resolve against the database the query runs on.
+\item An \emph{unused mock} is a mock whose name matches no table in the query,
+usually a typo. \emph{Strict}, the default, makes one an error.
+\item A \emph{translation gap} is a part of the query that may not keep its meaning
+when it is translated to another dialect.
+\item A \emph{plan} is what \code{\link[=analyze]{analyze()}} returns: which tables were mocked, and what
+was left over.
+}
 }
 
 \seealso{
-\code{vignette("querytest")} to get started, and
-\code{vignette("testing-sql")} for writing testthat tests with querytest.
+\href{https://joekirincic.github.io/querytest-r/articles/querytest.html}{Getting started},
+and \href{https://joekirincic.github.io/querytest-r/articles/testing-sql.html}{Testing SQL with testthat}.
+They are also \code{vignette("querytest")} and \code{vignette("testing-sql")} if the
+package was installed with its vignettes, which an install from GitHub
+leaves out.
 }
 \author{
 \strong{Maintainer}: Joe Kirincic \email{jdkirincic@gmail.com} [copyright holder]

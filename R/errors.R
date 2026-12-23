@@ -89,7 +89,7 @@ abort_from_python <- function(result, call = NULL) {
 #' `testthat::expect_error(expr, class = "querytest_mock_shape_error")` targets
 #' one. The more specific classes are:
 #'
-#' **From querytest's own checks** (the names of the Python exceptions):
+#' **From checks on the query and its mocks:**
 #'
 #' * `querytest_missing_schema_error`: a column's type cannot be inferred:
 #'   an entirely-`NA` logical column (a bare `NA`) that no [mock_table()]
@@ -149,9 +149,7 @@ abort_from_python <- function(result, call = NULL) {
 #'   engine can take. SQLite takes at most 500 rows in one mock, because a
 #'   mock is written as one `UNION ALL` term per row and SQLite allows 500.
 #'
-#' **From the R side:** (Python querytest raises `InvalidArgumentError`,
-#' `InvalidMocksError`, `InvalidSchemasError` and `UnsupportedColumnError` for
-#' the same mistakes, which arrive as the classes of the same names below.)
+#' **From checks on your arguments:**
 #'
 #' * `querytest_invalid_mocks_error`: `mocks` is not a uniquely named list of
 #'   data frames and [mock_table()]s, or `mock_table()` was not given a data

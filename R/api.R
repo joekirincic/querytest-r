@@ -45,7 +45,7 @@
 #' | logical, zero rows | `BOOLEAN` |
 #'
 #' So an empty mock needs no types: `orders[0, ]` will do. A double is a
-#' `DOUBLE` with or without values, as a Python `float` is in querytest-py: a
+#' `DOUBLE` with or without values: a
 #' bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
 #' arithmetic on it would be decimal arithmetic.
 #'
@@ -82,64 +82,39 @@
 #' function for an exact connection.
 #'
 #' @section Timestamps and time zones:
-#' A `POSIXct` is an instant, and **SQL sees it on the UTC clock**: it is
-#' written as UTC with a `+00:00` offset, to microsecond precision, whatever
-#' its `tzone` attribute and whatever the machine's time zone. So the
-#' rendered SQL is the same on every machine, and values come back from
-#' DuckDB as the same instant you put in.
+#' In short: give every date-time a time zone where you build it, as in
+#' `as.POSIXct("2024-01-31 23:30", tz = "UTC")`. SQL sees it on the UTC clock,
+#' on every machine, and it comes back as the same instant.
 #'
-#' A `TIMESTAMP` column (the inferred type) holds that UTC wall clock: a New
-#' York `2024-01-31 23:30` is `2024-02-01 04:30` in SQL, and falls in
-#' February for `DATE_TRUNC('month', ...)`. When the wall clock matters,
-#' build the timestamps in UTC: `as.POSIXct("2024-01-31 23:30", tz = "UTC")`.
+#' **What SQL sees.** A `POSIXct` becomes a `TIMESTAMP` holding the UTC time, to
+#' microsecond precision. A New York `2024-01-31 23:30` is `2024-02-01 04:30`
+#' in SQL, so `DATE_TRUNC('month', ...)` puts it in February. In BigQuery,
+#' Databricks, Spark, MySQL and StarRocks, `TIMESTAMP` names an instant, so
+#' there the column is a `TIMESTAMPTZ` on DuckDB. For a plain `TIMESTAMP`, give
+#' it `querytest_type("TIMESTAMP")` with [mock_table()].
 #'
-#' querytest-py types the same instant, an aware Python `datetime`, as a
-#' `TIMESTAMPTZ` instead. DuckDB's R driver returns a `TIMESTAMP` as a
-#' `POSIXct` labelled UTC, the instant you put in, while its Python driver
-#' returns one without a time zone; each package picks the type that
-#' round-trips (see `docs/adr/0004-datetime-mock-types-differ-from-python.md`
-#' in the source repository). A type given with `mock_table()` wins in either.
+#' **A date-time with no time zone.** `as.POSIXct("2024-01-31 21:00:00")` is
+#' read in the machine's zone, so a test can pass on a laptop and fail in CI.
+#' querytest gives one `querytest_timezone_warning` per call, naming every such
+#' column as `table.column`. If the values are already the instants you mean, as
+#' from `Sys.time()`, label them with `attr(x, "tzone") <- "UTC"`. To silence
+#' the warning instead, wrap the call in
+#' `suppressWarnings(..., classes = "querytest_timezone_warning")`. querytest
+#' can't tell for a `POSIXlt` made without `tz` while the `TZ` environment
+#' variable is set, because it records that zone's name.
 #'
-#' `TIMESTAMP` is read in the source dialect. In BigQuery, Databricks, Spark,
-#' MySQL and StarRocks it names an instant, so there a `POSIXct` column is a
-#' `TIMESTAMPTZ` on DuckDB. For a plain `TIMESTAMP`, give the column
-#' `querytest_type("TIMESTAMP")` with [mock_table()].
+#' **`TIMESTAMPTZ` columns.** Give the type with [mock_table()]. Functions such
+#' as `DATE_TRUNC` read these in the session's time zone. The default connection
+#' of [run_mocked()] works in UTC, whatever the machine's zone. For another
+#' zone, pass a DuckDB `connection` on which you have run `SET TimeZone`. Your
+#' own `connection`, and one from a `querytest.connection` factory (see
+#' [querytest_options]), keep the zone you give them.
 #'
-#' A date-time with **no time zone** is the trap.
-#' `as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the machine's
-#' time zone, so the same fixture is a different instant on a machine in
-#' another zone, and a test can pass on a laptop and fail in CI. querytest
-#' cannot fix that, since the instant is decided before it sees the value, so
-#' it signals a `querytest_timezone_warning` naming every such column as
-#' `table.column`, once per call. Give the column a zone where you build it (`tz = "UTC"`).
-#' If the values are already the instants you mean, as from `Sys.time()`,
-#' label them with `attr(x, "tzone") <- "UTC"`. To silence the warning
-#' instead, wrap the call in
-#' `suppressWarnings(..., classes = "querytest_timezone_warning")`. A
-#' `POSIXlt` made without `tz` while the `TZ` environment variable is set
-#' records that zone's name, so querytest cannot tell it was given none.
-#'
-#' For a `TIMESTAMPTZ` column, give its type with [mock_table()]. DuckDB's
-#' time-zone-aware functions on `TIMESTAMPTZ` (such as `DATE_TRUNC`) need its
-#' ICU extension, which DuckDB downloads on first use; on a machine without
-#' network access they fail with an "Extension Autoloading Error". Once ICU is loaded,
-#' those functions bucket in the session time zone.
-#'
-#' **The default connection of [run_mocked()] runs in UTC**, whatever the
-#' machine's time zone, as in Python querytest, so such a query gives the
-#' same rows on every machine. R's duckdb does not bundle ICU, so querytest
-#' never loads it just to set the zone: when ICU is installed it is loaded
-#' and the zone set to UTC before the query runs; when the query itself makes
-#' DuckDB download and load ICU, the query is run again in UTC (once: from
-#' then on ICU is installed). A query that needs no ICU never loads it.
-#'
-#' Your own `connection` keeps whatever zone you give it, and so does a
-#' connection from a `querytest.connection` factory (see
-#' [querytest_options]). To run in another zone, pass a DuckDB connection on
-#' which you have run `SET TimeZone`; the query is translated for it just the
-#' same. That statement loads ICU, downloading it if it is not installed, so
-#' in a factory it runs for every call, and on a machine that cannot download
-#' ICU every query fails, even one that never touches a time zone.
+#' **Without network access.** DuckDB needs an extension called ICU for time
+#' zones, and downloads it the first time a query uses one. Where it can't,
+#' such a query fails with an "Extension Autoloading Error". Queries that use
+#' no time zone don't need it. `SET TimeZone` does, so in a factory it makes
+#' every call need it.
 #'
 #' @section Dialects:
 #' `source_dialect` is a dialect name such as `"postgres"`, `"bigquery"` or
@@ -159,7 +134,7 @@
 #'   quotes in the name (`'"Orders"'` for `FROM "Orders"`). A name that
 #'   matches nothing suggests the one that would have.
 #' @param ... Must be empty. The arguments after `source_dialect` must be
-#'   named, as they are keyword-only in Python querytest, so a call that
+#'   named, so a call that
 #'   passes them by position fails with a `querytest_invalid_argument_error`
 #'   instead of shifting a value into the wrong argument. So does the removed
 #'   `schemas` argument, whose message says how to write it with
@@ -171,7 +146,7 @@
 #'   [querytest_options]).
 #' @param strict If `TRUE`, signal a `querytest_unmocked_table_error` when a
 #'   mock key matched no table in the query (usually a typo). **`TRUE` by
-#'   default**, as in Python querytest;
+#'   default**;
 #'   the `querytest.strict` option changes the default. Pass
 #'   `FALSE` when one shared fixture list is meant to cover several queries.
 #' @param select_cte The name of a top-level CTE whose rows to return instead
@@ -220,10 +195,6 @@ render_mocked <- function(sql,
 #' [DBI::dbGetQuery()]. The rewrite happens in Python; execution happens in
 #' R, and the result rows never cross into Python.
 #'
-#' Unlike Python querytest's `run_mocked()`, which runs the query through a
-#' Python DB-API connection, this function only shares its name and arguments:
-#' it executes over DBI.
-#'
 #' @section The dialect it renders in:
 #' The connection decides, not an argument:
 #'
@@ -246,7 +217,7 @@ render_mocked <- function(sql,
 #' `to_sql(analyze(sql, mocks, source_dialect), "duckdb")` (or `"sqlite"`).
 #'
 #' @section Bind parameters:
-#' A query with placeholders runs with `params`, as in Python querytest.
+#' A query with placeholders runs with `params`.
 #' querytest does not read, count or check the values: they go to
 #' [DBI::dbGetQuery()] as they are, and a wrong number or name is the
 #' driver's error, as a `querytest_execution_error`. The placeholders are
@@ -256,9 +227,7 @@ render_mocked <- function(sql,
 #'
 #' duckdb's R driver binds by position only, so on DuckDB, the default
 #' connection included, use positional placeholders (`?`, `$1`, or `%s` from
-#' Postgres) and an unnamed list. This differs from Python querytest, whose
-#' DuckDB driver binds named parameters too, so a test with named
-#' placeholders that passes there fails here. RSQLite takes both, but a numbered
+#' Postgres) and an unnamed list. RSQLite takes both, but a numbered
 #' placeholder (`@1`, from Postgres `$1`) needs an unnamed list too.
 #'
 #' ```r
@@ -270,7 +239,7 @@ render_mocked <- function(sql,
 #'
 #' @section The default connection:
 #' With `connection = NULL`, a fresh in-memory DuckDB database is opened for the call
-#' and closed afterwards, so every call is hermetic.
+#' and closed afterwards, so nothing carries over from one call to the next.
 #'
 #' An empty DuckDB database has no real tables, so every table the query reads
 #' must be mocked. If one is not, you get a `querytest_passthrough_error`
@@ -298,9 +267,8 @@ render_mocked <- function(sql,
 #'   on, or `NULL` for a fresh in-memory DuckDB database, configured by the
 #'   `querytest.connection` option if it is set (see [querytest_options]). It
 #'   also decides the dialect the query is rendered in (see The dialect it
-#'   renders in). Called `connection`, not DBI's usual `con`, because the
-#'   argument has the same name as in Python querytest; `con =` is an error
-#'   that says so.
+#'   renders in). It is called `connection`, not DBI's usual `con`:
+#'   `con =` is an error that says so.
 #' @param params Values for the query's bind parameters, passed unchanged to
 #'   [DBI::dbGetQuery()] as its `params`: `NULL` (the default) for none, an
 #'   unnamed list or atomic vector for positional placeholders, or a named
@@ -378,7 +346,7 @@ run_mocked <- function(sql,
   run_query(connection, rendered, mocks, source_dialect, target_dialect, call, params)
 }
 
-#' Analyse a query against a set of mocks without rendering it
+#' Analyze a query against a set of mocks without rendering it
 #'
 #' Parses `sql`, finds its real-table references, and matches them against
 #' `mocks`. The result reports which tables were **mocked**, which were left
@@ -449,22 +417,20 @@ analyze <- function(sql,
 
 #' Render a plan's rewritten SQL
 #'
-#' The R counterpart of Python's `RewritePlan.to_sql()`: renders the query
-#' that [analyze()] analysed, with its mocks injected as CTEs. This is the one
+#' Renders the query that [analyze()] analyzed, with its mocks injected as CTEs. This is the one
 #' place to ask for the rewritten query in a dialect other than its source,
 #' such as the DuckDB SQL that [run_mocked()] runs:
 #' `to_sql(analyze(sql, mocks, "postgres"), "duckdb")`.
 #'
 #' Translating is what you asked for here, so translation gaps are not
-#' signalled, as in Python's `RewritePlan.to_sql()`: ask [translation_gaps()]
+#' signalled: ask [translation_gaps()]
 #' for them. (Only [run_mocked()], which translates without being asked,
 #' warns.)
 #'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @param target_dialect The dialect to render in, named as for
 #'   `source_dialect`. `NULL`, the default, means the plan's `source_dialect`.
-#' @param ... Must be empty. `pretty` must be named, as it is keyword-only in
-#'   Python's `RewritePlan.to_sql()`.
+#' @param ... Must be empty. `pretty` must be named.
 #' @inheritParams render_mocked
 #' @return A single string.
 #' @family plan
@@ -487,8 +453,7 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
 
 #' Constructs that would not translate faithfully
 #'
-#' The R counterpart of Python's `RewritePlan.translation_gaps()`: the
-#' constructs that translating the plan's query to `target_dialect` could not
+#' The constructs that translating the plan's query to `target_dialect` could not
 #' render faithfully. These are what `strict_translation = TRUE` errors on,
 #' and what a `querytest_translation_gap_warning` from [run_mocked()] names
 #' otherwise.
