@@ -33,7 +33,7 @@ call would.
 querytest_sitrep()
 #> querytest 0.2.0.9000
 #> Python side:         available
-#> Python:              /home/runner/.cache/R/reticulate/uv/cache/archive-v0/Q966rk0TjtYZ1XUO/bin/python (3.13)
+#> Python:              /home/runner/.cache/R/reticulate/uv/cache/archive-v0/F1d4ZvTcEiexkTil/bin/python (3.13)
 #>   chosen by:         reticulate's managed environment, from querytest's requirements
 #>   RETICULATE_PYTHON: (unset)
 #>   querytest needs:   querytest>=0.4.0

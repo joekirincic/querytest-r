@@ -52,20 +52,19 @@ render_mocked(
 
 - ...:
 
-  Must be empty. The arguments after `source_dialect` must be named, as
-  they are keyword-only in Python querytest, so a call that passes them
-  by position fails with a `querytest_invalid_argument_error` instead of
-  shifting a value into the wrong argument. So does the removed
-  `schemas` argument, whose message says how to write it with
+  Must be empty. The arguments after `source_dialect` must be named, so
+  a call that passes them by position fails with a
+  `querytest_invalid_argument_error` instead of shifting a value into
+  the wrong argument. So does the removed `schemas` argument, whose
+  message says how to write it with
   [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md).
 
 - strict:
 
   If `TRUE`, signal a `querytest_unmocked_table_error` when a mock key
-  matched no table in the query (usually a typo). **`TRUE` by default**,
-  as in Python querytest; the `querytest.strict` option changes the
-  default. Pass `FALSE` when one shared fixture list is meant to cover
-  several queries.
+  matched no table in the query (usually a typo). **`TRUE` by default**;
+  the `querytest.strict` option changes the default. Pass `FALSE` when
+  one shared fixture list is meant to cover several queries.
 
 - select_cte:
 
@@ -130,9 +129,9 @@ Columns typed from their class:
 | logical, zero rows                         | `BOOLEAN`   |
 
 So an empty mock needs no types: `orders[0, ]` will do. A double is a
-`DOUBLE` with or without values, as a Python `float` is in querytest-py:
-a bare decimal literal such as `0.1` would be a `DECIMAL` in DuckDB, so
-arithmetic on it would be decimal arithmetic.
+`DOUBLE` with or without values: a bare decimal literal such as `0.1`
+would be a `DECIMAL` in DuckDB, so arithmetic on it would be decimal
+arithmetic.
 
 The one column that must be given a type is an **entirely `NA` logical
 column** (a bare `NA`), because its class is usually not what you meant.
@@ -173,75 +172,46 @@ exact only up to `2^53`; see that function for an exact connection.
 
 ## Timestamps and time zones
 
-A `POSIXct` is an instant, and **SQL sees it on the UTC clock**: it is
-written as UTC with a `+00:00` offset, to microsecond precision,
-whatever its `tzone` attribute and whatever the machine's time zone. So
-the rendered SQL is the same on every machine, and values come back from
-DuckDB as the same instant you put in.
+In short: give every date-time a time zone where you build it, as in
+`as.POSIXct("2024-01-31 23:30", tz = "UTC")`. SQL sees it on the UTC
+clock, on every machine, and it comes back as the same instant.
 
-A `TIMESTAMP` column (the inferred type) holds that UTC wall clock: a
-New York `2024-01-31 23:30` is `2024-02-01 04:30` in SQL, and falls in
-February for `DATE_TRUNC('month', ...)`. When the wall clock matters,
-build the timestamps in UTC:
-`as.POSIXct("2024-01-31 23:30", tz = "UTC")`.
-
-querytest-py types the same instant, an aware Python `datetime`, as a
-`TIMESTAMPTZ` instead. DuckDB's R driver returns a `TIMESTAMP` as a
-`POSIXct` labelled UTC, the instant you put in, while its Python driver
-returns one without a time zone; each package picks the type that
-round-trips (see
-`docs/adr/0004-datetime-mock-types-differ-from-python.md` in the source
-repository). A type given with
-[`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
-wins in either.
-
-`TIMESTAMP` is read in the source dialect. In BigQuery, Databricks,
-Spark, MySQL and StarRocks it names an instant, so there a `POSIXct`
-column is a `TIMESTAMPTZ` on DuckDB. For a plain `TIMESTAMP`, give the
-column `querytest_type("TIMESTAMP")` with
+**What SQL sees.** A `POSIXct` becomes a `TIMESTAMP` holding the UTC
+time, to microsecond precision. A New York `2024-01-31 23:30` is
+`2024-02-01 04:30` in SQL, so `DATE_TRUNC('month', ...)` puts it in
+February. In BigQuery, Databricks, Spark, MySQL and StarRocks,
+`TIMESTAMP` names an instant, so there the column is a `TIMESTAMPTZ` on
+DuckDB. For a plain `TIMESTAMP`, give it `querytest_type("TIMESTAMP")`
+with
 [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md).
 
-A date-time with **no time zone** is the trap.
-`as.POSIXct("2024-01-31 21:00:00")`, with no `tz`, is read in the
-machine's time zone, so the same fixture is a different instant on a
-machine in another zone, and a test can pass on a laptop and fail in CI.
-querytest cannot fix that, since the instant is decided before it sees
-the value, so it signals a `querytest_timezone_warning` naming every
-such column as `table.column`, once per call. Give the column a zone
-where you build it (`tz = "UTC"`). If the values are already the
+**A date-time with no time zone.** `as.POSIXct("2024-01-31 21:00:00")`
+is read in the machine's zone, so a test can pass on a laptop and fail
+in CI. querytest gives one `querytest_timezone_warning` per call, naming
+every such column as `table.column`. If the values are already the
 instants you mean, as from
 [`Sys.time()`](https://rdrr.io/r/base/Sys.time.html), label them with
 `attr(x, "tzone") <- "UTC"`. To silence the warning instead, wrap the
 call in `suppressWarnings(..., classes = "querytest_timezone_warning")`.
-A `POSIXlt` made without `tz` while the `TZ` environment variable is set
-records that zone's name, so querytest cannot tell it was given none.
+querytest can't tell for a `POSIXlt` made without `tz` while the `TZ`
+environment variable is set, because it records that zone's name.
 
-For a `TIMESTAMPTZ` column, give its type with
+**`TIMESTAMPTZ` columns.** Give the type with
 [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md).
-DuckDB's time-zone-aware functions on `TIMESTAMPTZ` (such as
-`DATE_TRUNC`) need its ICU extension, which DuckDB downloads on first
-use; on a machine without network access they fail with an "Extension
-Autoloading Error". Once ICU is loaded, those functions bucket in the
-session time zone.
-
-**The default connection of
+Functions such as `DATE_TRUNC` read these in the session's time zone.
+The default connection of
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
-runs in UTC**, whatever the machine's time zone, as in Python querytest,
-so such a query gives the same rows on every machine. R's duckdb does
-not bundle ICU, so querytest never loads it just to set the zone: when
-ICU is installed it is loaded and the zone set to UTC before the query
-runs; when the query itself makes DuckDB download and load ICU, the
-query is run again in UTC (once: from then on ICU is installed). A query
-that needs no ICU never loads it.
+works in UTC, whatever the machine's zone. For another zone, pass a
+DuckDB `connection` on which you have run `SET TimeZone`. Your own
+`connection`, and one from a `querytest.connection` factory (see
+[querytest_options](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md)),
+keep the zone you give them.
 
-Your own `connection` keeps whatever zone you give it, and so does a
-connection from a `querytest.connection` factory (see
-[querytest_options](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md)).
-To run in another zone, pass a DuckDB connection on which you have run
-`SET TimeZone`; the query is translated for it just the same. That
-statement loads ICU, downloading it if it is not installed, so in a
-factory it runs for every call, and on a machine that cannot download
-ICU every query fails, even one that never touches a time zone.
+**Without network access.** DuckDB needs an extension called ICU for
+time zones, and downloads it the first time a query uses one. Where it
+can't, such a query fails with an "Extension Autoloading Error". Queries
+that use no time zone don't need it. `SET TimeZone` does, so in a
+factory it makes every call need it.
 
 ## Dialects
 

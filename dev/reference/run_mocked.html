@@ -97,7 +97,7 @@ settings. <a href="dialects.html">dialects</a> lists the names and settings. Def
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Must be empty. The arguments after <code>source_dialect</code> must be
-named, as they are keyword-only in Python querytest, so a call that
+named, so a call that
 passes them by position fails with a <code>querytest_invalid_argument_error</code>
 instead of shifting a value into the wrong argument. So does the removed
 <code>schemas</code> argument, whose message says how to write it with
@@ -107,7 +107,7 @@ instead of shifting a value into the wrong argument. So does the removed
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p>If <code>TRUE</code>, signal a <code>querytest_unmocked_table_error</code> when a
 mock key matched no table in the query (usually a typo). <strong><code>TRUE</code> by
-default</strong>, as in Python querytest;
+default</strong>;
 the <code>querytest.strict</code> option changes the default. Pass
 <code>FALSE</code> when one shared fixture list is meant to cover several queries.</p></dd>
 
@@ -131,9 +131,8 @@ of the query's final <code>SELECT</code>.</p></dd>
 on, or <code>NULL</code> for a fresh in-memory DuckDB database, configured by the
 <code>querytest.connection</code> option if it is set (see <a href="querytest_options.html">querytest_options</a>). It
 also decides the dialect the query is rendered in (see The dialect it
-renders in). Called <code>connection</code>, not DBI's usual <code>con</code>, because the
-argument has the same name as in Python querytest; <code>con =</code> is an error
-that says so.</p></dd>
+renders in). It is called <code>connection</code>, not DBI's usual <code>con</code>:
+<code>con =</code> is an error that says so.</p></dd>
 
 
 <dt id="arg-params">params<a class="anchor" aria-label="anchor" href="#arg-params"></a></dt>
@@ -154,12 +153,6 @@ Only the text sent to the database changes.</p></dd>
 database rejects the query, a <code>querytest_execution_error</code> carries the
 rewritten SQL in its <code>sql</code> field and the driver's error in <code>parent</code> (see
 <a href="querytest_error.html">querytest_error</a>).</p>
-    </div>
-    <div class="section level2">
-    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Unlike Python querytest's <code>run_mocked()</code>, which runs the query through a
-Python DB-API connection, this function only shares its name and arguments:
-it executes over DBI.</p>
     </div>
     <div class="section level2">
     <h2 id="the-dialect-it-renders-in">The dialect it renders in<a class="anchor" aria-label="anchor" href="#the-dialect-it-renders-in"></a></h2>
@@ -185,7 +178,7 @@ naming every gap, or as an error with <code>strict_translation = TRUE</code>. To
     <h2 id="bind-parameters">Bind parameters<a class="anchor" aria-label="anchor" href="#bind-parameters"></a></h2>
 
 
-<p>A query with placeholders runs with <code>params</code>, as in Python querytest.
+<p>A query with placeholders runs with <code>params</code>.
 querytest does not read, count or check the values: they go to
 <code><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">DBI::dbGetQuery()</a></code> as they are, and a wrong number or name is the
 driver's error, as a <code>querytest_execution_error</code>. The placeholders are
@@ -194,9 +187,7 @@ and <code>%(name)s</code> becomes <code>$name</code> on DuckDB and <code>:name</
 connection gets them as written.</p>
 <p>duckdb's R driver binds by position only, so on DuckDB, the default
 connection included, use positional placeholders (<code>?</code>, <code>$1</code>, or <code>%s</code> from
-Postgres) and an unnamed list. This differs from Python querytest, whose
-DuckDB driver binds named parameters too, so a test with named
-placeholders that passes there fails here. RSQLite takes both, but a numbered
+Postgres) and an unnamed list. RSQLite takes both, but a numbered
 placeholder (<code>@1</code>, from Postgres <code>$1</code>) needs an unnamed list too.</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="fu"><a href="../reference/run_mocked.html">run_mocked</a></span><span class="op">(</span></span>
 <span>  <span class="st">"SELECT id FROM orders WHERE amount &gt; %s"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>orders <span class="op">=</span> <span class="va">orders</span><span class="op">)</span>,</span>
@@ -208,7 +199,7 @@ placeholder (<code>@1</code>, from Postgres <code>$1</code>) needs an unnamed li
 
 
 <p>With <code>connection = NULL</code>, a fresh in-memory DuckDB database is opened for the call
-and closed afterwards, so every call is hermetic.</p>
+and closed afterwards, so nothing carries over from one call to the next.</p>
 <p>An empty DuckDB database has no real tables, so every table the query reads
 must be mocked. If one is not, you get a <code>querytest_passthrough_error</code>
 naming it. Pass your own <code>connection</code> to let unmocked tables resolve against a

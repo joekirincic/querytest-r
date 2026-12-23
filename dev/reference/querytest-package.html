@@ -67,8 +67,7 @@ through Python. reticulate sets Python up the first time it is needed: see
     <h2 id="the-functions">The functions<a class="anchor" aria-label="anchor" href="#the-functions"></a></h2>
 
 
-<p>The three core functions have the same names and arguments as in Python
-querytest:</p><ul><li><p><code><a href="run_mocked.html">run_mocked()</a></code> rewrites a query and runs it, returning a data frame.</p></li>
+<p>The three core functions are:</p><ul><li><p><code><a href="run_mocked.html">run_mocked()</a></code> rewrites a query and runs it, returning a data frame.</p></li>
 <li><p><code><a href="render_mocked.html">render_mocked()</a></code> returns the rewritten SQL for you to run yourself.</p></li>
 <li><p><code><a href="analyze.html">analyze()</a></code> reports which tables were mocked, which pass through to
 the real database, and which mocks matched nothing, without rendering.</p></li>
@@ -82,17 +81,24 @@ classed conditions, described in <a href="querytest_error.html">querytest_error<
     <h2 id="vocabulary">Vocabulary<a class="anchor" aria-label="anchor" href="#vocabulary"></a></h2>
 
 
-<p>querytest's documentation uses the terms defined in the Python package's
-<a href="https://github.com/joekirincic/querytest-py/blob/main/CONTEXT.md" class="external-link">glossary</a>:
-a <em>mock</em> stands in for a table; a <em>passthrough table</em> is a real table left
-alone because no mock matched it; an <em>unused mock</em> is a mock key that
-matched no table, usually a typo; a <em>Rewrite Plan</em> is what <code><a href="analyze.html">analyze()</a></code>
-returns.</p>
-    </div>
+<ul><li><p>A <em>mock</em> is a few rows that stand in for one table of the query.</p></li>
+<li><p>The <em>source dialect</em> is the kind of SQL the query is written in.</p></li>
+<li><p>A <em>passthrough table</em> is a table of the query with no mock, left to
+resolve against the database the query runs on.</p></li>
+<li><p>An <em>unused mock</em> is a mock whose name matches no table in the query,
+usually a typo. <em>Strict</em>, the default, makes one an error.</p></li>
+<li><p>A <em>translation gap</em> is a part of the query that may not keep its meaning
+when it is translated to another dialect.</p></li>
+<li><p>A <em>plan</em> is what <code><a href="analyze.html">analyze()</a></code> returns: which tables were mocked, and what
+was left over.</p></li>
+</ul></div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="../articles/querytest.html">vignette("querytest")</a></code> to get started, and
-<code><a href="../articles/testing-sql.html">vignette("testing-sql")</a></code> for writing testthat tests with querytest.</p></div>
+    <div class="dont-index"><p><a href="https://joekirincic.github.io/querytest-r/articles/querytest.html">Getting started</a>,
+and <a href="https://joekirincic.github.io/querytest-r/articles/testing-sql.html">Testing SQL with testthat</a>.
+They are also <code><a href="../articles/querytest.html">vignette("querytest")</a></code> and <code><a href="../articles/testing-sql.html">vignette("testing-sql")</a></code> if the
+package was installed with its vignettes, which an install from GitHub
+leaves out.</p></div>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>

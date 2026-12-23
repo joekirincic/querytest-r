@@ -35,7 +35,7 @@ Assert on a query’s rows inside testthat.
 See what a rewrite matched, without running it.
 
 - [`analyze()`](https://joekirincic.github.io/querytest-r/dev/reference/analyze.md)
-  : Analyse a query against a set of mocks without rendering it
+  : Analyze a query against a set of mocks without rendering it
 - [`to_sql()`](https://joekirincic.github.io/querytest-r/dev/reference/to_sql.md)
   : Render a plan's rewritten SQL
 - [`translation_gaps()`](https://joekirincic.github.io/querytest-r/dev/reference/translation_gaps.md)

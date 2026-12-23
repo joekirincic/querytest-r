@@ -1,9 +1,8 @@
 # Constructs that would not translate faithfully
 
-The R counterpart of Python's `RewritePlan.translation_gaps()`: the
-constructs that translating the plan's query to `target_dialect` could
-not render faithfully. These are what `strict_translation = TRUE` errors
-on, and what a `querytest_translation_gap_warning` from
+The constructs that translating the plan's query to `target_dialect`
+could not render faithfully. These are what `strict_translation = TRUE`
+errors on, and what a `querytest_translation_gap_warning` from
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
 names otherwise.
 

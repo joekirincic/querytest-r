@@ -56,20 +56,19 @@ run_mocked(
 
 - ...:
 
-  Must be empty. The arguments after `source_dialect` must be named, as
-  they are keyword-only in Python querytest, so a call that passes them
-  by position fails with a `querytest_invalid_argument_error` instead of
-  shifting a value into the wrong argument. So does the removed
-  `schemas` argument, whose message says how to write it with
+  Must be empty. The arguments after `source_dialect` must be named, so
+  a call that passes them by position fails with a
+  `querytest_invalid_argument_error` instead of shifting a value into
+  the wrong argument. So does the removed `schemas` argument, whose
+  message says how to write it with
   [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md).
 
 - strict:
 
   If `TRUE`, signal a `querytest_unmocked_table_error` when a mock key
-  matched no table in the query (usually a typo). **`TRUE` by default**,
-  as in Python querytest; the `querytest.strict` option changes the
-  default. Pass `FALSE` when one shared fixture list is meant to cover
-  several queries.
+  matched no table in the query (usually a typo). **`TRUE` by default**;
+  the `querytest.strict` option changes the default. Pass `FALSE` when
+  one shared fixture list is meant to cover several queries.
 
 - strict_translation:
 
@@ -93,9 +92,8 @@ run_mocked(
   (see
   [querytest_options](https://joekirincic.github.io/querytest-r/dev/reference/querytest_options.md)).
   It also decides the dialect the query is rendered in (see The dialect
-  it renders in). Called `connection`, not DBI's usual `con`, because
-  the argument has the same name as in Python querytest; `con =` is an
-  error that says so.
+  it renders in). It is called `connection`, not DBI's usual `con`:
+  `con =` is an error that says so.
 
 - params:
 
@@ -116,12 +114,6 @@ A data frame of result rows, as returned by the DBI driver. If the
 database rejects the query, a `querytest_execution_error` carries the
 rewritten SQL in its `sql` field and the driver's error in `parent` (see
 [querytest_error](https://joekirincic.github.io/querytest-r/dev/reference/querytest_error.md)).
-
-## Details
-
-Unlike Python querytest's `run_mocked()`, which runs the query through a
-Python DB-API connection, this function only shares its name and
-arguments: it executes over DBI.
 
 ## The dialect it renders in
 
@@ -151,8 +143,8 @@ with `strict_translation = TRUE`. To see the SQL that runs, use
 
 ## Bind parameters
 
-A query with placeholders runs with `params`, as in Python querytest.
-querytest does not read, count or check the values: they go to
+A query with placeholders runs with `params`. querytest does not read,
+count or check the values: they go to
 [`DBI::dbGetQuery()`](https://dbi.r-dbi.org/reference/dbGetQuery.html)
 as they are, and a wrong number or name is the driver's error, as a
 `querytest_execution_error`. The placeholders are translated with the
@@ -162,11 +154,8 @@ gets them as written.
 
 duckdb's R driver binds by position only, so on DuckDB, the default
 connection included, use positional placeholders (`?`, `$1`, or `%s`
-from Postgres) and an unnamed list. This differs from Python querytest,
-whose DuckDB driver binds named parameters too, so a test with named
-placeholders that passes there fails here. RSQLite takes both, but a
-numbered placeholder (`@1`, from Postgres `$1`) needs an unnamed list
-too.
+from Postgres) and an unnamed list. RSQLite takes both, but a numbered
+placeholder (`@1`, from Postgres `$1`) needs an unnamed list too.
 
     run_mocked(
       "SELECT id FROM orders WHERE amount > %s", list(orders = orders),
@@ -176,7 +165,8 @@ too.
 ## The default connection
 
 With `connection = NULL`, a fresh in-memory DuckDB database is opened
-for the call and closed afterwards, so every call is hermetic.
+for the call and closed afterwards, so nothing carries over from one
+call to the next.
 
 An empty DuckDB database has no real tables, so every table the query
 reads must be mocked. If one is not, you get a

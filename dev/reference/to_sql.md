@@ -1,9 +1,8 @@
 # Render a plan's rewritten SQL
 
-The R counterpart of Python's `RewritePlan.to_sql()`: renders the query
-that
+Renders the query that
 [`analyze()`](https://joekirincic.github.io/querytest-r/dev/reference/analyze.md)
-analysed, with its mocks injected as CTEs. This is the one place to ask
+analyzed, with its mocks injected as CTEs. This is the one place to ask
 for the rewritten query in a dialect other than its source, such as the
 DuckDB SQL that
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
@@ -34,8 +33,7 @@ to_sql(plan, target_dialect = NULL, select_cte = NULL, ..., pretty = FALSE)
 
 - ...:
 
-  Must be empty. `pretty` must be named, as it is keyword-only in
-  Python's `RewritePlan.to_sql()`.
+  Must be empty. `pretty` must be named.
 
 - pretty:
 
@@ -50,7 +48,7 @@ A single string.
 ## Details
 
 Translating is what you asked for here, so translation gaps are not
-signalled, as in Python's `RewritePlan.to_sql()`: ask
+signalled: ask
 [`translation_gaps()`](https://joekirincic.github.io/querytest-r/dev/reference/translation_gaps.md)
 for them. (Only
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md),

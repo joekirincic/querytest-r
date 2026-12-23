@@ -1,4 +1,4 @@
-# Analyse a query against a set of mocks without rendering it
+# Analyze a query against a set of mocks without rendering it
 
 Parses `sql`, finds its real-table references, and matches them against
 `mocks`. The result reports which tables were **mocked**, which were

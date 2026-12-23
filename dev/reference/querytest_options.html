@@ -68,8 +68,8 @@ error.</p></li>
 <li><p><code>querytest.connection</code>: configures the default in-memory database that
 <code><a href="run_mocked.html">run_mocked()</a></code> opens when <code>connection = NULL</code>. A function of no arguments that
 returns a <strong>DuckDB</strong> connection. It is called once per <code><a href="run_mocked.html">run_mocked()</a></code>
-call and the connection is disconnected afterwards, so every call stays
-hermetic. Everything else about <code>connection = NULL</code> is unchanged:
+call and the connection is disconnected afterwards, so nothing
+carries over between calls. Everything else about <code>connection = NULL</code> is unchanged:
 the query is still rendered for DuckDB, and every table the query
 reads must still be mocked. To query real tables, pass <code>connection</code>
 instead. (It was called <code>querytest.con</code>; that name is now an error that
@@ -84,15 +84,6 @@ the zone alone: pinning it with <code>SET TimeZone = 'UTC'</code> in the factory
 makes every call load the ICU extension, and fail where it cannot be
 downloaded.</p></li>
 </ul></div>
-    <div class="section level2">
-    <h2 id="in-python-querytest">In Python querytest<a class="anchor" aria-label="anchor" href="#in-python-querytest"></a></h2>
-
-
-<p>Python querytest has the same four settings, without the prefix, through
-<code>querytest.options()</code>: <code>source_dialect</code>, <code>strict</code>, <code>strict_translation</code>
-and <code>connection</code>, with the same defaults and the same precedence (an
-argument, then the option, then the built-in default).</p>
-    </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p>Other querytest API:

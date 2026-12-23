@@ -53,7 +53,7 @@ one. The more specific classes are:</p>
 
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><strong>From querytest's own checks</strong> (the names of the Python exceptions):</p><ul><li><p><code>querytest_missing_schema_error</code>: a column's type cannot be inferred:
+    <p><strong>From checks on the query and its mocks:</strong></p><ul><li><p><code>querytest_missing_schema_error</code>: a column's type cannot be inferred:
 an entirely-<code>NA</code> logical column (a bare <code>NA</code>) that no <code><a href="mock_table.html">mock_table()</a></code>
 <code>types</code> entry types, or a mock with no columns and no <code>types</code>. Every
 such column of the mocked tables is reported at once, with a
@@ -108,9 +108,7 @@ carries <code>querytest_invalid_schemas_error</code>.</p></li>
 <li><p><code>querytest_mock_too_large_error</code>: a mock has more rows than the target
 engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one <code>UNION ALL</code> term per row and SQLite allows 500.</p></li>
-</ul><p><strong>From the R side:</strong> (Python querytest raises <code>InvalidArgumentError</code>,
-<code>InvalidMocksError</code>, <code>InvalidSchemasError</code> and <code>UnsupportedColumnError</code> for
-the same mistakes, which arrive as the classes of the same names below.)</p><ul><li><p><code>querytest_invalid_mocks_error</code>: <code>mocks</code> is not a uniquely named list of
+</ul><p><strong>From checks on your arguments:</strong></p><ul><li><p><code>querytest_invalid_mocks_error</code>: <code>mocks</code> is not a uniquely named list of
 data frames and <code><a href="mock_table.html">mock_table()</a></code>s, or <code><a href="mock_table.html">mock_table()</a></code> was not given a data
 frame.</p></li>
 <li><p><code>querytest_unsupported_column_error</code>: a mock column has a class querytest

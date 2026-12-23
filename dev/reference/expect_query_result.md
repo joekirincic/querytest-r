@@ -3,7 +3,8 @@
 Runs `sql` against `mocks` with
 [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
 and compares the rows with `expected`. A testthat expectation: use it
-inside `test_that()`.
+inside
+[`test_that()`](https://testthat.r-lib.org/reference/test_that.html).
 
 ## Usage
 
@@ -96,7 +97,10 @@ The comparison is about rows, not containers:
 
 - Date-times compare as instants: a different time zone attribute alone
   is not a difference. A `TIMESTAMP` comes back from DuckDB labelled
-  UTC.
+  UTC. Give the date-times in `expected` a time zone, as in
+  `as.POSIXct("2024-01-31 23:30", tz = "UTC")`. Without `tz` they are
+  read in the machine's zone, so the same test can pass on one machine
+  and fail on another.
 
 - Column names must match, and every other type difference (Date against
   character, factor against character) counts.
@@ -140,10 +144,13 @@ lines were cut.
 
 ## Snapshots
 
-There is no snapshot expectation. To snapshot the rewritten SQL, use
-`testthat::expect_snapshot(cat(render_mocked(..., pretty = TRUE)))`:
+There is no snapshot expectation. To snapshot the SQL that ran, use
+`testthat::expect_snapshot(cat(to_sql(analyze(...), "duckdb", pretty = TRUE)))`.
 `pretty = TRUE` puts each clause and each mock row on lines of its own,
 so the snapshot diffs readably.
+[`render_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/render_mocked.md)
+gives the SQL in the source dialect instead, which is what runs only on
+your own `connection`.
 
 ## Examples
 

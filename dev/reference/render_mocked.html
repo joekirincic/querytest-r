@@ -100,7 +100,7 @@ settings. <a href="dialects.html">dialects</a> lists the names and settings. Def
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Must be empty. The arguments after <code>source_dialect</code> must be
-named, as they are keyword-only in Python querytest, so a call that
+named, so a call that
 passes them by position fails with a <code>querytest_invalid_argument_error</code>
 instead of shifting a value into the wrong argument. So does the removed
 <code>schemas</code> argument, whose message says how to write it with
@@ -110,7 +110,7 @@ instead of shifting a value into the wrong argument. So does the removed
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p>If <code>TRUE</code>, signal a <code>querytest_unmocked_table_error</code> when a
 mock key matched no table in the query (usually a typo). <strong><code>TRUE</code> by
-default</strong>, as in Python querytest;
+default</strong>;
 the <code>querytest.strict</code> option changes the default. Pass
 <code>FALSE</code> when one shared fixture list is meant to cover several queries.</p></dd>
 
@@ -154,7 +154,7 @@ type with <code><a href="mock_table.html">mock_table()</a></code>.</p></li>
 <li><p>character and factor (its labels) become strings; logical becomes
 <code>TRUE</code>/<code>FALSE</code>; <code>NA</code> of every type becomes <code>NULL</code>.</p></li>
 </ul><p>Columns typed from their class:</p><table class="table table"><tr><td>R class</td><td>SQL type</td></tr><tr><td><code>Date</code></td><td><code>DATE</code></td></tr><tr><td><code>POSIXct</code>, <code>POSIXlt</code></td><td><code>TIMESTAMP</code></td></tr><tr><td><code>integer64</code> (bit64)</td><td><code>BIGINT</code></td></tr><tr><td>double</td><td><code>DOUBLE</code></td></tr><tr><td>integer, zero rows or all <code>NA</code></td><td><code>INT</code></td></tr><tr><td>character or factor, zero rows or all <code>NA</code></td><td><code>VARCHAR</code></td></tr><tr><td>logical, zero rows</td><td><code>BOOLEAN</code></td></tr></table><p>So an empty mock needs no types: <code>orders[0, ]</code> will do. A double is a
-<code>DOUBLE</code> with or without values, as a Python <code>float</code> is in querytest-py: a
+<code>DOUBLE</code> with or without values: a
 bare decimal literal such as <code>0.1</code> would be a <code>DECIMAL</code> in DuckDB, so
 arithmetic on it would be decimal arithmetic.</p>
 <p>The one column that must be given a type is an <strong>entirely <code>NA</code> logical
@@ -190,57 +190,35 @@ function for an exact connection.</p>
     <h2 id="timestamps-and-time-zones">Timestamps and time zones<a class="anchor" aria-label="anchor" href="#timestamps-and-time-zones"></a></h2>
 
 
-<p>A <code>POSIXct</code> is an instant, and <strong>SQL sees it on the UTC clock</strong>: it is
-written as UTC with a <code>+00:00</code> offset, to microsecond precision, whatever
-its <code>tzone</code> attribute and whatever the machine's time zone. So the
-rendered SQL is the same on every machine, and values come back from
-DuckDB as the same instant you put in.</p>
-<p>A <code>TIMESTAMP</code> column (the inferred type) holds that UTC wall clock: a New
-York <code>2024-01-31 23:30</code> is <code>2024-02-01 04:30</code> in SQL, and falls in
-February for <code>DATE_TRUNC('month', ...)</code>. When the wall clock matters,
-build the timestamps in UTC: <code>as.POSIXct("2024-01-31 23:30", tz = "UTC")</code>.</p>
-<p>querytest-py types the same instant, an aware Python <code>datetime</code>, as a
-<code>TIMESTAMPTZ</code> instead. DuckDB's R driver returns a <code>TIMESTAMP</code> as a
-<code>POSIXct</code> labelled UTC, the instant you put in, while its Python driver
-returns one without a time zone; each package picks the type that
-round-trips (see <code>docs/adr/0004-datetime-mock-types-differ-from-python.md</code>
-in the source repository). A type given with <code><a href="mock_table.html">mock_table()</a></code> wins in either.</p>
-<p><code>TIMESTAMP</code> is read in the source dialect. In BigQuery, Databricks, Spark,
-MySQL and StarRocks it names an instant, so there a <code>POSIXct</code> column is a
-<code>TIMESTAMPTZ</code> on DuckDB. For a plain <code>TIMESTAMP</code>, give the column
-<code>querytest_type("TIMESTAMP")</code> with <code><a href="mock_table.html">mock_table()</a></code>.</p>
-<p>A date-time with <strong>no time zone</strong> is the trap.
-<code>as.POSIXct("2024-01-31 21:00:00")</code>, with no <code>tz</code>, is read in the machine's
-time zone, so the same fixture is a different instant on a machine in
-another zone, and a test can pass on a laptop and fail in CI. querytest
-cannot fix that, since the instant is decided before it sees the value, so
-it signals a <code>querytest_timezone_warning</code> naming every such column as
-<code>table.column</code>, once per call. Give the column a zone where you build it (<code>tz = "UTC"</code>).
-If the values are already the instants you mean, as from <code><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.time()</a></code>,
-label them with <code>attr(x, "tzone") &lt;- "UTC"</code>. To silence the warning
-instead, wrap the call in
-<code>suppressWarnings(..., classes = "querytest_timezone_warning")</code>. A
-<code>POSIXlt</code> made without <code>tz</code> while the <code>TZ</code> environment variable is set
-records that zone's name, so querytest cannot tell it was given none.</p>
-<p>For a <code>TIMESTAMPTZ</code> column, give its type with <code><a href="mock_table.html">mock_table()</a></code>. DuckDB's
-time-zone-aware functions on <code>TIMESTAMPTZ</code> (such as <code>DATE_TRUNC</code>) need its
-ICU extension, which DuckDB downloads on first use; on a machine without
-network access they fail with an "Extension Autoloading Error". Once ICU is loaded,
-those functions bucket in the session time zone.</p>
-<p><strong>The default connection of <code><a href="run_mocked.html">run_mocked()</a></code> runs in UTC</strong>, whatever the
-machine's time zone, as in Python querytest, so such a query gives the
-same rows on every machine. R's duckdb does not bundle ICU, so querytest
-never loads it just to set the zone: when ICU is installed it is loaded
-and the zone set to UTC before the query runs; when the query itself makes
-DuckDB download and load ICU, the query is run again in UTC (once: from
-then on ICU is installed). A query that needs no ICU never loads it.</p>
-<p>Your own <code>connection</code> keeps whatever zone you give it, and so does a
-connection from a <code>querytest.connection</code> factory (see
-<a href="querytest_options.html">querytest_options</a>). To run in another zone, pass a DuckDB connection on
-which you have run <code>SET TimeZone</code>; the query is translated for it just the
-same. That statement loads ICU, downloading it if it is not installed, so
-in a factory it runs for every call, and on a machine that cannot download
-ICU every query fails, even one that never touches a time zone.</p>
+<p>In short: give every date-time a time zone where you build it, as in
+<code>as.POSIXct("2024-01-31 23:30", tz = "UTC")</code>. SQL sees it on the UTC clock,
+on every machine, and it comes back as the same instant.</p>
+<p><strong>What SQL sees.</strong> A <code>POSIXct</code> becomes a <code>TIMESTAMP</code> holding the UTC time, to
+microsecond precision. A New York <code>2024-01-31 23:30</code> is <code>2024-02-01 04:30</code>
+in SQL, so <code>DATE_TRUNC('month', ...)</code> puts it in February. In BigQuery,
+Databricks, Spark, MySQL and StarRocks, <code>TIMESTAMP</code> names an instant, so
+there the column is a <code>TIMESTAMPTZ</code> on DuckDB. For a plain <code>TIMESTAMP</code>, give
+it <code>querytest_type("TIMESTAMP")</code> with <code><a href="mock_table.html">mock_table()</a></code>.</p>
+<p><strong>A date-time with no time zone.</strong> <code>as.POSIXct("2024-01-31 21:00:00")</code> is
+read in the machine's zone, so a test can pass on a laptop and fail in CI.
+querytest gives one <code>querytest_timezone_warning</code> per call, naming every such
+column as <code>table.column</code>. If the values are already the instants you mean, as
+from <code><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.time()</a></code>, label them with <code>attr(x, "tzone") &lt;- "UTC"</code>. To silence
+the warning instead, wrap the call in
+<code>suppressWarnings(..., classes = "querytest_timezone_warning")</code>. querytest
+can't tell for a <code>POSIXlt</code> made without <code>tz</code> while the <code>TZ</code> environment
+variable is set, because it records that zone's name.</p>
+<p><strong><code>TIMESTAMPTZ</code> columns.</strong> Give the type with <code><a href="mock_table.html">mock_table()</a></code>. Functions such
+as <code>DATE_TRUNC</code> read these in the session's time zone. The default connection
+of <code><a href="run_mocked.html">run_mocked()</a></code> works in UTC, whatever the machine's zone. For another
+zone, pass a DuckDB <code>connection</code> on which you have run <code>SET TimeZone</code>. Your
+own <code>connection</code>, and one from a <code>querytest.connection</code> factory (see
+<a href="querytest_options.html">querytest_options</a>), keep the zone you give them.</p>
+<p><strong>Without network access.</strong> DuckDB needs an extension called ICU for time
+zones, and downloads it the first time a query uses one. Where it can't,
+such a query fails with an "Extension Autoloading Error". Queries that use
+no time zone don't need it. <code>SET TimeZone</code> does, so in a factory it makes
+every call need it.</p>
     </div>
     <div class="section level2">
     <h2 id="dialects">Dialects<a class="anchor" aria-label="anchor" href="#dialects"></a></h2>

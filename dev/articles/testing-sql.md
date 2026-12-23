@@ -1,15 +1,44 @@
 # Testing SQL with testthat
 
-querytest was built for one job: unit-testing SQL the way you unit-test
-R code. This vignette shows a layout and a handful of patterns for doing
-that with testthat. It assumes you have read
-[`vignette("querytest")`](https://joekirincic.github.io/querytest-r/dev/articles/querytest.md).
+querytest lets you unit-test SQL the way you unit-test R code: write a
+few rows for each table a query reads (its **mocks**), and the rows the
+query should return. This vignette sets up such tests for a project. If
+you have not used querytest before,
+[`vignette("querytest")`](https://joekirincic.github.io/querytest-r/dev/articles/querytest.md)
+is a shorter way in, but you don’t need it to follow this one.
 
 ``` r
 
 library(querytest)
 library(testthat)
 ```
+
+## The layout
+
+In an R package, the tests need these files:
+
+    DESCRIPTION               Suggests: querytest, testthat (>= 3.0.0)
+                              Remotes: joekirincic/querytest-r@*release
+    inst/sql/
+      customer_revenue.sql    a query your package runs
+    tests/
+      testthat.R              made by usethis::use_testthat()
+      testthat/
+        helper-querytest.R    library(querytest), and the helpers below
+        setup.R               options(querytest.source_dialect = "postgres")
+        test-customer_revenue.R
+
+Put [`library(querytest)`](https://joekirincic.github.io/querytest-r/)
+in a helper file. Without it, the tests can pass on your machine and
+fail in `R CMD check`, which can’t find
+[`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md).
+testthat runs helper files before `setup.R`. So a
+[`reticulate::py_require()`](https://rstudio.github.io/reticulate/reference/py_require.html)
+that pins a Python package belongs at the top of the helper, before
+anything uses querytest.
+
+`Remotes` tells pak and the r-lib GitHub Actions where to find
+querytest, which is not on CRAN.
 
 ## Set the project’s defaults once
 
@@ -21,9 +50,14 @@ Most projects test queries written in one dialect. Say so once, in
 options(querytest.source_dialect = "postgres")
 ```
 
+The dialect is the kind of SQL your queries are written in;
+[`?dialects`](https://joekirincic.github.io/querytest-r/dev/reference/dialects.md)
+lists the names. By default queries run on a new in-memory DuckDB
+database, and querytest translates them to DuckDB first.
+
 The other options are `querytest.strict`, `querytest.strict_translation`
-and `querytest.connection`, which configures the in-memory database
-queries run on, for example to return 64-bit integers exactly:
+and `querytest.connection`, which configures that in-memory database,
+for example to return 64-bit integers exactly:
 
 ``` r
 
@@ -119,7 +153,9 @@ It compares rows, not containers. These differences are ignored:
 - integer against double, so `revenue = c(30, 5)` matches whatever
   numeric type the database returns for a `SUM()`;
 - the time zone attribute of a date-time: date-times compare as
-  instants.
+  instants. Give expected date-times a zone, as in
+  `as.POSIXct("2024-01-31 23:30", tz = "UTC")`. Without `tz` they are
+  read in the machine’s zone, and the test can fail on another machine.
 
 These still count: column names, every other type difference (a `Date`
 against a string, say), **column order** and **row order**. SQL only
@@ -309,14 +345,15 @@ lists every class.
 
 ## Snapshot the rewritten SQL
 
-To notice when the rewritten SQL itself changes, snapshot it.
-`pretty = TRUE` puts each clause and each mock row on lines of its own,
-so a changed value shows up as a one-line diff:
+To notice when the SQL that runs changes, snapshot it. `pretty = TRUE`
+puts each clause and each mock row on lines of its own, so a changed
+value shows up as a one-line diff:
 
 ``` r
 
-test_that("the rewrite is stable", {
-  expect_snapshot(cat(render_mocked(sql, list(orders = mock_orders()), pretty = TRUE)))
+test_that("the SQL that runs is stable", {
+  plan <- analyze(sql, list(orders = mock_orders()))
+  expect_snapshot(cat(to_sql(plan, "duckdb", pretty = TRUE)))
 })
 ```
 
@@ -370,8 +407,13 @@ In GitHub Actions, the r-lib actions are all a package needs: the first
 test that runs a query sets up Python, on Linux, macOS and Windows
 alike, and `check-r-package` sets `NOT_CRAN=true`. Set
 `REQUIRE_QUERYTEST` so a broken set-up fails the job rather than
-skipping every test, and cache reticulate’s downloads (uv, Python and
-the Python packages) so they happen once:
+skipping every test.
+
+`RETICULATE_PYTHON: managed` makes reticulate set up its own Python even
+if the runner, or a virtual environment in the working directory, has
+another. `RETICULATE_UV: managed` does the same for uv, the tool that
+downloads Python. It keeps every download in one directory, which the
+job caches:
 
 ``` yaml
 on: [push, pull_request]
@@ -385,6 +427,8 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     env:
       REQUIRE_QUERYTEST: "true"
+      RETICULATE_PYTHON: managed
+      RETICULATE_UV: managed
     steps:
       - uses: actions/checkout@v5
       - uses: r-lib/actions/setup-r@v2
@@ -406,6 +450,9 @@ jobs:
       - uses: r-lib/actions/check-r-package@v2
 ```
 
+`use-public-rspm: true` matters here: it installs duckdb as a binary.
+Compiling duckdb from source can take over half an hour.
+
 The job needs the network the first time: see “Offline and locked-down
 machines” in
 [`?querytest_available`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_available.md)
@@ -414,11 +461,11 @@ translation, at one version across runs, see “Versions” there.
 
 ## Testing against a real database
 
-Mocking every table makes a test fast and hermetic, but sometimes the
-point is to run on the real engine: its functions, its types, its
-quirks. Pass a DBI connection as `connection`, and any table you do not
-mock resolves against it as a passthrough table. In a test, open the
-connection and close it in the same block:
+Mocking every table makes a test fast and independent of any database,
+but sometimes the point is to run on the real engine: its functions, its
+types, its quirks. Pass a DBI connection as `connection`, and any table
+you do not mock is read from it (a **passthrough table**). In a test,
+open the connection and close it in the same block:
 
 ``` r
 
@@ -498,7 +545,7 @@ does not say:
   only with `LIMIT 0`, in a test with a `connection` to it.
 
 - **That the dialects agree everywhere.** querytest translates what it
-  can and reports what it cannot as translation gaps, but not every
+  can and reports what it cannot as **translation gaps**, but not every
   difference between two engines is known. querytest-py’s documentation
   lists the known ones; for anything that matters, test on the engine
   itself with a `connection`.

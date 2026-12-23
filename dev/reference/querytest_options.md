@@ -34,8 +34,8 @@ argument you pass always wins over its option.
   opens when `connection = NULL`. A function of no arguments that
   returns a **DuckDB** connection. It is called once per
   [`run_mocked()`](https://joekirincic.github.io/querytest-r/dev/reference/run_mocked.md)
-  call and the connection is disconnected afterwards, so every call
-  stays hermetic. Everything else about `connection = NULL` is
+  call and the connection is disconnected afterwards, so nothing carries
+  over between calls. Everything else about `connection = NULL` is
   unchanged: the query is still rendered for DuckDB, and every table the
   query reads must still be mocked. To query real tables, pass
   `connection` instead. (It was called `querytest.con`; that name is now
@@ -52,13 +52,6 @@ argument you pass always wins over its option.
   example below leaves the zone alone: pinning it with
   `SET TimeZone = 'UTC'` in the factory makes every call load the ICU
   extension, and fail where it cannot be downloaded.
-
-## In Python querytest
-
-Python querytest has the same four settings, without the prefix, through
-`querytest.options()`: `source_dialect`, `strict`, `strict_translation`
-and `connection`, with the same defaults and the same precedence (an
-argument, then the option, then the built-in default).
 
 ## See also
 
