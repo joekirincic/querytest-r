@@ -70,6 +70,10 @@ as a double, equals \code{2L}. Doubles compare with testthat's usual
 tolerance.
 \item Date-times compare as instants: a different time zone attribute alone
 is not a difference. A \code{TIMESTAMP} comes back from DuckDB labelled UTC.
+Give the date-times in \code{expected} a time zone, as in
+\code{as.POSIXct("2024-01-31 23:30", tz = "UTC")}. Without \code{tz} they are read
+in the machine's zone, so the same test can pass on one machine and fail
+on another.
 \item Column names must match, and every other type difference (Date against
 character, factor against character) counts.
 \item Column order counts too, because a query fixes it with its \code{SELECT}
@@ -110,10 +114,11 @@ were cut.
 
 \section{Snapshots}{
 
-There is no snapshot expectation. To snapshot the rewritten SQL, use
-\code{testthat::expect_snapshot(cat(render_mocked(..., pretty = TRUE)))}:
+There is no snapshot expectation. To snapshot the SQL that ran, use
+\code{testthat::expect_snapshot(cat(to_sql(analyze(...), "duckdb", pretty = TRUE)))}.
 \code{pretty = TRUE} puts each clause and each mock row on lines of its own, so
-the snapshot diffs readably.
+the snapshot diffs readably. \code{\link[=render_mocked]{render_mocked()}} gives the SQL in the source
+dialect instead, which is what runs only on your own \code{connection}.
 }
 
 \examples{

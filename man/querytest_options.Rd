@@ -27,8 +27,8 @@ error.
 \item \code{querytest.connection}: configures the default in-memory database that
 \code{\link[=run_mocked]{run_mocked()}} opens when \code{connection = NULL}. A function of no arguments that
 returns a \strong{DuckDB} connection. It is called once per \code{run_mocked()}
-call and the connection is disconnected afterwards, so every call stays
-hermetic. Everything else about \code{connection = NULL} is unchanged:
+call and the connection is disconnected afterwards, so nothing
+carries over between calls. Everything else about \code{connection = NULL} is unchanged:
 the query is still rendered for DuckDB, and every table the query
 reads must still be mocked. To query real tables, pass \code{connection}
 instead. (It was called \code{querytest.con}; that name is now an error that
@@ -44,14 +44,6 @@ makes every call load the ICU extension, and fail where it cannot be
 downloaded.
 }
 }
-\section{In Python querytest}{
-
-Python querytest has the same four settings, without the prefix, through
-\code{querytest.options()}: \code{source_dialect}, \code{strict}, \code{strict_translation}
-and \code{connection}, with the same defaults and the same precedence (an
-argument, then the option, then the built-in default).
-}
-
 \examples{
 \dontrun{
 # tests/testthat/setup.R

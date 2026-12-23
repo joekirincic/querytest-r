@@ -15,9 +15,7 @@ A \code{querytest_type} object, for the \code{types} of \code{\link[=mock_table]
 \description{
 A \code{\link[=mock_table]{mock_table()}} \code{types} entry is usually a type string, such as \code{"DATE"}
 or \code{"DECIMAL(18, 2)"}, read in the query's \code{source_dialect}. \code{querytest_type()}
-names a type instead: the same type whatever the dialect. It is the R form
-of a \code{QueryTestType} member in Python querytest (\code{QueryTestType.DATE} there
-is \code{querytest_type("DATE")} here).
+names a type instead: the same type whatever the dialect.
 }
 \details{
 The two differ where a dialect gives a type name its own meaning. In

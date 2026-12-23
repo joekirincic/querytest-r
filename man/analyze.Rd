@@ -2,7 +2,7 @@
 % Please edit documentation in R/api.R
 \name{analyze}
 \alias{analyze}
-\title{Analyse a query against a set of mocks without rendering it}
+\title{Analyze a query against a set of mocks without rendering it}
 \usage{
 analyze(
   sql,

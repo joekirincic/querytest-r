@@ -17,8 +17,7 @@ for which there are no gaps.}
 A sorted character vector, empty when there are no gaps.
 }
 \description{
-The R counterpart of Python's \code{RewritePlan.translation_gaps()}: the
-constructs that translating the plan's query to \code{target_dialect} could not
+The constructs that translating the plan's query to \code{target_dialect} could not
 render faithfully. These are what \code{strict_translation = TRUE} errors on,
 and what a \code{querytest_translation_gap_warning} from \code{\link[=run_mocked]{run_mocked()}} names
 otherwise.

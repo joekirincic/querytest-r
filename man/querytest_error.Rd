@@ -11,7 +11,7 @@ Every error querytest signals inherits from \code{querytest_error}, so
 one. The more specific classes are:
 }
 \details{
-\strong{From querytest's own checks} (the names of the Python exceptions):
+\strong{From checks on the query and its mocks:}
 \itemize{
 \item \code{querytest_missing_schema_error}: a column's type cannot be inferred:
 an entirely-\code{NA} logical column (a bare \code{NA}) that no \code{\link[=mock_table]{mock_table()}}
@@ -74,9 +74,7 @@ engine can take. SQLite takes at most 500 rows in one mock, because a
 mock is written as one \verb{UNION ALL} term per row and SQLite allows 500.
 }
 
-\strong{From the R side:} (Python querytest raises \code{InvalidArgumentError},
-\code{InvalidMocksError}, \code{InvalidSchemasError} and \code{UnsupportedColumnError} for
-the same mistakes, which arrive as the classes of the same names below.)
+\strong{From checks on your arguments:}
 \itemize{
 \item \code{querytest_invalid_mocks_error}: \code{mocks} is not a uniquely named list of
 data frames and \code{\link[=mock_table]{mock_table()}}s, or \code{mock_table()} was not given a data
