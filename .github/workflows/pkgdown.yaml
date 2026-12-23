@@ -104,6 +104,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check the links between pages
+        run: python3 .github/check_site_links.py "$PKGDOWN_BUILT"
+
       - uses: actions/upload-artifact@v7
         with:
           name: pkgdown-site
