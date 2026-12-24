@@ -31,6 +31,9 @@ those of sqlglot, the library it translates with. A gap can depend on
 a mocked column's type: Snowflake's \verb{EXTRACT(NANOSECOND FROM tm)} is one
 for DuckDB when \code{\link[=mock_table]{mock_table()}} types \code{tm} as \code{TIME}. Rendering in the source
 dialect itself has none.
+
+For how to remove a gap, or accept one in a single test, see
+\href{https://joekirincic.github.io/querytest-r/articles/testing-sql.html}{Testing SQL with testthat}.
 }
 \examples{
 \dontshow{if (querytest_available()) withAutoprint(\{ # examplesIf}
