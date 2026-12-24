@@ -467,6 +467,9 @@ to_sql <- function(plan, target_dialect = NULL, select_cte = NULL, ...,
 #' for DuckDB when [mock_table()] types `tm` as `TIME`. Rendering in the source
 #' dialect itself has none.
 #'
+#' For how to remove a gap, or accept one in a single test, see
+#' [Testing SQL with testthat](https://joekirincic.github.io/querytest-r/articles/testing-sql.html).
+#'
 #' @param plan A `querytest_plan` from [analyze()].
 #' @param target_dialect The dialect to translate to, named as for
 #'   `source_dialect`. `NULL`, the default, means the plan's `source_dialect`,
