@@ -4,7 +4,7 @@ pkgdown_sha: ~
 articles:
   querytest: querytest.html
   testing-sql: testing-sql.html
-last_built: 2026-12-23T23:19Z
+last_built: 2026-12-24T16:39Z
 urls:
   reference: https://joekirincic.github.io/querytest-r/reference
   article: https://joekirincic.github.io/querytest-r/articles

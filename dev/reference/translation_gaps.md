@@ -41,6 +41,10 @@ can depend on a mocked column's type: Snowflake's
 [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md)
 types `tm` as `TIME`. Rendering in the source dialect itself has none.
 
+For how to remove a gap, or accept one in a single test, see [Testing
+SQL with
+testthat](https://joekirincic.github.io/querytest-r/articles/testing-sql.html).
+
 ## See also
 
 Other plan:

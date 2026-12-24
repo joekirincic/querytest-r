@@ -77,6 +77,34 @@ need it to follow this one.</p>
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://joekirincic.github.io/querytest-r/">querytest</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://testthat.r-lib.org" class="external-link">testthat</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
+<h2 id="without-a-package">Without a package<a class="anchor" aria-label="anchor" href="#without-a-package"></a>
+</h2>
+<p>If you work in scripts or R Markdown, one file is enough. Save this
+as <code>test-orders.R</code>, next to your query:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://joekirincic.github.io/querytest-r/">querytest</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://testthat.r-lib.org" class="external-link">testthat</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"a customer with no orders counts zero"</span>, <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="st">"orders_per_customer.sql"</span><span class="op">)</span>,</span>
+<span>    mocks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>      shop.customers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Ann"</span>, <span class="st">"Bo"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>      shop.orders <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>id <span class="op">=</span> <span class="fl">10L</span>, customer_id <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    expected <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Ann"</span>, <span class="st">"Bo"</span><span class="op">)</span>, orders <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">0L</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    source_dialect <span class="op">=</span> <span class="st">"postgres"</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
+<p>Run it from that folder, in a terminal:</p>
+<pre><code>Rscript test-orders.R</code></pre>
+<p>A failing test prints the rows that differ, and stops the script with
+an error. In an R Markdown report, the same <code><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that()</a></code>
+block in a chunk stops the report from knitting.</p>
+<p>If your queries belong to an R package, or several tests share mocks
+and settings, use the layout below.</p>
+</div>
+<div class="section level2">
 <h2 id="the-layout">The layout<a class="anchor" aria-label="anchor" href="#the-layout"></a>
 </h2>
 <p>In an R package, the tests need these files:</p>
@@ -105,7 +133,7 @@ find querytest, which is not on CRAN.</p>
 <p>Most projects test queries written in one dialect. Say so once, in
 <code>tests/testthat/setup.R</code>, and every call in the suite can
 leave it out:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>querytest.source_dialect <span class="op">=</span> <span class="st">"postgres"</span><span class="op">)</span></span></code></pre></div>
 <p>The dialect is the kind of SQL your queries are written in;
 <code><a href="../reference/dialects.html">?dialects</a></code> lists the names. By default queries run on a new
@@ -115,7 +143,7 @@ first.</p>
 <code>querytest.strict_translation</code> and
 <code>querytest.connection</code>, which configures that in-memory
 database, for example to return 64-bit integers exactly:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>querytest.connection <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">duckdb</span><span class="fu">::</span><span class="fu"><a href="https://r.duckdb.org/reference/duckdb.html" class="external-link">duckdb</a></span><span class="op">(</span>bigint <span class="op">=</span> <span class="st">"integer64"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
@@ -129,7 +157,7 @@ pass always wins over its option.</p>
 copy pasted into a test. Keep it in a <code>.sql</code> file and read it
 in. <code>sql</code> accepts a character vector and joins it with
 newlines, so <code><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines()</a></code> output works directly:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sql</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">sql_dir</span>, <span class="st">"customer_revenue.sql"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">sql</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; WITH paid AS (</span></span>
@@ -156,7 +184,7 @@ and one test file per query under <code>tests/testthat/</code>.</p>
 <p>Most tests of one query want nearly the same mock rows, varied in one
 way. A small function in <code>tests/testthat/helper-fixtures.R</code>
 gives each test a sensible default it can override:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mock_orders</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">defaults</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>    customer_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">1L</span>, <span class="fl">2L</span>, <span class="fl">3L</span><span class="op">)</span>,</span>
@@ -180,7 +208,7 @@ See “Pinning a type” in <code><a href="../articles/querytest.html">vignette(
 <p><code><a href="../reference/expect_query_result.html">expect_query_result()</a></code> runs the query against the mocks
 and compares the rows it returns with the rows you expect. Make them
 exactly the rows you can work out by hand:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"revenue is summed per customer over paid orders only"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
 <span>    <span class="va">sql</span>,</span>
@@ -214,7 +242,7 @@ rows or the columns match apart from their order, the failure says
 so.</p>
 <p>On failure you see the differences and the rewritten SQL that
 ran:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"a wrong expectation shows what the query returned"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
 <span>    <span class="va">sql</span>,</span>
@@ -295,7 +323,7 @@ Here, <code>revenue / n_orders</code> is written for Postgres, where
 dividing two integers truncates. querytest preserves that when it
 translates to DuckDB, because your mock rows prove both columns are
 integers:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"average order value uses integer division, as in Postgres"</span>, <span class="op">{</span></span>
 <span>  <span class="va">orders</span> <span class="op">&lt;-</span> <span class="fu">mock_orders</span><span class="op">(</span></span>
 <span>    customer_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">1L</span>, <span class="fl">1L</span>, <span class="fl">2L</span><span class="op">)</span>,</span>
@@ -311,7 +339,7 @@ integers:</p>
 <span><span class="co">#&gt; Test passed with 1 success 🥇.</span></span></code></pre></div>
 <p><code>NULL</code> handling is another. An <code>NA</code> in a mock
 becomes <code>NULL</code>:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"orders with a missing amount do not poison the total"</span>, <span class="op">{</span></span>
 <span>  <span class="va">orders</span> <span class="op">&lt;-</span> <span class="fu">mock_orders</span><span class="op">(</span>amount <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10L</span>, <span class="cn">NA</span>, <span class="fl">5L</span>, <span class="fl">99L</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run_mocked.html">run_mocked</a></span><span class="op">(</span><span class="va">sql</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>orders <span class="op">=</span> <span class="va">orders</span><span class="op">)</span><span class="op">)</span></span>
@@ -324,7 +352,7 @@ becomes <code>NULL</code>:</p>
 as here.</p>
 <p>An empty table is a third. It needs nothing special: the columns’
 types come from their R classes.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"no orders means no rows, not an error"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
 <span>    <span class="va">sql</span>,</span>
@@ -342,7 +370,7 @@ chain of CTEs. <code>select_cte</code> returns the rows of one step, so
 each step can have its own test. Arguments of <code><a href="../reference/run_mocked.html">run_mocked()</a></code>
 such as <code>select_cte</code> and <code>connection</code> pass
 straight through <code><a href="../reference/expect_query_result.html">expect_query_result()</a></code>:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"the paid step drops refunded orders"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
 <span>    <span class="va">sql</span>,</span>
@@ -359,7 +387,7 @@ straight through <code><a href="../reference/expect_query_result.html">expect_qu
 </h2>
 <p>Every querytest error has its own class, so a test can assert the
 exact failure rather than matching message text:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"a misspelled mock is caught"</span>, <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://testthat.r-lib.org/reference/expect_error.html" class="external-link">expect_error</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="../reference/run_mocked.html">run_mocked</a></span><span class="op">(</span><span class="va">sql</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ordrs <span class="op">=</span> <span class="fu">mock_orders</span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -373,12 +401,68 @@ the query reads has no mock. <code><a href="../reference/querytest_error.html">?
 class.</p>
 </div>
 <div class="section level2">
+<h2 id="decide-what-to-do-about-a-translation-gap">Decide what to do about a translation gap<a class="anchor" aria-label="anchor" href="#decide-what-to-do-about-a-translation-gap"></a>
+</h2>
+<p>A <strong>translation gap</strong> is a part of the query that may
+not keep its meaning on DuckDB. The test still runs, with a warning that
+names the part. Here it is a Postgres <code>NUMERIC</code> divided by
+100, to turn cents into an amount:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">in_euros</span> <span class="op">&lt;-</span> <span class="st">"SELECT SUM(cents)::numeric(12, 2) / 100 AS total FROM payments"</span></span>
+<span><span class="va">payments</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>cents <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1050L</span>, <span class="fl">250L</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/run_mocked.html">run_mocked</a></span><span class="op">(</span><span class="va">in_euros</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>payments <span class="op">=</span> <span class="va">payments</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning in run_mocked(in_euros, list(payments = payments)): run_mocked() runs</span></span>
+<span><span class="co">#&gt; this query on an in-memory DuckDB database (no `connection`), so it translated</span></span>
+<span><span class="co">#&gt; it from postgres to duckdb, and these constructs may not keep their postgres</span></span>
+<span><span class="co">#&gt; meaning: division CAST(SUM(cents) AS DECIMAL(12, 2)) / 100: a NUMERIC divided</span></span>
+<span><span class="co">#&gt; in postgres stays NUMERIC, while duckdb divides a DECIMAL as a DOUBLE, so the</span></span>
+<span><span class="co">#&gt; digits after the 15th or 16th differ. Pass `strict_translation = TRUE` to raise</span></span>
+<span><span class="co">#&gt; instead, or `connection =` to a postgres database to run it untranslated.</span></span>
+<span><span class="co">#&gt;   total</span></span>
+<span><span class="co">#&gt; 1    13</span></span></code></pre></div>
+<p>You have three choices:</p>
+<ul>
+<li><p><strong>Remove the gap.</strong> If the warning says that a type
+is unknown, or that a division is “not provably faithful”, querytest
+can’t see the type of a column. Mock its table, or give the column a
+type with <code><a href="../reference/mock_table.html">mock_table()</a></code>.</p></li>
+<li>
+<p><strong>Accept it</strong>, once you have checked that the
+difference can’t matter for your data. DuckDB’s answer here is right to
+about 15 digits, which is enough for any amount under a trillion, to the
+cent. Accept the gap in that one test, and say why:</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"payments are totalled in euros"</span>, <span class="op">{</span></span>
+<span>  <span class="co"># A NUMERIC division: DuckDB's DOUBLE is exact enough for these amounts.</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/expect_query_result.html">expect_query_result</a></span><span class="op">(</span></span>
+<span>      <span class="va">in_euros</span>,</span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>payments <span class="op">=</span> <span class="va">payments</span><span class="op">)</span>,</span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>total <span class="op">=</span> <span class="fl">13</span><span class="op">)</span>,</span>
+<span>      strict_translation <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    classes <span class="op">=</span> <span class="st">"querytest_translation_gap_warning"</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Test passed with 1 success 🥇.</span></span></code></pre></div>
+</li>
+<li><p><strong>Avoid it.</strong> Run the test on your own database: see
+<a href="#testing-against-a-real-database">Testing against a real
+database</a>.</p></li>
+</ul>
+<p>A warning is easy to miss in a long test run.
+<code>options(querytest.strict_translation = TRUE)</code> in
+<code>setup.R</code> makes every gap an error, except in the tests that
+accept one as above.</p>
+</div>
+<div class="section level2">
 <h2 id="snapshot-the-rewritten-sql">Snapshot the rewritten SQL<a class="anchor" aria-label="anchor" href="#snapshot-the-rewritten-sql"></a>
 </h2>
 <p>To notice when the SQL that runs changes, snapshot it.
 <code>pretty = TRUE</code> puts each clause and each mock row on lines
 of its own, so a changed value shows up as a one-line diff:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"the SQL that runs is stable"</span>, <span class="op">{</span></span>
 <span>  <span class="va">plan</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/analyze.html">analyze</a></span><span class="op">(</span><span class="va">sql</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>orders <span class="op">=</span> <span class="fu">mock_orders</span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://testthat.r-lib.org/reference/expect_snapshot.html" class="external-link">expect_snapshot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/to_sql.html">to_sql</a></span><span class="op">(</span><span class="va">plan</span>, <span class="st">"duckdb"</span>, pretty <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -394,7 +478,7 @@ everywhere else.</p>
 internet connection or a CRAN check will not have. Skip rather than fail
 there, with a helper in
 <code>tests/testthat/helper-querytest.R</code>:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">skip_if_no_querytest</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://testthat.r-lib.org/reference/skip.html" class="external-link">skip_if_not</a></span><span class="op">(</span><span class="fu"><a href="../reference/querytest_available.html">querytest_available</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"querytest's Python side is not available"</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
@@ -404,7 +488,7 @@ that runs a query.</p>
 the suite still passes. Where you <em>expect</em> Python, in your own
 CI, make a skip a failure instead. querytest’s own suite does this with
 an environment variable:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">skip_if_no_querytest</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="../reference/querytest_available.html">querytest_available</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
@@ -433,38 +517,38 @@ own Python even if the runner, or a virtual environment in the working
 directory, has another. <code>RETICULATE_UV: managed</code> does the
 same for uv, the tool that downloads Python. It keeps every download in
 one directory, which the job caches:</p>
-<div class="sourceCode" id="cb17"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="fu">on</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">push</span><span class="kw">,</span><span class="at"> pull_request</span><span class="kw">]</span></span>
-<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a></span>
-<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="fu">jobs</span><span class="kw">:</span></span>
-<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="at">  </span><span class="fu">check</span><span class="kw">:</span></span>
-<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="at">    </span><span class="fu">runs-on</span><span class="kw">:</span><span class="at"> ${{ matrix.os }}</span></span>
-<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a><span class="at">    </span><span class="fu">strategy</span><span class="kw">:</span></span>
-<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a><span class="at">      </span><span class="fu">fail-fast</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a><span class="at">      </span><span class="fu">matrix</span><span class="kw">:</span></span>
-<span id="cb17-9"><a href="#cb17-9" tabindex="-1"></a><span class="at">        </span><span class="fu">os</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">ubuntu-latest</span><span class="kw">,</span><span class="at"> macos-latest</span><span class="kw">,</span><span class="at"> windows-latest</span><span class="kw">]</span></span>
-<span id="cb17-10"><a href="#cb17-10" tabindex="-1"></a><span class="at">    </span><span class="fu">env</span><span class="kw">:</span></span>
-<span id="cb17-11"><a href="#cb17-11" tabindex="-1"></a><span class="at">      </span><span class="fu">REQUIRE_QUERYTEST</span><span class="kw">:</span><span class="at"> </span><span class="st">"true"</span></span>
-<span id="cb17-12"><a href="#cb17-12" tabindex="-1"></a><span class="at">      </span><span class="fu">RETICULATE_PYTHON</span><span class="kw">:</span><span class="at"> managed</span></span>
-<span id="cb17-13"><a href="#cb17-13" tabindex="-1"></a><span class="at">      </span><span class="fu">RETICULATE_UV</span><span class="kw">:</span><span class="at"> managed</span></span>
-<span id="cb17-14"><a href="#cb17-14" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span></span>
-<span id="cb17-15"><a href="#cb17-15" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/checkout@v5</span></span>
-<span id="cb17-16"><a href="#cb17-16" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> r-lib/actions/setup-r@v2</span></span>
-<span id="cb17-17"><a href="#cb17-17" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
-<span id="cb17-18"><a href="#cb17-18" tabindex="-1"></a><span class="at">          </span><span class="fu">use-public-rspm</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb17-19"><a href="#cb17-19" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> r-lib/actions/setup-r-dependencies@v2</span></span>
-<span id="cb17-20"><a href="#cb17-20" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
-<span id="cb17-21"><a href="#cb17-21" tabindex="-1"></a><span class="at">          </span><span class="fu">extra-packages</span><span class="kw">:</span><span class="at"> any::rcmdcheck</span></span>
-<span id="cb17-22"><a href="#cb17-22" tabindex="-1"></a><span class="at">          </span><span class="fu">needs</span><span class="kw">:</span><span class="at"> check</span></span>
-<span id="cb17-23"><a href="#cb17-23" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Find reticulate's cache</span></span>
-<span id="cb17-24"><a href="#cb17-24" tabindex="-1"></a><span class="at">        </span><span class="fu">shell</span><span class="kw">:</span><span class="at"> Rscript {0}</span></span>
-<span id="cb17-25"><a href="#cb17-25" tabindex="-1"></a><span class="fu">        run</span><span class="kw">: </span><span class="ch">|</span></span>
-<span id="cb17-26"><a href="#cb17-26" tabindex="-1"></a>          cat("RETICULATE_CACHE=", tools::R_user_dir("reticulate", "cache"), "\n",</span>
-<span id="cb17-27"><a href="#cb17-27" tabindex="-1"></a>              sep = "", file = Sys.getenv("GITHUB_ENV"), append = TRUE)</span>
-<span id="cb17-28"><a href="#cb17-28" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/cache@v4</span></span>
-<span id="cb17-29"><a href="#cb17-29" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
-<span id="cb17-30"><a href="#cb17-30" tabindex="-1"></a><span class="at">          </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ${{ env.RETICULATE_CACHE }}</span></span>
-<span id="cb17-31"><a href="#cb17-31" tabindex="-1"></a><span class="at">          </span><span class="fu">key</span><span class="kw">:</span><span class="at"> reticulate-${{ runner.os }}</span></span>
-<span id="cb17-32"><a href="#cb17-32" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> r-lib/actions/check-r-package@v2</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a><span class="fu">on</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">push</span><span class="kw">,</span><span class="at"> pull_request</span><span class="kw">]</span></span>
+<span id="cb21-2"><a href="#cb21-2" tabindex="-1"></a></span>
+<span id="cb21-3"><a href="#cb21-3" tabindex="-1"></a><span class="fu">jobs</span><span class="kw">:</span></span>
+<span id="cb21-4"><a href="#cb21-4" tabindex="-1"></a><span class="at">  </span><span class="fu">check</span><span class="kw">:</span></span>
+<span id="cb21-5"><a href="#cb21-5" tabindex="-1"></a><span class="at">    </span><span class="fu">runs-on</span><span class="kw">:</span><span class="at"> ${{ matrix.os }}</span></span>
+<span id="cb21-6"><a href="#cb21-6" tabindex="-1"></a><span class="at">    </span><span class="fu">strategy</span><span class="kw">:</span></span>
+<span id="cb21-7"><a href="#cb21-7" tabindex="-1"></a><span class="at">      </span><span class="fu">fail-fast</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb21-8"><a href="#cb21-8" tabindex="-1"></a><span class="at">      </span><span class="fu">matrix</span><span class="kw">:</span></span>
+<span id="cb21-9"><a href="#cb21-9" tabindex="-1"></a><span class="at">        </span><span class="fu">os</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">ubuntu-latest</span><span class="kw">,</span><span class="at"> macos-latest</span><span class="kw">,</span><span class="at"> windows-latest</span><span class="kw">]</span></span>
+<span id="cb21-10"><a href="#cb21-10" tabindex="-1"></a><span class="at">    </span><span class="fu">env</span><span class="kw">:</span></span>
+<span id="cb21-11"><a href="#cb21-11" tabindex="-1"></a><span class="at">      </span><span class="fu">REQUIRE_QUERYTEST</span><span class="kw">:</span><span class="at"> </span><span class="st">"true"</span></span>
+<span id="cb21-12"><a href="#cb21-12" tabindex="-1"></a><span class="at">      </span><span class="fu">RETICULATE_PYTHON</span><span class="kw">:</span><span class="at"> managed</span></span>
+<span id="cb21-13"><a href="#cb21-13" tabindex="-1"></a><span class="at">      </span><span class="fu">RETICULATE_UV</span><span class="kw">:</span><span class="at"> managed</span></span>
+<span id="cb21-14"><a href="#cb21-14" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span></span>
+<span id="cb21-15"><a href="#cb21-15" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/checkout@v5</span></span>
+<span id="cb21-16"><a href="#cb21-16" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> r-lib/actions/setup-r@v2</span></span>
+<span id="cb21-17"><a href="#cb21-17" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb21-18"><a href="#cb21-18" tabindex="-1"></a><span class="at">          </span><span class="fu">use-public-rspm</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb21-19"><a href="#cb21-19" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> r-lib/actions/setup-r-dependencies@v2</span></span>
+<span id="cb21-20"><a href="#cb21-20" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb21-21"><a href="#cb21-21" tabindex="-1"></a><span class="at">          </span><span class="fu">extra-packages</span><span class="kw">:</span><span class="at"> any::rcmdcheck</span></span>
+<span id="cb21-22"><a href="#cb21-22" tabindex="-1"></a><span class="at">          </span><span class="fu">needs</span><span class="kw">:</span><span class="at"> check</span></span>
+<span id="cb21-23"><a href="#cb21-23" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Find reticulate's cache</span></span>
+<span id="cb21-24"><a href="#cb21-24" tabindex="-1"></a><span class="at">        </span><span class="fu">shell</span><span class="kw">:</span><span class="at"> Rscript {0}</span></span>
+<span id="cb21-25"><a href="#cb21-25" tabindex="-1"></a><span class="fu">        run</span><span class="kw">: </span><span class="ch">|</span></span>
+<span id="cb21-26"><a href="#cb21-26" tabindex="-1"></a>          cat("RETICULATE_CACHE=", tools::R_user_dir("reticulate", "cache"), "\n",</span>
+<span id="cb21-27"><a href="#cb21-27" tabindex="-1"></a>              sep = "", file = Sys.getenv("GITHUB_ENV"), append = TRUE)</span>
+<span id="cb21-28"><a href="#cb21-28" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> actions/cache@v4</span></span>
+<span id="cb21-29"><a href="#cb21-29" tabindex="-1"></a><span class="at">        </span><span class="fu">with</span><span class="kw">:</span></span>
+<span id="cb21-30"><a href="#cb21-30" tabindex="-1"></a><span class="at">          </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ${{ env.RETICULATE_CACHE }}</span></span>
+<span id="cb21-31"><a href="#cb21-31" tabindex="-1"></a><span class="at">          </span><span class="fu">key</span><span class="kw">:</span><span class="at"> reticulate-${{ runner.os }}</span></span>
+<span id="cb21-32"><a href="#cb21-32" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">uses</span><span class="kw">:</span><span class="at"> r-lib/actions/check-r-package@v2</span></span></code></pre></div>
 <p><code>use-public-rspm: true</code> matters here: it installs duckdb
 as a binary. Compiling duckdb from source can take over half an
 hour.</p>
@@ -482,7 +566,7 @@ functions, its types, its quirks. Pass a DBI connection as
 <code>connection</code>, and any table you do not mock is read from it
 (a <strong>passthrough table</strong>). In a test, open the connection
 and close it in the same block:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_that.html" class="external-link">test_that</a></span><span class="op">(</span><span class="st">"joins against the real customer table"</span>, <span class="op">{</span></span>
 <span>  <span class="va">con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">duckdb</span><span class="fu">::</span><span class="fu"><a href="https://r.duckdb.org/reference/duckdb.html" class="external-link">duckdb</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="fu">withr</span><span class="fu">::</span><span class="fu"><a href="https://withr.r-lib.org/reference/defer.html" class="external-link">defer</a></span><span class="op">(</span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbDisconnect.html" class="external-link">dbDisconnect</a></span><span class="op">(</span><span class="va">con</span>, shutdown <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
@@ -515,7 +599,7 @@ write it in the dialect that engine speaks and set
 SQL like any other. Write the pipeline once as a function, render it
 against a lazy table with <code>dbplyr::sql_render()</code>, and expect
 the rows the same pipeline gives on the mock data frame in memory:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span>, warn.conflicts <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">paid_revenue</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">orders</span><span class="op">)</span> <span class="op">{</span></span>
@@ -535,7 +619,7 @@ the rows the same pipeline gives on the mock data frame in memory:</p>
 <span>    ignore_row_order <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Test passed with 1 success 🥳.</span></span></code></pre></div>
+<span><span class="co">#&gt; Test passed with 1 success 🥇.</span></span></code></pre></div>
 <p><code>ignore_row_order</code> is there because neither the SQL nor
 <code>summarise()</code> promises an order. The two sides differ in type
 (<code>SUM()</code> gives a double, the in-memory sum an integer), which
@@ -555,11 +639,10 @@ not fail a test whose mock still has it. Run the query against the real
 schema too, if only with <code>LIMIT 0</code>, in a test with a
 <code>connection</code> to it.</p></li>
 <li><p><strong>That the dialects agree everywhere.</strong> querytest
-translates what it can and reports what it cannot as <strong>translation
-gaps</strong>, but not every difference between two engines is known.
-querytest-py’s documentation lists the known ones; for anything that
-matters, test on the engine itself with a
-<code>connection</code>.</p></li>
+translates what it can and reports what it cannot as translation gaps,
+but not every difference between two engines is known. querytest-py’s
+documentation lists the known ones; for anything that matters, test on
+the engine itself with a <code>connection</code>.</p></li>
 <li><p><strong>That the column names match production.</strong> An
 unquoted alias keeps its case in DuckDB and is upper-cased by Snowflake,
 so <code>SELECT n AS total</code> gives a column <code>total</code> here
@@ -571,7 +654,7 @@ different names in the test and in production; quote the alias
 and <code>now()</code> read the clock of the machine running the test,
 and querytest cannot stop it. Build the mock dates relative to today, so
 the test holds whichever day it runs:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">orders</span> <span class="op">&lt;-</span> <span class="fu">mock_orders</span><span class="op">(</span>placed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date</a></span><span class="op">(</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">10</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>or make the date an input of the query, for example a one-row table
 you mock.</p>

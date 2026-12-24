@@ -13,6 +13,41 @@ library(querytest)
 library(testthat)
 ```
 
+## Without a package
+
+If you work in scripts or R Markdown, one file is enough. Save this as
+`test-orders.R`, next to your query:
+
+``` r
+
+library(querytest)
+library(testthat)
+
+test_that("a customer with no orders counts zero", {
+  expect_query_result(
+    readLines("orders_per_customer.sql"),
+    mocks = list(
+      shop.customers = data.frame(id = 1:2, name = c("Ann", "Bo")),
+      shop.orders = data.frame(id = 10L, customer_id = 1L)
+    ),
+    expected = data.frame(name = c("Ann", "Bo"), orders = c(1L, 0L)),
+    source_dialect = "postgres"
+  )
+})
+```
+
+Run it from that folder, in a terminal:
+
+    Rscript test-orders.R
+
+A failing test prints the rows that differ, and stops the script with an
+error. In an R Markdown report, the same
+[`test_that()`](https://testthat.r-lib.org/reference/test_that.html)
+block in a chunk stops the report from knitting.
+
+If your queries belong to an R package, or several tests share mocks and
+settings, use the layout below.
+
 ## The layout
 
 In an R package, the tests need these files:
@@ -343,6 +378,66 @@ no mock.
 [`?querytest_error`](https://joekirincic.github.io/querytest-r/dev/reference/querytest_error.md)
 lists every class.
 
+## Decide what to do about a translation gap
+
+A **translation gap** is a part of the query that may not keep its
+meaning on DuckDB. The test still runs, with a warning that names the
+part. Here it is a Postgres `NUMERIC` divided by 100, to turn cents into
+an amount:
+
+``` r
+
+in_euros <- "SELECT SUM(cents)::numeric(12, 2) / 100 AS total FROM payments"
+payments <- data.frame(cents = c(1050L, 250L))
+
+run_mocked(in_euros, list(payments = payments))
+#> Warning in run_mocked(in_euros, list(payments = payments)): run_mocked() runs
+#> this query on an in-memory DuckDB database (no `connection`), so it translated
+#> it from postgres to duckdb, and these constructs may not keep their postgres
+#> meaning: division CAST(SUM(cents) AS DECIMAL(12, 2)) / 100: a NUMERIC divided
+#> in postgres stays NUMERIC, while duckdb divides a DECIMAL as a DOUBLE, so the
+#> digits after the 15th or 16th differ. Pass `strict_translation = TRUE` to raise
+#> instead, or `connection =` to a postgres database to run it untranslated.
+#>   total
+#> 1    13
+```
+
+You have three choices:
+
+- **Remove the gap.** If the warning says that a type is unknown, or
+  that a division is “not provably faithful”, querytest can’t see the
+  type of a column. Mock its table, or give the column a type with
+  [`mock_table()`](https://joekirincic.github.io/querytest-r/dev/reference/mock_table.md).
+
+- **Accept it**, once you have checked that the difference can’t matter
+  for your data. DuckDB’s answer here is right to about 15 digits, which
+  is enough for any amount under a trillion, to the cent. Accept the gap
+  in that one test, and say why:
+
+  ``` r
+
+  test_that("payments are totalled in euros", {
+    # A NUMERIC division: DuckDB's DOUBLE is exact enough for these amounts.
+    suppressWarnings(
+      expect_query_result(
+        in_euros,
+        list(payments = payments),
+        data.frame(total = 13),
+        strict_translation = FALSE
+      ),
+      classes = "querytest_translation_gap_warning"
+    )
+  })
+  #> Test passed with 1 success 🥇.
+  ```
+
+- **Avoid it.** Run the test on your own database: see [Testing against
+  a real database](#testing-against-a-real-database).
+
+A warning is easy to miss in a long test run.
+`options(querytest.strict_translation = TRUE)` in `setup.R` makes every
+gap an error, except in the tests that accept one as above.
+
 ## Snapshot the rewritten SQL
 
 To notice when the SQL that runs changes, snapshot it. `pretty = TRUE`
@@ -523,7 +618,7 @@ test_that("the dbplyr pipeline agrees with dplyr in memory", {
     ignore_row_order = TRUE
   )
 })
-#> Test passed with 1 success 🥳.
+#> Test passed with 1 success 🥇.
 ```
 
 `ignore_row_order` is there because neither the SQL nor `summarise()`
@@ -545,7 +640,7 @@ does not say:
   only with `LIMIT 0`, in a test with a `connection` to it.
 
 - **That the dialects agree everywhere.** querytest translates what it
-  can and reports what it cannot as **translation gaps**, but not every
+  can and reports what it cannot as translation gaps, but not every
   difference between two engines is known. querytest-py’s documentation
   lists the known ones; for anything that matters, test on the engine
   itself with a `connection`.
